@@ -312,27 +312,31 @@ win_env() {  # win_env <name>: a Windows environment variable, empty if unset
 }
 # TLS inspection (work laptops): a proxy re-signs HTTPS with the company's root, which Windows trusts and WSL
 # doesn't, so git, curl and apt fail here. When github.com can't be verified, offer to copy the root Windows trusts
-# for it (windows/tls-root.ps1) into WSL's trusted certificates. windows/install.ps1 does the same before cloning.
-TLS_ROOT=/usr/local/share/ca-certificates/dotfiles-windows-root.crt
+# for it (windows/tls-root.ps1: the root and any intermediates) into WSL's trusted certificates, one file each.
+# windows/install.ps1 does the same before cloning, with the same file names (TLS_SPLIT).
+TLS_DIR=/usr/local/share/ca-certificates
+TLS_SPLIT="rm -f $TLS_DIR/dotfiles-windows-*.crt; tr -d '\\r' | awk -v d=$TLS_DIR/dotfiles-windows- -v s=.crt '/-----BEGIN/ { n++; f = d n s } f { print > f }'"
 trust_windows_root() {
   is_wsl && have powershell.exe && have curl || return 0
-  local rc=0 pem subject a
+  local rc=0 pem subjects a
   curl -sS -o /dev/null https://github.com 2>/dev/null || rc=$?
   (( rc == 60 )) || return 0  # 60: certificate not trusted (else fine, or offline)
-  pem=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$DOT/windows/tls-root.ps1")" 2>/dev/null | tr -d '\r') || true
-  if ! subject=$(openssl x509 -noout -subject <<<"$pem" 2>/dev/null); then
-    warn "TLS: github.com's certificate isn't trusted here, and Windows' root for it couldn't be read: downloads will fail"
+  pem=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$DOT/windows/tls-root.ps1")" | tr -d '\r') || true  # its errors say why
+  subjects=$(openssl crl2pkcs7 -nocrl -certfile <(printf '%s\n' "$pem") 2>/dev/null | openssl pkcs7 -print_certs -noout 2>/dev/null |
+             sed -n 's/^subject=/    /p')
+  if [[ -z $subjects ]]; then
+    warn "TLS: github.com's certificate isn't trusted here, and Windows' certificates for it couldn't be read: downloads will fail"
     return 0
   fi
-  warn "TLS: this network re-signs HTTPS (TLS inspection). WSL doesn't trust its root; Windows does:"
-  printf '    %s\n' "${subject#subject=}"
+  warn "TLS: this network re-signs HTTPS (TLS inspection). WSL doesn't trust its certificates; Windows does:"
+  printf '%s\n' "$subjects"
   if [[ " ${PKG_FLAGS[*]} " != *" --yes "* ]]; then
     if ! { : </dev/tty; } 2>/dev/null; then warn "TLS: no terminal to ask; re-run interactively, or with --yes"; return 0; fi
-    read -r -p '  Trust it in WSL too? [y/N] ' a </dev/tty
+    read -r -p '  Trust them in WSL too? [y/N] ' a </dev/tty
     [[ $a == [yY]* ]] || { warn "TLS: not trusted; downloads will fail on this network"; return 0; }
   fi
-  printf '%s\n' "$pem" | sudo tee "$TLS_ROOT" >/dev/null && sudo update-ca-certificates >/dev/null
-  log "TLS: Windows' root trusted in WSL ($TLS_ROOT)"
+  printf '%s\n' "$pem" | sudo sh -c "$TLS_SPLIT" && sudo update-ca-certificates >/dev/null 2>&1
+  log "TLS: Windows' certificates trusted in WSL ($TLS_DIR/dotfiles-windows-*.crt)"
 }
 
 # YASB (a Windows status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo its setup once:
@@ -1015,9 +1019,9 @@ uninstall_configs() {
 }
 
 uninstall_system() {
-  if [[ -f $TLS_ROOT ]]; then
-    sudo rm -f "$TLS_ROOT" && sudo update-ca-certificates >/dev/null
-    log "TLS: Windows' root removed from WSL's trusted certificates (on a TLS-inspecting network, downloads fail again)"
+  if compgen -G "$TLS_DIR/dotfiles-windows-*.crt" >/dev/null; then
+    sudo sh -c "rm -f $TLS_DIR/dotfiles-windows-*.crt" && sudo update-ca-certificates --fresh >/dev/null 2>&1
+    log "TLS: Windows' certificates removed from WSL's trusted certificates (on a TLS-inspecting network, downloads fail again)"
   fi
   if have git && [[ $(git -C "$DOT" config --local core.hooksPath 2>/dev/null) == .githooks ]]; then
     git -C "$DOT" config --local --unset core.hooksPath

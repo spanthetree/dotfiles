@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [6.2.1] - 2026-12-01
 
 ### Fixed
-- 6.2.0's TLS-inspection check said "Windows doesn't trust github.com's certificate either" when Windows did trust the proxy's root but .NET's chain check found something else to object to (inspection proxies' certificates often get details such as usages or constraints wrong). It now accepts the chain when it ends at a root in one of Windows' trusted root stores, and otherwise names the chain's root and what was wrong with it.
+- 6.2.0's TLS-inspection check said "Windows doesn't trust github.com's certificate either" behind a proxy that sends only its own certificate for the site (some do): it rebuilt the chain from that certificate alone, without the proxy's intermediate. It now takes the chain Windows checked during the connection, completes it from Windows' certificate stores where needed, and accepts it when it ends at a root Windows trusts. WSL gets the intermediates as well as the root, one file each (`dotfiles-windows-N.crt`), since it can't fill in a missing intermediate itself. When it still fails, the error names where the chain stopped. A new scenario (`tests/run.sh tls`) runs the WSL side against a local server that does the same.
 
 ## [6.2.0] - 2026-12-01
 

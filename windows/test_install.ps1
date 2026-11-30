@@ -32,11 +32,14 @@ if ((Get-LatestLtsIndex @($list[4])) -ne 0) { throw 'no LTS should fall back to 
 Invoke-Native { cmd /c 'echo to-stderr 1>&2 & exit 3' 2>$null }
 if ($LASTEXITCODE -ne 3) { throw "Invoke-Native exit code: $LASTEXITCODE" }
 if ((Test-WslReady) -isnot [bool]) { throw 'Test-WslReady should return a bool' }
-# tls-root.ps1: the root Windows trusts for github.com, as PEM that parses back into a certificate
+# tls-root.ps1: the certificates above github.com's own, as PEM blocks that parse back; the last is a root
 $pem = @(& (Join-Path $PSScriptRoot 'tls-root.ps1'))
-if ($pem[0] -ne '-----BEGIN CERTIFICATE-----' -or $pem[-1] -ne '-----END CERTIFICATE-----') { throw "tls-root: $($pem -join ' ')" }
-$rootCert = [Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String(($pem[1..($pem.Count - 2)] -join '')))
-if ($rootCert.Subject -ne $rootCert.Issuer) { throw "tls-root: not a root ($($rootCert.Subject))" }
+$blocks = @(($pem -join "`n") -split '-----END CERTIFICATE-----' | Where-Object { $_ -match 'BEGIN' } |
+  ForEach-Object { [Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String(
+    (($_ -split "`n") | Where-Object { $_ -and $_ -notmatch '^-----' }) -join '')) })
+if (-not $blocks) { throw "tls-root: no certificates ($($pem -join ' '))" }
+if ($blocks[-1].Subject -ne $blocks[-1].Issuer) { throw "tls-root: last is not a root ($($blocks[-1].Subject))" }
+if ($blocks | Where-Object { $_.Subject -match 'CN=github\.com' }) { throw 'tls-root: printed github.com''s own certificate' }
 # packages.yaml windows list: plain ids and maps with `id`, linux section ignored
 Install-YamlModule
 $tmp = Join-Path $env:TEMP 'dotfiles-test-packages.yaml'
