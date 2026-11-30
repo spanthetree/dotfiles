@@ -113,7 +113,9 @@ linux:
     github: tealdeer-rs/tealdeer
     asset: tealdeer-linux-{m}-musl
     skip_if: test -x ~/.local/bin/tldr
-    post: ~/.local/bin/tldr --quiet --update   # its pages: fetched on the first run, current on each one after
+    # its pages: fetched on the first run, current on each one after. With the repo's config (its TLS setting): on a
+    # first install, ~/.config/tealdeer isn't linked yet when this runs
+    post: TEALDEER_CONFIG_DIR="$DOT/linux/tealdeer" ~/.local/bin/tldr --quiet --update
     uninstall: rm -rf ~/.local/bin/tldr ~/.cache/tealdeer
 
   # tmux hint-mode copy (linux/byobu/profile.tmux): F12 F labels URLs, paths, IPs, hashes on screen; type the label to
