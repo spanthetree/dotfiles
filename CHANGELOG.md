@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.2.1] - 2026-12-01
+
+### Fixed
+- 6.2.0's TLS-inspection check said "Windows doesn't trust github.com's certificate either" when Windows did trust the proxy's root but .NET's chain check found something else to object to (inspection proxies' certificates often get details such as usages or constraints wrong). It now accepts the chain when it ends at a root in one of Windows' trusted root stores, and otherwise names the chain's root and what was wrong with it.
+
 ## [6.2.0] - 2026-12-01
 
 ### Added
@@ -365,6 +370,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.2.1]: https://github.com/spanthetree/dotfiles/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/spanthetree/dotfiles/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/spanthetree/dotfiles/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/spanthetree/dotfiles/compare/v5.1.1...v6.0.0
