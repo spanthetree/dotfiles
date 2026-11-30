@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.2.0] - 2026-12-01
+
+### Added
+- Networks that re-sign HTTPS (TLS inspection, common on work laptops): Windows trusts the company's root certificate, but a new WSL distro doesn't, so cloning there failed with "certificate verification failed". When WSL can't verify github.com, the installer shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates: from Windows before cloning in the distro, and from WSL at the start of a run. `--uninstall` removes it. The certificate comes from the machine at run time; nothing about it is stored in the repo.
+
 ## [6.1.0] - 2026-12-01
 
 ### Added
@@ -360,6 +365,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.2.0]: https://github.com/spanthetree/dotfiles/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/spanthetree/dotfiles/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/spanthetree/dotfiles/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/spanthetree/dotfiles/compare/v5.1.0...v5.1.1

@@ -310,6 +310,31 @@ configure_wsl() {
 win_env() {  # win_env <name>: a Windows environment variable, empty if unset
   (cd /mnt/c && cmd.exe /c "echo %$1%" 2>/dev/null) | tr -d '\r' | grep -vx "%$1%" || true
 }
+# TLS inspection (work laptops): a proxy re-signs HTTPS with the company's root, which Windows trusts and WSL
+# doesn't, so git, curl and apt fail here. When github.com can't be verified, offer to copy the root Windows trusts
+# for it (windows/tls-root.ps1) into WSL's trusted certificates. windows/install.ps1 does the same before cloning.
+TLS_ROOT=/usr/local/share/ca-certificates/dotfiles-windows-root.crt
+trust_windows_root() {
+  is_wsl && have powershell.exe && have curl || return 0
+  local rc=0 pem subject a
+  curl -sS -o /dev/null https://github.com 2>/dev/null || rc=$?
+  (( rc == 60 )) || return 0  # 60: certificate not trusted (else fine, or offline)
+  pem=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$DOT/windows/tls-root.ps1")" 2>/dev/null | tr -d '\r') || true
+  if ! subject=$(openssl x509 -noout -subject <<<"$pem" 2>/dev/null); then
+    warn "TLS: github.com's certificate isn't trusted here, and Windows' root for it couldn't be read: downloads will fail"
+    return 0
+  fi
+  warn "TLS: this network re-signs HTTPS (TLS inspection). WSL doesn't trust its root; Windows does:"
+  printf '    %s\n' "${subject#subject=}"
+  if [[ " ${PKG_FLAGS[*]} " != *" --yes "* ]]; then
+    if ! { : </dev/tty; } 2>/dev/null; then warn "TLS: no terminal to ask; re-run interactively, or with --yes"; return 0; fi
+    read -r -p '  Trust it in WSL too? [y/N] ' a </dev/tty
+    [[ $a == [yY]* ]] || { warn "TLS: not trusted; downloads will fail on this network"; return 0; }
+  fi
+  printf '%s\n' "$pem" | sudo tee "$TLS_ROOT" >/dev/null && sudo update-ca-certificates >/dev/null
+  log "TLS: Windows' root trusted in WSL ($TLS_ROOT)"
+}
+
 # YASB (a Windows status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo its setup once:
 # the config it replaced comes back (or ours goes), YASB_CONFIG_HOME goes, autostart off. Its backups are then
 # renamed, so later runs (and --uninstall) find nothing to do. packages.py offers to uninstall YASB itself.
@@ -990,6 +1015,10 @@ uninstall_configs() {
 }
 
 uninstall_system() {
+  if [[ -f $TLS_ROOT ]]; then
+    sudo rm -f "$TLS_ROOT" && sudo update-ca-certificates >/dev/null
+    log "TLS: Windows' root removed from WSL's trusted certificates (on a TLS-inspecting network, downloads fail again)"
+  fi
   if have git && [[ $(git -C "$DOT" config --local core.hooksPath 2>/dev/null) == .githooks ]]; then
     git -C "$DOT" config --local --unset core.hooksPath
     log "git: this repo's pre-commit hook turned off"
@@ -1107,6 +1136,7 @@ check() {
 if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
 intro
+trust_windows_root  # first: everything after downloads
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs

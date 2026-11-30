@@ -33,6 +33,7 @@ Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first)
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget
+- on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking)
 
 On a Linux desktop (not WSL) it also:
 - installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Departure Mono Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
@@ -81,7 +82,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\dotfiles.ps1
 It asks for admin, then:
 1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it.
 2. Clones this repo to `%USERPROFILE%\dotfiles`. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
-3. Asks which Debian/Ubuntu distro to install, enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`.
+3. Asks which Debian/Ubuntu distro to install, enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`. If the distro can't verify github.com because the network re-signs HTTPS, it offers to copy the root certificate Windows trusts into it first.
 4. Inside WSL, clones this repo to `~/dotfiles` and runs `install.cmd`.
 
 With the repo already cloned on Windows, `install.cmd` from it does the same.

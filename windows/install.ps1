@@ -178,6 +178,27 @@ function Remove-YasbSetup {
   Log 'YASB: autostart off, YASB_CONFIG_HOME removed (no longer part of these dotfiles)'
 }
 
+# TLS inspection (work laptops): a proxy re-signs HTTPS with the company's root, which Windows trusts and a new WSL
+# distro doesn't, so cloning there fails. When the distro can't verify github.com, offer to copy the root Windows
+# trusts for it (windows/tls-root.ps1) into the distro. linux/install.sh does the same from WSL, and its --uninstall
+# removes the file.
+$WslTlsRoot = '/usr/local/share/ca-certificates/dotfiles-windows-root.crt'
+function Add-WslTlsRoot([string]$Distro) {
+  Invoke-Native { wsl -d $Distro -e curl -sS -o /dev/null https://github.com *> $null }
+  if ($LASTEXITCODE -ne 60) { return }   # 60: certificate not trusted (else fine, offline, or no curl)
+  $pem = @(& (Join-Path $WinClone 'windows\tls-root.ps1'))
+  $b64 = ($pem | Where-Object { $_ -notmatch '^-----' }) -join ''
+  $subject = ([Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($b64))).Subject
+  Write-Warning "$Distro can't verify github.com: this network re-signs HTTPS (TLS inspection). Windows trusts its root:"
+  Write-Host "    $subject"
+  if (-not $Yes -and (Read-Host "Trust it in $Distro too? [y/N]") -notmatch '^[yY]') {
+    Write-Warning "not trusted: git and downloads in $Distro will fail on this network"; return
+  }
+  $pem | wsl -d $Distro -u root -e sh -c "tr -d '\r' > $WslTlsRoot && update-ca-certificates >/dev/null"
+  if ($LASTEXITCODE -ne 0) { throw "could not add the certificate to $Distro" }
+  Log "TLS: Windows' root trusted in $Distro"
+}
+
 # Start-menu shortcut for the wallpaper picker (windows/wallpapers.ps1), with a hotkey: shortcut hotkeys work from the Start menu
 $WallpaperLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Wallpapers.lnk'
 function Install-WallpaperShortcut {
@@ -324,6 +345,9 @@ function Main {
     wsl --install -d $Distro
     if (-not (Test-DistroInstalled $Distro)) { throw "$Distro did not install; re-run this script" }
   }
+
+  # 6b. A network that re-signs HTTPS: the distro needs the root Windows trusts before it can clone
+  Add-WslTlsRoot $Distro
 
   # 7. Inside WSL: clone (or update) and run the Linux installer (asks for your sudo password)
   Log "running install.cmd in $Distro"
