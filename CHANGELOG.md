@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.1.0] - 2026-12-01
+
+### Added
+- zsh also sources a plain `~/.zsh_secrets` (untracked, unencrypted; keep it `chmod 600`), before `~/.zsh_secrets.gpg`, for machines without a gpg key set up.
+
 ## [6.0.0] - 2026-12-01
 
 ### Removed
@@ -355,6 +360,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.1.0]: https://github.com/spanthetree/dotfiles/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/spanthetree/dotfiles/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/spanthetree/dotfiles/compare/v5.1.0...v5.1.1
 [5.1.0]: https://github.com/spanthetree/dotfiles/compare/v5.0.1...v5.1.0

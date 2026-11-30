@@ -1,6 +1,6 @@
 # ~/.zshrc: interactive shells.
 # Machine-specific settings (kube contexts, etc.) go in ~/.zshrc.local (untracked).
-# Secrets go in ~/.zsh_secrets.gpg (untracked, per machine).
+# Secrets go in ~/.zsh_secrets.gpg, or plain ~/.zsh_secrets (both untracked, per machine).
 
 # --- Options (replaces Prezto's environment/history/directory/utility modules) ---
 HISTFILE=~/.zhistory
@@ -163,6 +163,7 @@ export NVM_DIR=$HOME/.nvm
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
 
 # --- Secrets and machine-specific config (both untracked) ---
+[[ -r ~/.zsh_secrets ]] && source ~/.zsh_secrets
 if [[ -f ~/.zsh_secrets.gpg ]]; then
   gpg --quiet --decrypt ~/.zsh_secrets.gpg 2>/dev/null | source /dev/stdin
 fi

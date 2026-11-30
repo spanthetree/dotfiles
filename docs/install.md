@@ -121,6 +121,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.zshrc.local` | kube contexts, machine-only aliases |
 | `~/.config/joplin`, `~/.config/joplin-desktop` | Joplin notes and its sync target and login, set in each app (`joplin config sync.target`) |
 | `~/.zsh_secrets.gpg` | tokens; decrypted and sourced at shell start |
+| `~/.zsh_secrets` | tokens, unencrypted (keep it `chmod 600`); sourced at shell start, before the `.gpg` one |
 | `~/.suzieq/inventory.yml` | devices for SuzieQ to poll (`sq-poller -I ~/.suzieq/inventory.yml`) |
 | `~/.config/GeoIP.conf` | MaxMind account ID and license key for trippy's GeoIP data; written by the installer when you enter them |
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
