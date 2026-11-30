@@ -3,7 +3,10 @@
 # root through an intermediate, sending only its own certificate (as some proxies do). Windows' side (powershell.exe
 # running windows/tls-root.ps1) is a stub that prints the intermediate and the root.
 step "a network that re-signs HTTPS"
-apt-get install -y -qq openssl >/dev/null 2>&1
+apt-get install -y -qq openssl zsh >/dev/null 2>&1
+# uv (its own certificate list, as reported on a real inspected network), installed before github.com is faked
+curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null 2>&1
+uv_tls() { echo nothing-here | ~/.local/bin/uv pip compile - --no-cache --python /usr/bin/python3 --index-url https://github.com/simple/ 2>&1 || true; }
 mkdir -p /tmp/tls && cd /tmp/tls || exit 1
 ca='basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n'
 openssl req -x509 -newkey rsa:2048 -nodes -keyout root.key -out root.pem -days 2 -subj '/CN=Test Inspection Root' \
@@ -39,8 +42,19 @@ ok "github.com verified now" curl -sS -o /dev/null https://github.com
 out=$(trust_windows_root 2>&1)
 ok "a second run does nothing" test -z "$out"
 
+step "tools with their own certificate list (linux/tls-env.sh)"
+env -u SSL_CERT_FILE -u UV_SYSTEM_CERTS -u UV_NATIVE_TLS bash -c "$(declare -f uv_tls); uv_tls" >/tmp/uv-before
+cat /tmp/uv-before
+ok "uv alone: certificate error" grep -qi 'certificate' /tmp/uv-before
+ln -sf /d/linux/zsh/zshenv ~/.zshenv
+ok "zsh sets them (zshenv)" test "$(zsh -c 'echo $UV_SYSTEM_CERTS $SSL_CERT_FILE')" = '1 /etc/ssl/certs/ca-certificates.crt'
+. linux/tls-env.sh
+uv_tls >/tmp/uv-after; cat /tmp/uv-after
+no "uv with them: past TLS" grep -qi 'certificate' /tmp/uv-after
+
 step "--uninstall removes them"
 eval "$(sed -n '/^  if compgen -G "\$TLS_DIR/,/^  fi$/p' linux/install.sh)"
 no "files gone" compgen -G "$TLS_DIR/dotfiles-windows-*.crt"
 rc=0; curl -sS -o /dev/null https://github.com 2>/dev/null || rc=$?
 ok "github.com not verified again" test "$rc" = 60
+ok "zsh no longer sets them" test -z "$(env -u UV_SYSTEM_CERTS zsh -c 'echo ${UV_SYSTEM_CERTS-}')"

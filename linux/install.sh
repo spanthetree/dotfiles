@@ -337,6 +337,7 @@ trust_windows_root() {
   fi
   printf '%s\n' "$pem" | sudo sh -c "$TLS_SPLIT" && sudo update-ca-certificates >/dev/null 2>&1
   log "TLS: Windows' certificates trusted in WSL ($TLS_DIR/dotfiles-windows-*.crt)"
+  . "$DOT/linux/tls-env.sh"  # and for this run's downloads (new shells get it from zshenv)
 }
 
 # YASB (a Windows status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo its setup once:
@@ -1141,6 +1142,7 @@ if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
 intro
 trust_windows_root  # first: everything after downloads
+. "$DOT/linux/tls-env.sh"  # trusted on an earlier run: tools with their own certificate list use the system's
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs

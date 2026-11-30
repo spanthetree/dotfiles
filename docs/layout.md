@@ -51,6 +51,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/ssh/dotfiles.conf`, `linux/ssh/dotfiles-mux.conf` | shared SSH defaults, copied (mode 600) to `~/.ssh/` and included at the end of `~/.ssh/config`: keepalives for every host; connection reuse for hosts tagged `mux` (OpenSSH 9.4+ only). See [install: SSH](install.md#ssh) |
 | `linux/ssh/tun` | `~/.local/bin/tun`: an SSH tunnel that rebuilds itself (autossh) |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
+| `linux/tls-env.sh` | sourced by zshenv and the installer: on a TLS-inspecting network (once the installer added its certificates), points tools with their own certificate list at the system's |
 | `windows/tls-root.ps1` | prints the root certificate Windows trusts for github.com; both installers offer it to WSL on networks that re-sign HTTPS |
 | `linux/monitoring-check`, `windows/monitoring-check.ps1` | read-only check run before installing a `private:` app (Beeper): prints the software found that can read this machine's files (endpoint security, DLP, file-query and forensics agents) or record its screen (activity monitoring). Nothing for network-only tools or device management: end-to-end encryption covers those, and what they deploy shows up once installed |
 | `docs/` | these docs, `media/` (README recordings and screenshots, from a demo container), and `logo-v2.svg` (the README logo; renamed so browsers drop the old cached one) |

@@ -20,5 +20,7 @@ path=($HOME/.opencode/bin $GOPATH/bin /usr/local/{bin,sbin} $path
       $HOME/.cargo/bin $HOME/.local/bin $HOME/.krew/bin $HOME/.local/share/mise/shims)
 # (mise's shims, last: mise's go, python and ruby for scripts and editors; an interactive shell's mise activate puts
 # the project's versions first)
+# A network that re-signs HTTPS: point tools with their own certificate list at the system's (linux/tls-env.sh)
+emulate sh -c "source ${${(%):-%N}:A:h:h}/tls-env.sh"
 # mise: also take versions from .python-version and .ruby-version (pyenv's and rbenv's files), off by default
 export MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=python,ruby
