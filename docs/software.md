@@ -197,7 +197,6 @@ Only on a Linux desktop (not WSL). Hyprland and COSMIC only with `install.cmd --
 | Windows Terminal | terminal | https://github.com/microsoft/terminal |
 | Wallpapers (this repo) | Wallhaven wallpaper picker, `Ctrl-Alt-W` | `windows/wallpapers.ps1` |
 | JetBrainsMono Nerd Font | font with icons | https://www.nerdfonts.com |
-| YASB | status bar | https://github.com/amnweb/yasb |
 | PowerToys | utilities | https://github.com/microsoft/PowerToys |
 | Sysinternals Suite | Process Explorer, ZoomIt, Autoruns… | https://learn.microsoft.com/sysinternals/ |
 | Everything | instant file search | https://www.voidtools.com |

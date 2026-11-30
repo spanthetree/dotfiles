@@ -1195,7 +1195,6 @@ windows:
   - Microsoft.WindowsTerminal  # the terminal; WSL merges this repo's theme into its settings
   - id: DEVCOM.JetBrainsMonoNerdFont   # Windows Terminal's font
     font: JetBrainsMonoNerdFont
-  - AmN.yasb                   # status bar (config: windows/yasb)
   # --- dev
   - Microsoft.VisualStudioCode  # VS Code
   # --- system

@@ -28,6 +28,10 @@ $list = @(
   [pscustomobject]@{ Name = 'Debian';       FriendlyName = 'Debian GNU/Linux' })
 if ((Get-LatestLtsIndex $list) -ne 3) { throw "latest LTS index: $(Get-LatestLtsIndex $list)" }
 if ((Get-LatestLtsIndex @($list[4])) -ne 0) { throw 'no LTS should fall back to 0' }
+# Redirected stderr from a native command must not end the script under 'Stop' (wsl.exe on a machine without WSL)
+Invoke-Native { cmd /c 'echo to-stderr 1>&2 & exit 3' 2>$null }
+if ($LASTEXITCODE -ne 3) { throw "Invoke-Native exit code: $LASTEXITCODE" }
+if ((Test-WslReady) -isnot [bool]) { throw 'Test-WslReady should return a bool' }
 # packages.yaml windows list: plain ids and maps with `id`, linux section ignored
 Install-YamlModule
 $tmp = Join-Path $env:TEMP 'dotfiles-test-packages.yaml'

@@ -41,7 +41,6 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | (VS Code `argv.json`) | only when Hyprland and VS Code are installed: `"password-store": "gnome-libsecret"` is added to `~/.vscode/argv.json`. Electron doesn't recognise Hyprland as a desktop, so without it VS Code says "An OS keyring couldn't be identified" and stores secrets unencrypted |
 | `linux/vim/vimrc` | `~/.vimrc`; plugins via vim-plug into `~/.vim/plugged` |
 | `windows/terminal/` | `settings.patch.json` merged into Windows Terminal's `settings.json` from WSL (scheme + defaults only), by `merge.py` |
-| `windows/yasb/` | YASB status bar config, read in place via `YASB_CONFIG_HOME` |
 | `linux/git/delta.gitconfig` | included from `~/.gitconfig`: delta as git pager (identity stays per machine) |
 | `linux/install.sh`, `linux/install-fx.sh`, `linux/packages.py` | Linux/WSL installer, its look, and the package installer (also installs the Windows apps from WSL) |
 | `linux/apt-deps` | for `packages.yaml`'s script steps: `install` adds only missing apt packages and records them, `own` records ones a step installed from a `.deb`, `remove` removes only recorded ones that apt can remove without taking anything else (never essential ones; one still needed stays as a dependency) |
@@ -51,7 +50,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `.github/workflows/checks.yml` | CI: lint, gitleaks, the installer scenarios on Ubuntu 24.04 and 26.04, the Windows tests |
 | `linux/ssh/dotfiles.conf`, `linux/ssh/dotfiles-mux.conf` | shared SSH defaults, copied (mode 600) to `~/.ssh/` and included at the end of `~/.ssh/config`: keepalives for every host; connection reuse for hosts tagged `mux` (OpenSSH 9.4+ only). See [install: SSH](install.md#ssh) |
 | `linux/ssh/tun` | `~/.local/bin/tun`: an SSH tunnel that rebuilds itself (autossh) |
-| `windows/install.ps1` | Windows bootstrap: apps, YASB, WSL, then the Linux installer inside WSL |
+| `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
 | `linux/monitoring-check`, `windows/monitoring-check.ps1` | read-only check run before installing a `private:` app (Beeper): prints the software found that can read this machine's files (endpoint security, DLP, file-query and forensics agents) or record its screen (activity monitoring). Nothing for network-only tools or device management: end-to-end encryption covers those, and what they deploy shows up once installed |
 | `docs/` | these docs, `media/` (README recordings and screenshots, from a demo container), and `logo-v2.svg` (the README logo; renamed so browsers drop the old cached one) |
 | `CLAUDE.md` | notes for AI agents: rules, release steps, testing, gotchas |

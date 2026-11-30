@@ -30,4 +30,4 @@ The same groups as `packages.yaml`, where every entry has a comment saying what 
 | Linux desktop | Nerd Fonts, kitty, VS Code, Spotify, Joplin, Beeper (after checking the machine for software that could read your chats), Japanese input (Mozc), screen recording |
 | Hyprland (opt-in) | the Hyprland desktop setup, hyprbars, hyprfocus, Hyprspace, wayle, hyprshell, kanshi |
 | COSMIC (opt-in) | COSMIC, pivot, sysmon, Caffeine, the EN/あ input applet, skwd-wall, wl-screenrec |
-| Windows | Windows Terminal, YASB, VS Code, PowerToys, Sysinternals (Microsoft Store), Everything, Wireshark, Nmap, Joplin, Beeper, Claude, OpenCode |
+| Windows | Windows Terminal, VS Code, PowerToys, Sysinternals (Microsoft Store), Everything, Wireshark, Nmap, Joplin, Beeper, Claude, OpenCode |

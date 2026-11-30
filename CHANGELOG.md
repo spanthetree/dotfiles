@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.0.0] - 2026-12-01
+
+### Removed
+- YASB, the Windows status bar, and its config (`windows/yasb/`). Its `Alt-Space` app launcher came with the bar; PowerToys Run, already installed, has the same key and finds apps, files and more. **Existing machines: run `install.cmd` once after pulling**, from WSL or Windows. It turns off YASB's autostart, stops it, puts back the YASB config from before the first install (or removes ours) and clears `YASB_CONFIG_HOME`, then offers to uninstall YASB. Until then YASB keeps running with the old config. `--uninstall` does the same cleanup.
+
+### Fixed
+- Native Windows installs on a machine without WSL stopped at the distro menu with wsl.exe's "not installed, run `wsl.exe --install`" message, before the step that installs WSL. Windows PowerShell 5.1 turns any stderr from a native command into a fatal error when the script stops on errors, even when that stderr is thrown away. Those calls (`wsl`, `winget list`) now let it through.
+
 ## [5.1.1] - 2026-11-26
 
 ### Fixed
@@ -347,6 +355,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.0.0]: https://github.com/spanthetree/dotfiles/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/spanthetree/dotfiles/compare/v5.1.0...v5.1.1
 [5.1.0]: https://github.com/spanthetree/dotfiles/compare/v5.0.1...v5.1.0
 [5.0.1]: https://github.com/spanthetree/dotfiles/compare/v5.0.0...v5.0.1

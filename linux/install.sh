@@ -310,25 +310,32 @@ configure_wsl() {
 win_env() {  # win_env <name>: a Windows environment variable, empty if unset
   (cd /mnt/c && cmd.exe /c "echo %$1%" 2>/dev/null) | tr -d '\r' | grep -vx "%$1%" || true
 }
+# YASB (a Windows status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo its setup once:
+# the config it replaced comes back (or ours goes), YASB_CONFIG_HOME goes, autostart off. Its backups are then
+# renamed, so later runs (and --uninstall) find nothing to do. packages.py offers to uninstall YASB itself.
 YASBC="/mnt/c/Program Files/YASB/yasbc.exe"
-yasb_same() {  # yasb_same <dir>: it holds this repo's YASB files (line endings aside; YASB's own files ignored)
-  local f
-  for f in "$DOT"/windows/yasb/*; do
-    [[ -f $1/${f##*/} ]] && diff -q <(tr -d '\r' <"$f") <(tr -d '\r' <"$1/${f##*/}") >/dev/null || return 1
+retire_yasb() {
+  is_wsl && have cmd.exe || return 0
+  local acted=0 dir b
+  dir="$(wslpath "$(win_env USERPROFILE)")/.config/yasb"
+  b=$(oldest_backup yasb-config)
+  if [[ -n $b ]]; then
+    command rm -rf "$dir"; cp -r "$b" "$dir"; acted=1; log "YASB: config from before the first install restored"
+  elif [[ -n $(oldest_backup yasb-config.created) ]]; then  # ours: there was none before
+    command rm -rf "$dir"; acted=1; log "YASB: config removed"
+  fi
+  for b in "$HOME"/.dotfiles-backup/*/yasb-config "$HOME"/.dotfiles-backup/*/yasb-config.created; do
+    [[ -e $b ]] && mv "$b" "$b.retired"
   done
-}
-
-# YASB (Windows status bar): this repo's config in YASB's default folder, started at sign-in, restarted on changes.
-# A Windows clone set up by windows/install.ps1 points YASB at itself instead (YASB_CONFIG_HOME); then this skips.
-configure_yasb() {
-  is_wsl && have cmd.exe && [[ -x $YASBC ]] || return 0
-  [[ -z $(win_env YASB_CONFIG_HOME) ]] || return 0
-  local dir; dir="$(wslpath "$(win_env USERPROFILE)")/.config/yasb"
-  yasb_same "$dir" && return 0
-  mkdir -p "$BACKUP"
-  if [[ -d $dir ]]; then cp -r "$dir" "$BACKUP/yasb-config"; else : >"$BACKUP/yasb-config.created"; fi  # for --uninstall
-  mkdir -p "$dir" && cp "$DOT"/windows/yasb/* "$dir/"
-  spin "YASB: config, autostart, restart" bash -c '"$1" enable-autostart; "$1" stop; "$1" start' _ "$YASBC"
+  if [[ -n $(win_env YASB_CONFIG_HOME) ]]; then
+    powershell.exe -NoProfile -Command "[Environment]::SetEnvironmentVariable('YASB_CONFIG_HOME', \$null, 'User')" >/dev/null
+    acted=1; log "YASB: YASB_CONFIG_HOME removed"
+  fi
+  if (( acted )) && [[ -x $YASBC ]]; then
+    "$YASBC" disable-autostart >/dev/null 2>&1 || true; "$YASBC" stop >/dev/null 2>&1 || true
+    log "YASB: autostart off, stopped (no longer part of these dotfiles)"
+  fi
+  return 0
 }
 
 # The repo's pre-commit hook (.githooks/pre-commit): a privacy check before every commit to this public repo.
@@ -1024,18 +1031,7 @@ uninstall_system() {
   elif [[ -f $f && $(tr -d '\r' <"$f") == $'[wsl2]\nnetworkingMode=mirrored' ]]; then  # created by install.sh
     command rm -f "$f"; log "WSL: .wslconfig removed (apply with 'wsl --shutdown')"
   fi
-  local yasb=0 dir=$profile/.config/yasb
-  b=$(oldest_backup yasb-config)
-  if [[ -n $b ]]; then
-    command rm -rf "$dir"; cp -r "$b" "$dir"; yasb=1; log "YASB: config from before the first install restored"
-  elif [[ -n $(oldest_backup yasb-config.created) ]]; then  # ours: there was none before
-    command rm -rf "$dir"; yasb=1; log "YASB: config removed"
-  fi
-  if [[ -n $(win_env YASB_CONFIG_HOME) ]]; then
-    powershell.exe -NoProfile -Command "[Environment]::SetEnvironmentVariable('YASB_CONFIG_HOME', \$null, 'User')" >/dev/null
-    yasb=1; log "YASB: YASB_CONFIG_HOME removed"
-  fi
-  if (( yasb )) && [[ -x $YASBC ]]; then "$YASBC" disable-autostart >/dev/null 2>&1 || true; log "YASB: autostart off"; fi
+  retire_yasb
 }
 
 uninstall() {
@@ -1111,6 +1107,7 @@ check() {
 if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
 intro
+retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs
 fix_tmux_env  # after packages: that's where pyenv, rbenv and /usr/local/go are removed
@@ -1121,7 +1118,6 @@ bootstrap_plugins
 section system
 patch_windows_terminal
 configure_wsl
-configure_yasb
 configure_git
 configure_ssh
 configure_geoip

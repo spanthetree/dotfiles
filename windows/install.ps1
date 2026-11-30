@@ -1,5 +1,5 @@
 <#
-Windows bootstrap: Git, this repo, the apps under `windows:` in packages.yaml (winget), YASB config from this repo, WSL2 + a chosen
+Windows bootstrap: Git, this repo, the apps under `windows:` in packages.yaml (winget), WSL2 + a chosen
 Debian/Ubuntu distro, then clones this repo inside WSL and runs install.cmd there (linux/install.sh).
 From a clone: install.cmd in the repo root runs this script.
 
@@ -32,6 +32,10 @@ $env:WSL_UTF8 = '1'   # wsl.exe prints UTF-16 otherwise
 
 function Log([string]$m) { Write-Host "==> $m" -ForegroundColor Magenta }
 
+# Runs a native command whose stderr is redirected. Windows PowerShell 5.1 turns redirected stderr into a terminating
+# error under 'Stop', so e.g. wsl.exe's "not installed" message on a fresh machine would end the script.
+function Invoke-Native([scriptblock]$Cmd) { $ErrorActionPreference = 'Continue'; & $Cmd }
+
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
   ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -45,7 +49,7 @@ function Update-SessionPath {
 $Record = Join-Path $env:LOCALAPPDATA 'dotfiles\windows.installed'
 
 function Install-WingetPackage([string]$Id) {
-  winget list -e --id $Id --accept-source-agreements *> $null
+  Invoke-Native { winget list -e --id $Id --accept-source-agreements *> $null }
   if ($LASTEXITCODE -eq 0) { Log "$Id already installed"; return }
   Log "installing $Id"
   winget install -e --id $Id --silent --accept-source-agreements --accept-package-agreements | Out-Host
@@ -77,7 +81,7 @@ function Read-WindowsPackages([string]$Path) {
 # per app until the findings change, in private.json next to windows.installed (packages.py in WSL uses it too).
 $PrivateAnswers = Join-Path $env:LOCALAPPDATA 'dotfiles\private.json'
 function Test-PrivateOk([string]$Id, [string]$Why) {
-  winget list -e --id $Id --accept-source-agreements *> $null
+  Invoke-Native { winget list -e --id $Id --accept-source-agreements *> $null }
   if ($LASTEXITCODE -eq 0) { return $true }   # already installed: nothing to decide
   [string[]]$found = @(& (Join-Path $WinClone 'windows\monitoring-check.ps1') | Where-Object { $_ } | Select-Object -Unique)
   if (-not $found.Count) { return $true }
@@ -129,7 +133,7 @@ function Get-LatestLtsIndex($List) {
 }
 
 function Select-Distro {
-  $list = @(ConvertFrom-WslOnline (wsl --list --online 2>$null))
+  $list = @(ConvertFrom-WslOnline (Invoke-Native { wsl --list --online 2>$null }))
   if ($list.Count -eq 0) {   # offline or old wsl.exe
     $list = @(
       [pscustomobject]@{ Name = 'Ubuntu-24.04'; FriendlyName = 'Ubuntu 24.04 LTS' },
@@ -152,15 +156,26 @@ function Select-Distro {
 
 # Installed distro names; none when WSL has none (it prints a message and fails then)
 function Get-WslDistros {
-  $names = @(wsl --list --quiet 2>$null)
+  $names = @(Invoke-Native { wsl --list --quiet 2>$null })
   if ($LASTEXITCODE -ne 0) { return }
   $names | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 }
 
-function Test-WslReady { wsl --status *> $null; return ($LASTEXITCODE -eq 0) }
+function Test-WslReady { Invoke-Native { wsl --status *> $null }; return ($LASTEXITCODE -eq 0) }
 
 function Test-DistroInstalled([string]$Name) {
-  return @(wsl --list --quiet 2>$null | ForEach-Object { $_.Trim() }) -contains $Name
+  return @(Invoke-Native { wsl --list --quiet 2>$null } | ForEach-Object { $_.Trim() }) -contains $Name
+}
+
+# YASB (a status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo what this script set up for it:
+# autostart, and YASB_CONFIG_HOME pointing at this clone. Uninstalling YASB itself is offered from WSL (packages.py).
+function Remove-YasbSetup {
+  if (-not [Environment]::GetEnvironmentVariable('YASB_CONFIG_HOME', 'User')) { return }
+  [Environment]::SetEnvironmentVariable('YASB_CONFIG_HOME', $null, 'User')
+  $env:YASB_CONFIG_HOME = $null
+  $yasbc = Join-Path $env:ProgramFiles 'YASB\yasbc.exe'
+  if (Test-Path $yasbc) { Invoke-Native { & $yasbc disable-autostart *> $null; & $yasbc stop *> $null } }
+  Log 'YASB: autostart off, YASB_CONFIG_HOME removed (no longer part of these dotfiles)'
 }
 
 # Start-menu shortcut for the wallpaper picker (windows/wallpapers.ps1), with a hotkey: shortcut hotkeys work from the Start menu
@@ -176,11 +191,11 @@ function Install-WallpaperShortcut {
 
 function Uninstall-Dotfiles {
   $flags = if ($Yes) { ' --yes' } else { '' }
-  # 1. Inside WSL: links, packages, the Windows apps it recorded, Windows Terminal, .wslconfig, YASB config
+  # 1. Inside WSL: links, packages, the Windows apps it recorded, Windows Terminal, .wslconfig
   $ours = @()
   if (Test-WslReady) {
     foreach ($d in Get-WslDistros) {
-      wsl -d $d --cd ~ -e sh -c 'test -x ~/dotfiles/install.cmd' *> $null
+      Invoke-Native { wsl -d $d --cd ~ -e sh -c 'test -x ~/dotfiles/install.cmd' *> $null }
       if ($LASTEXITCODE -ne 0) { continue }
       $ours += $d
       Log "uninstalling inside $d"
@@ -188,13 +203,8 @@ function Uninstall-Dotfiles {
     }
   }
 
-  # 2. YASB: no autostart, no config pointer at this clone
-  $yasbc = Join-Path $env:ProgramFiles 'YASB\yasbc.exe'
-  if (Test-Path $yasbc) { & $yasbc disable-autostart *> $null }
-  if ([Environment]::GetEnvironmentVariable('YASB_CONFIG_HOME', 'User')) {
-    [Environment]::SetEnvironmentVariable('YASB_CONFIG_HOME', $null, 'User')
-    Log 'YASB: YASB_CONFIG_HOME removed'
-  }
+  # 2. YASB, from before 6.0.0
+  Remove-YasbSetup
 
   # 2b. The wallpaper picker's shortcut (wallpapers it downloaded stay in Pictures\Wallpapers)
   if (Test-Path $WallpaperLink) { Remove-Item $WallpaperLink; Log 'Wallpapers shortcut removed' }
@@ -261,7 +271,7 @@ function Main {
   Install-WingetPackage 'Git.Git'
   Update-SessionPath
 
-  # 2. Windows-side clone (YASB reads its config from here)
+  # 2. Windows-side clone (the wallpaper picker runs from here)
   if (Test-Path (Join-Path $WinClone '.git')) {
     Log "updating $WinClone"
     git -C $WinClone pull --ff-only
@@ -278,19 +288,8 @@ function Main {
   }
   Update-SessionPath
 
-  # 3. YASB: config straight from the repo, start at sign-in
-  $yasbConfig = Join-Path $WinClone 'windows\yasb'
-  [Environment]::SetEnvironmentVariable('YASB_CONFIG_HOME', $yasbConfig, 'User')
-  $env:YASB_CONFIG_HOME = $yasbConfig
-  $yasbc = Join-Path $env:ProgramFiles 'YASB\yasbc.exe'
-  if (Test-Path $yasbc) {
-    Log 'YASB: config from repo, autostart on, restarting'
-    & $yasbc enable-autostart
-    & $yasbc stop *> $null
-    & $yasbc start
-  } else {
-    Write-Warning 'yasbc.exe not found; start YASB once by hand'
-  }
+  # 3. YASB, from before 6.0.0
+  Remove-YasbSetup
 
   # Wallpaper picker in the Start menu (Ctrl-Alt-W)
   Log 'Wallpapers: Start-menu shortcut, Ctrl-Alt-W'

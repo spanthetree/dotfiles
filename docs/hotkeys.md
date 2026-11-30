@@ -2,7 +2,7 @@
 
 The first section lists the keys this repo defines. After it are the main default keys of each app it installs. Each app section ends with where to find that app's full list.
 
-- [Custom keys](#custom-keys): byobu, zsh, vim, YASB, Hyprland, COSMIC
+- [Custom keys](#custom-keys): byobu, zsh, vim, Hyprland, COSMIC
 - [Clashes](#clashes): keys byobu takes before apps see them
 - Defaults: [byobu](#byobu) · [zsh](#zsh) · [fzf](#fzf) · [vim](#vim) · [Windows Terminal](#windows-terminal) · [TUI tools](#tui-tools) · [AI CLIs](#ai-clis) · [Windows apps](#windows-apps)
 
@@ -85,19 +85,13 @@ Leader is `,`.
 | `,ev` / `,sv` | edit / reload `~/.vimrc` |
 | `:` then `Ctrl-A` `Ctrl-E` `Ctrl-K` `Ctrl-P` `Ctrl-N` | command line: start, end, delete to start, history back / forward |
 
-### YASB (`windows/yasb/config.yaml`)
-
-| Key | Does |
-|---|---|
-| `Alt-Space` | quick launch (apps, files, `*` prefix for more) |
-
 ### Hyprland (`linux/hypr/dotfiles.lua`)
 
 Only on top of a Hyprland desktop setup; its own keys are in its `Super-Shift-K` menu. Changed or added. Windows that get focus from the keyboard flash briefly (hyprfocus plugin). Where hyprshell is installed (Ubuntu 26.04 on), it takes `Alt-Tab` (its switcher) and `Super-Space` (its overview with launcher, calculator, web search) instead of the rofi versions:
 
 | Key | Does |
 |---|---|
-| `Super-Space` | app launcher (rofi), like YASB's `Alt-Space` on Windows. Floating moved to `Super-Shift-Space` |
+| `Super-Space` | app launcher (rofi), like PowerToys Run's `Alt-Space` on Windows. Floating moved to `Super-Shift-Space` |
 | `Super` (tap) | workspace overview (Hyprspace), like GNOME's Activities (also `Super-A`): click a workspace to go there, drag windows between workspaces or onto the empty one at the end for a new one, `Escape` closes |
 | `Alt-Tab` / `Alt-Shift-Tab` | as in GNOME: a tap goes to the previous (Shift: least recent) window at once. Keep `Alt` held and press `Tab` again for the list of every window, most recently used first; `Tab`/`Shift-Tab` move, releasing `Alt` picks |
 | `Super-Tab` / `Super-Shift-Tab` | next / previous workspace (group switching is no longer on these) |
@@ -153,8 +147,6 @@ Inside byobu, these keys reach byobu first, so apps in a tab never see them:
 - `F12`: byobu's prefix (`Ctrl-A` is left to apps: zsh start of line)
 
 On Windows, `Ctrl-Alt-W` opens the wallpaper picker, so no app sees it (its Start-menu shortcut takes it everywhere).
-
-`Alt-Space`: YASB's quick launch and PowerToys Run share the default. Whichever starts first gets it; change one in its settings.
 
 Under Hyprland, COSMIC and GNOME, `Ctrl-Space` is the input-method switch (fcitx5, ibus), so apps never see it (vim's and zsh's defaults don't use it). Hyprland's binds also come before rofi, which is why the `Alt-Tab` switcher runs inside an empty submap.
 
@@ -353,7 +345,7 @@ Defaults; change them in each app's settings.
 
 | App | Keys |
 |---|---|
-| PowerToys | `Win-Alt-Space` Command Palette, `Alt-Space` PowerToys Run (clashes with YASB), `Win-Ctrl-T` always on top, `Win-Shift-C` color picker, `Win-Shift-T` text from screen (OCR), ``Win-Shift-` `` FancyZones editor, `Win-Ctrl-Shift-M` screen ruler, `Win-Shift-V` advanced paste, `Ctrl-Space` Peek (in Explorer), `Ctrl` twice find my mouse |
+| PowerToys | `Win-Alt-Space` Command Palette, `Alt-Space` PowerToys Run (the app launcher), `Win-Ctrl-T` always on top, `Win-Shift-C` color picker, `Win-Shift-T` text from screen (OCR), ``Win-Shift-` `` FancyZones editor, `Win-Ctrl-Shift-M` screen ruler, `Win-Shift-V` advanced paste, `Ctrl-Space` Peek (in Explorer), `Ctrl` twice find my mouse |
 | Sysinternals ZoomIt | `Ctrl-1` zoom, `Ctrl-2` draw, `Ctrl-3` break timer, `Ctrl-4` live zoom, `Ctrl-5` record (while running) |
 | Process Explorer | `Ctrl-F` find a handle or DLL, `Ctrl-H` / `Ctrl-D` show handles / DLLs, `Ctrl-T` tree view, `Del` kill process |
 | Everything | type to search, `Enter` open, `Ctrl-Enter` open folder, `Ctrl-Shift-C` copy full path, `F2` rename |

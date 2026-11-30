@@ -16,7 +16,7 @@ On Ubuntu with a desktop: `install.cmd --hyprland` (Ubuntu 26.04+) or `install.c
 Not supported. The configs mostly work, but installing packages needs apt.
 
 **If I run it inside WSL, does it set up Windows too?**
-Yes. From WSL it installs the Windows apps with winget, merges the Windows Terminal theme, sets `.wslconfig`, and sets up YASB (config in `%USERPROFILE%\.config\yasb`, autostart on). Only installing WSL itself needs the Windows side (`install.cmd` from Windows, or the PowerShell one-liner in [install](install.md)). With a Windows clone, YASB reads its config straight from that clone instead.
+Yes. From WSL it installs the Windows apps with winget, merges the Windows Terminal theme, and sets `.wslconfig`. Only installing WSL itself needs the Windows side (`install.cmd` from Windows, or the PowerShell one-liner in [install](install.md)).
 
 **Why `install.cmd` on Linux?**
 It's one file that works as both a Windows batch file and a shell script. On Linux, `./install.cmd` (or `sh install.cmd`) runs `linux/install.sh`. On Windows, `install.cmd` runs `windows\install.ps1`.

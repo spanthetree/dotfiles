@@ -31,7 +31,7 @@ local use_hyprshell = have(hyprshell) and have(hyprshell_conf)
 -- ---------------------------------------------------------------- keys
 local launcher = "pkill rofi || true; $HOME/.config/hypr/scripts/RofiFocusedWallpaperLink.sh >/dev/null 2>&1 || true; "
   .. "rofi -show drun -modi drun,filebrowser,run,window -config $HOME/.config/hypr/rofi/config.rasi"
--- Super-Space: the app launcher, as on Windows (yasb). Floating moves to Super-Shift-Space.
+-- Super-Space: the app launcher, as on Windows (PowerToys Run's Alt-Space). Floating moves to Super-Shift-Space.
 if use_hyprshell then
   unbind("SUPER", "SPACE")
 else

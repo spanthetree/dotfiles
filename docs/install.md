@@ -33,7 +33,6 @@ Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first)
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget
-- puts the YASB config in `%USERPROFILE%\.config\yasb` and turns on YASB's autostart, unless a Windows clone already manages it (`YASB_CONFIG_HOME`)
 
 On a Linux desktop (not WSL) it also:
 - installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Departure Mono Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
@@ -80,14 +79,14 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\dotfiles.ps1
 ```
 
 It asks for admin, then:
-1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, YASB, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it.
-2. Clones this repo to `%USERPROFILE%\dotfiles` and points YASB at `windows\yasb` (`YASB_CONFIG_HOME`), with autostart on. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
+1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it.
+2. Clones this repo to `%USERPROFILE%\dotfiles`. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
 3. Asks which Debian/Ubuntu distro to install, enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`.
 4. Inside WSL, clones this repo to `~/dotfiles` and runs `install.cmd`.
 
 With the repo already cloned on Windows, `install.cmd` from it does the same.
 
-The script installs the `powershell-yaml` module (current user) to read `packages.yaml`. Re-running is safe. Two clones exist: Windows (YASB config) and WSL (everything else).
+The script installs the `powershell-yaml` module (current user) to read `packages.yaml`. Re-running is safe. Two clones exist: Windows (the wallpaper picker) and WSL (everything else).
 
 ## SSH
 
@@ -103,7 +102,7 @@ Your hosts stay in your own `~/.ssh/config`. The installer adds three lines at i
 ~/dotfiles/install.cmd --uninstall   # add --yes to skip the questions
 ```
 
-On Windows, `install.cmd --uninstall` runs this inside every WSL distro that has `~/dotfiles`. Then it turns off YASB's autostart, clears `YASB_CONFIG_HOME`, removes the Wallpapers shortcut (downloaded wallpapers stay), and uninstalls any Windows apps still recorded (it asks). WSL and its distros stay.
+On Windows, `install.cmd --uninstall` runs this inside every WSL distro that has `~/dotfiles`. Then it removes the Wallpapers shortcut (downloaded wallpapers stay), and uninstalls any Windows apps still recorded (it asks). WSL and its distros stay.
 
 To remove WSL too: `install.cmd --uninstall --remove-wsl` (Windows only). After the steps above, it deletes each distro that has `~/dotfiles`, **with all its files** (it asks for each one, unless `--yes`). If no other distro is left, it also uninstalls WSL and turns off its Windows feature (reboot to finish). Virtual Machine Platform stays on, since Docker Desktop and others use it.
 
@@ -111,7 +110,7 @@ On Linux or in WSL it:
 1. Uninstalls the packages this installer installed (it lists them and asks), and the apt repos it added. Under WSL, also the Windows apps it installed. Packages that were already there stay, and so do core ones (git, curl, zsh, python3...).
 2. Removes the config links and the plugins it cloned (antidote, tmux-resurrect, tmux-continuum, vim-plug and vim plugins).
 3. Puts back what the links replaced, from the oldest backup (from before the first install).
-4. Removes the delta include from `~/.gitconfig`, the SSH include lines and `~/.ssh/dotfiles*.conf`, and turns the repo's pre-commit hook off. Under WSL, it restores Windows Terminal's settings, `.wslconfig` and the YASB config from before the first install (today's Windows Terminal settings are backed up first), clears `YASB_CONFIG_HOME` and turns off YASB's autostart. On a desktop it removes the kitty includes, the edits to the Hyprland desktop setup's files (each marked `// dotfiles` or `# dotfiles`), the COSMIC settings and theme (unless changed in COSMIC Settings since), and puts GNOME's input sources back.
+4. Removes the delta include from `~/.gitconfig`, the SSH include lines and `~/.ssh/dotfiles*.conf`, and turns the repo's pre-commit hook off. Under WSL, it restores Windows Terminal's settings, and `.wslconfig` from before the first install (today's Windows Terminal settings are backed up first). On a desktop it removes the kitty includes, the edits to the Hyprland desktop setup's files (each marked `// dotfiles` or `# dotfiles`), the COSMIC settings and theme (unless changed in COSMIC Settings since), and puts GNOME's input sources back.
 
 Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the clone(s). Backups stay in `~/.dotfiles-backup`.
 
