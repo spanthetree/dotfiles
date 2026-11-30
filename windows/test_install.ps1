@@ -28,6 +28,12 @@ $list = @(
   [pscustomobject]@{ Name = 'Debian';       FriendlyName = 'Debian GNU/Linux' })
 if ((Get-LatestLtsIndex $list) -ne 3) { throw "latest LTS index: $(Get-LatestLtsIndex $list)" }
 if ((Get-LatestLtsIndex @($list[4])) -ne 0) { throw 'no LTS should fall back to 0' }
+# A re-run reuses an installed distro: the one with the repo, else the only Debian/Ubuntu one; several: ask ($null)
+if ((Resolve-InstalledDistro @('docker-desktop', 'Ubuntu-24.04') @()) -ne 'Ubuntu-24.04') { throw 'the only Ubuntu should be picked' }
+if ((Resolve-InstalledDistro @('Ubuntu', 'Debian') @('Debian')) -ne 'Debian') { throw 'the distro with the repo should be picked' }
+if ($null -ne (Resolve-InstalledDistro @('Ubuntu', 'Debian') @())) { throw 'several without the repo should ask' }
+if ($null -ne (Resolve-InstalledDistro @('docker-desktop') @())) { throw 'no Debian/Ubuntu should ask' }
+if ($null -ne (Resolve-InstalledDistro @() @())) { throw 'nothing installed should ask' }
 # Redirected stderr from a native command must not end the script under 'Stop' (wsl.exe on a machine without WSL)
 Invoke-Native { cmd /c 'echo to-stderr 1>&2 & exit 3' 2>$null }
 if ($LASTEXITCODE -ne 3) { throw "Invoke-Native exit code: $LASTEXITCODE" }

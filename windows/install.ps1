@@ -132,8 +132,34 @@ function Get-LatestLtsIndex($List) {
   return [Math]::Max(0, $best)
 }
 
-function Select-Distro {
-  $list = @(ConvertFrom-WslOnline (Invoke-Native { wsl --list --online 2>$null }))
+# The distro a re-run should use without asking: the one with ~/dotfiles, else the only Debian/Ubuntu one installed.
+# $null when there's no such distro (ask then). Pure, for tests: Get-WslDistroChoice gathers its inputs.
+function Resolve-InstalledDistro([string[]]$Installed, [string[]]$WithRepo) {
+  $apt = @($Installed | Where-Object { $_ -match '^(Ubuntu|Debian)' })
+  $repo = @($WithRepo | Where-Object { $apt -contains $_ })
+  if ($repo.Count) { return $repo[0] }
+  if ($apt.Count -eq 1) { return $apt[0] }
+  return $null
+}
+
+# Debian/Ubuntu distros installed, and which of them have this repo; $null without WSL
+function Get-WslDistroChoice {
+  if (-not (Test-WslReady)) { return $null }
+  $installed = @(Get-WslDistros | Where-Object { $_ -match '^(Ubuntu|Debian)' })
+  $withRepo = @(foreach ($d in $installed) {
+    Invoke-Native { wsl -d $d --cd ~ -e test -d dotfiles *> $null }
+    if ($LASTEXITCODE -eq 0) { $d }
+  })
+  [pscustomobject]@{ Installed = $installed; Pick = (Resolve-InstalledDistro $installed $withRepo) }
+}
+
+# -Installed: choose among those (several, none with the repo); otherwise among the ones `wsl --list --online` offers
+function Select-Distro([string[]]$Installed) {
+  if ($Installed) {
+    $list = @($Installed | ForEach-Object { [pscustomobject]@{ Name = $_; FriendlyName = "$_ (installed)" } })
+  } else {
+    $list = @(ConvertFrom-WslOnline (Invoke-Native { wsl --list --online 2>$null }))
+  }
   if ($list.Count -eq 0) {   # offline or old wsl.exe
     $list = @(
       [pscustomobject]@{ Name = 'Ubuntu-24.04'; FriendlyName = 'Ubuntu 24.04 LTS' },
@@ -141,7 +167,8 @@ function Select-Distro {
       [pscustomobject]@{ Name = 'Debian';       FriendlyName = 'Debian GNU/Linux' })
   }
   $default = Get-LatestLtsIndex $list
-  Write-Host "`nLinux distribution to install (Debian/Ubuntu; install.sh needs apt):"
+  $what = if ($Installed) { 'Installed Linux distributions: which one gets the dotfiles?' } else { 'Linux distribution to install (Debian/Ubuntu; install.sh needs apt):' }
+  Write-Host "`n$what"
   for ($i = 0; $i -lt $list.Count; $i++) {
     $mark = if ($i -eq $default) { ' (default)' } else { '' }
     Write-Host ("  {0,2}) {1}{2}" -f ($i + 1), $list[$i].FriendlyName, $mark)
@@ -331,7 +358,17 @@ function Main {
   }
 
   # 5. WSL2, with resume after reboot
-  if (-not $Distro) { $Distro = Select-Distro }
+  if (-not $Distro) {
+    $choice = Get-WslDistroChoice
+    if ($choice -and $choice.Pick) {
+      $Distro = $choice.Pick
+      Log "using $Distro (installed already; -Distro <name> for another)"
+    } elseif ($choice -and $choice.Installed.Count) {
+      $Distro = Select-Distro $choice.Installed
+    } else {
+      $Distro = Select-Distro
+    }
+  }
   if (-not (Test-WslReady)) {
     Log 'enabling WSL2'
     wsl --install --no-distribution

@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [6.2.1] - 2026-12-01
 
+### Changed
+- `install.cmd` on Windows no longer asks which distro to install on every run: it uses the one that already has `~/dotfiles`, or the only Debian/Ubuntu one installed. With several and none set up yet, it asks among those. `-Distro <name>` still picks one.
+
 ### Fixed
 - 6.2.0's TLS-inspection check said "Windows doesn't trust github.com's certificate either" behind a proxy that sends only its own certificate for the site (some do): it rebuilt the chain from that certificate alone, without the proxy's intermediate. It now takes the chain Windows checked during the connection, completes it from Windows' certificate stores where needed, and accepts it when it ends at a root Windows trusts. WSL gets the intermediates as well as the root, one file each (`dotfiles-windows-N.crt`), since it can't fill in a missing intermediate itself. When it still fails, the error names where the chain stopped. Tools with their own built-in certificate list kept failing even then: uv ("consider enabling the use of system TLS certificates with `--system-certs`"), Node, the AWS CLI, pip and Python builds. Once the certificates are added, `linux/tls-env.sh` points them at the system's (`SSL_CERT_FILE`, `UV_SYSTEM_CERTS`, `NODE_EXTRA_CA_CERTS`, ...), for the rest of the installer's run and in every zsh; elsewhere it sets nothing. A new scenario (`tests/run.sh tls`) runs the WSL side against a local server that does the same, uv included.
 

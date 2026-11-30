@@ -82,7 +82,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\dotfiles.ps1
 It asks for admin, then:
 1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it.
 2. Clones this repo to `%USERPROFILE%\dotfiles`. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
-3. Asks which Debian/Ubuntu distro to install, enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`. If the distro can't verify github.com because the network re-signs HTTPS, it offers to copy the root certificate Windows trusts into it first.
+3. Asks which Debian/Ubuntu distro to install (a re-run uses the one installed already: the one with `~/dotfiles`, or the only Debian/Ubuntu one; `-Distro <name>` picks another), enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`. If the distro can't verify github.com because the network re-signs HTTPS, it offers to copy the root certificate Windows trusts into it first.
 4. Inside WSL, clones this repo to `~/dotfiles` and runs `install.cmd`.
 
 With the repo already cloned on Windows, `install.cmd` from it does the same.
