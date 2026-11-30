@@ -6,6 +6,10 @@ step "a network that re-signs HTTPS"
 apt-get install -y -qq openssl zsh >/dev/null 2>&1
 # uv (its own certificate list, as reported on a real inspected network), installed before github.com is faked
 curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null 2>&1
+# tealdeer's release binary (its pages come from github.com), with and without the repo's config
+curl -fsSL -o /usr/local/bin/tldr "https://github.com/tealdeer-rs/tealdeer/releases/latest/download/tealdeer-linux-$(uname -m)-musl"
+chmod +x /usr/local/bin/tldr
+tldr_tls() { TEALDEER_CONFIG_DIR=$1 TEALDEER_CACHE_DIR=/tmp/tldr-cache tldr --update 2>&1 || true; }
 uv_tls() { echo nothing-here | ~/.local/bin/uv pip compile - --no-cache --python /usr/bin/python3 --index-url https://github.com/simple/ 2>&1 || true; }
 mkdir -p /tmp/tls && cd /tmp/tls || exit 1
 ca='basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n'
@@ -51,6 +55,10 @@ ok "zsh sets them (zshenv)" test "$(zsh -c 'echo $UV_SYSTEM_CERTS $SSL_CERT_FILE
 . linux/tls-env.sh
 uv_tls >/tmp/uv-after; cat /tmp/uv-after
 no "uv with them: past TLS" grep -qi 'certificate' /tmp/uv-after
+mkdir -p /tmp/tldr-default && tldr_tls /tmp/tldr-default >/tmp/tldr-before; cat /tmp/tldr-before
+ok "tealdeer's own certificate list: certificate error" grep -qE 'InvalidCertificate|UnknownIssuer' /tmp/tldr-before
+tldr_tls /d/linux/tealdeer >/tmp/tldr-after; cat /tmp/tldr-after
+no "tealdeer with the repo's config (system certificates): past TLS" grep -qE 'InvalidCertificate|UnknownIssuer' /tmp/tldr-after
 
 step "--uninstall removes them"
 eval "$(sed -n '/^  if compgen -G "\$TLS_DIR/,/^  fi$/p' linux/install.sh)"

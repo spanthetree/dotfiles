@@ -14,7 +14,8 @@ in packages.yaml is uninstalled after a y/N prompt (--yes skips it). Packages al
 recorded, so they are never removed, unless --adopt records everything in packages.yaml that is installed now.
 Core packages in PROTECTED are never removed. Keys are documented at the top of packages.yaml.
 """
-import atexit, glob, io, json, os, platform, shlex, subprocess, sys, tarfile, threading, time, urllib.request, zipfile
+import atexit, glob, http.client, io, json, os, platform, shlex, subprocess, sys, tarfile, threading, time, zipfile
+import urllib.error, urllib.request
 
 import yaml
 
@@ -418,7 +419,7 @@ def add_repo(r, arch, codename):
         log(f'apt repo {r["name"]}: {other} already has {r["url"]}; using that one')
         return
     keyring = f'/usr/share/keyrings/{r["name"]}-archive-keyring.gpg'
-    key = urllib.request.urlopen(r['key']).read()
+    key = fetch(r['key'])
     subprocess.run(SUDO + ['gpg', '--dearmor', '--yes', '-o', keyring], input=key, check=True)
     line = f'deb [arch={arch} signed-by={keyring}] {r["url"]} {r.get("suite", codename)} {r.get("components", "main")}\n'
     subprocess.run(SUDO + ['tee', f'/etc/apt/sources.list.d/{r["name"]}.list'], input=line.encode(),
@@ -431,14 +432,47 @@ def fill(s, tag, arch):
                     x64='x64' if arch == 'amd64' else arch)
 
 
+def fetch(url, tries=4, pause=2.0):
+    """A download that survives dropped connections (a proxy that resets large downloads, errno 104): up to `tries`
+    attempts, each resuming where the last stopped when the server supports ranges (GitHub's does). HTTP errors such
+    as 404 aren't retried; 5xx are."""
+    data = bytearray()
+    for attempt in range(tries):
+        req = urllib.request.Request(url, headers={'Range': f'bytes={len(data)}-'} if data else {})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if data and r.status != 206:
+                    data.clear()  # the server ignored the range: start over
+                while chunk := r.read(1 << 20):
+                    data += chunk
+            return bytes(data)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == tries - 1:
+                raise
+        except (OSError, http.client.HTTPException):  # reset, timeout, refused, cut short (IncompleteRead)
+            if attempt == tries - 1:
+                raise
+        time.sleep(pause * 2 ** attempt)
+
+
 def latest_tag(p):  # the releases/latest redirect, not the API: no rate limit
-    return urllib.request.urlopen(f'https://github.com/{p["github"]}/releases/latest').geturl().rstrip('/').rsplit('/', 1)[1]
+    url = f'https://github.com/{p["github"]}/releases/latest'
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return r.geturl().rstrip('/').rsplit('/', 1)[1]
+        except urllib.error.HTTPError:
+            raise
+        except (OSError, http.client.HTTPException):
+            if attempt == 3:
+                raise
+            time.sleep(2 * 2 ** attempt)
 
 
 def github_install(p, arch, tag):
     url = f'https://github.com/{p["github"]}/releases/download/{tag}/{fill(p["asset"], tag, arch)}'
     member = fill(p.get('file', p['name']), tag, arch)
-    blob = urllib.request.urlopen(url).read()
+    blob = fetch(url)
     # named files only from an archive, each written to BIN under its own name: no path traversal
     if not p['asset'].endswith(('.tar.gz', '.tgz', '.tar.xz', '.tar.bz2', '.zip')):
         files = {p['name']: blob}  # the asset is the binary itself

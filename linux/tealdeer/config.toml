@@ -5,6 +5,9 @@
 [updates]
 auto_update = true
 auto_update_interval_hours = 168
+# The system's certificates, not the list built into the release binary: on a network that re-signs HTTPS, only the
+# system store has its certificates (the installer adds them in WSL). tealdeer before 1.8 ignores this key.
+tls_backend = "rustls-with-native-roots"
 
 [display]
 compact = false
