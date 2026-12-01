@@ -46,6 +46,8 @@ $blocks = @(($pem -join "`n") -split '-----END CERTIFICATE-----' | Where-Object 
 if (-not $blocks) { throw "tls-root: no certificates ($($pem -join ' '))" }
 if ($blocks[-1].Subject -ne $blocks[-1].Issuer) { throw "tls-root: last is not a root ($($blocks[-1].Subject))" }
 if ($blocks | Where-Object { $_.Subject -match 'CN=github\.com' }) { throw 'tls-root: printed github.com''s own certificate' }
+# Start-PowerToys: harmless where PowerToys isn't installed or already runs
+Start-PowerToys
 # packages.yaml windows list: plain ids and maps with `id`, linux section ignored
 Install-YamlModule
 $tmp = Join-Path $env:TEMP 'dotfiles-test-packages.yaml'

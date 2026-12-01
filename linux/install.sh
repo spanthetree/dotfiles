@@ -149,6 +149,7 @@ install_packages() {
   if [[ -n $(ls -A /var/lib/dpkg/updates 2>/dev/null) ]]; then spin "dpkg --configure -a" "${sudo[@]}" dpkg --configure -a; fi
   /usr/bin/python3 -I "$DOT/linux/packages.py" linux "${PKG_FLAGS[@]}"
   is_wsl && have winget.exe && /usr/bin/python3 -I "$DOT/linux/packages.py" windows "${PKG_FLAGS[@]}"
+  is_wsl && have powershell.exe && start_powertoys
 
   if [[ $(getent passwd "$(id -un)" | cut -d: -f7) != */zsh ]]; then
     log "default shell -> zsh"
@@ -338,6 +339,21 @@ trust_windows_root() {
   printf '%s\n' "$pem" | sudo sh -c "$TLS_SPLIT" && sudo update-ca-certificates >/dev/null 2>&1
   log "TLS: Windows' certificates trusted in WSL ($TLS_DIR/dotfiles-windows-*.crt)"
   . "$DOT/linux/tls-env.sh"  # and for this run's downloads (new shells get it from zshenv)
+}
+
+# PowerToys (Windows' Alt-Space launcher and the rest) doesn't start after winget installs it, and only sets itself
+# to start at sign-in once it has run: start it if it isn't running. windows/install.ps1 does the same.
+start_powertoys() {
+  local ps started
+  ps='if (Get-Process PowerToys -ErrorAction SilentlyContinue) { exit }
+$exe = @((Join-Path $env:LOCALAPPDATA "PowerToys\PowerToys.exe"), (Join-Path $env:ProgramFiles "PowerToys\PowerToys.exe")) |
+  Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($exe) { Start-Process $exe; "yes" }'
+  # -EncodedCommand (UTF-16LE base64): no quoting to get through WSL's handoff to a Windows program
+  started=$(powershell.exe -NoProfile -EncodedCommand "$(printf '%s' "$ps" | iconv -t UTF-16LE | base64 -w0)" 2>/dev/null |
+            tr -d '\r') || true
+  [[ $started == yes ]] && log "PowerToys: started (from now on it starts at sign-in)"
+  return 0
 }
 
 # YASB (a Windows status bar) was dropped in 6.0.0; PowerToys' launcher has Alt-Space. Undo its setup once:

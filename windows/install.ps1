@@ -232,6 +232,18 @@ function Add-WslTlsRoot([string]$Distro) {
   Log "TLS: Windows' certificates trusted in $Distro"
 }
 
+# PowerToys (Alt-Space launcher and the rest) doesn't start after winget installs it, and only sets itself to start at
+# sign-in once it has run. Start it if it isn't running, through Explorer: as the user, not as this admin script
+# (an elevated PowerToys would keep that for good). linux/install.sh does the same from WSL.
+function Start-PowerToys {
+  if (Get-Process PowerToys -ErrorAction SilentlyContinue) { return }
+  $exe = @((Join-Path $env:LOCALAPPDATA 'PowerToys\PowerToys.exe'), (Join-Path $env:ProgramFiles 'PowerToys\PowerToys.exe')) |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $exe) { return }
+  Log 'PowerToys: starting it (from now on it starts at sign-in)'
+  Start-Process explorer.exe -ArgumentList "`"$exe`""
+}
+
 # Start-menu shortcut for the wallpaper picker (windows/wallpapers.ps1), with a hotkey: shortcut hotkeys work from the Start menu
 $WallpaperLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Wallpapers.lnk'
 function Install-WallpaperShortcut {
@@ -341,6 +353,7 @@ function Main {
     Install-WingetPackage $p.id
   }
   Update-SessionPath
+  Start-PowerToys
 
   # 3. YASB, from before 6.0.0
   Remove-YasbSetup

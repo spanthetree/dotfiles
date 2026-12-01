@@ -32,7 +32,7 @@ Output: themed section headers, and a spinner with elapsed time on each step (`â
 Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first)
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Apply with `wsl --shutdown`
-- installs the `windows:` apps with winget
+- installs the `windows:` apps with winget, and starts PowerToys if it isn't running
 - on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking). Then tools with their own certificate list (uv, Node, the AWS CLI, pip) are pointed at the system's, by `linux/tls-env.sh` from zsh
 
 On a Linux desktop (not WSL) it also:
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File $env:TEMP\dotfiles.ps1
 ```
 
 It asks for admin, then:
-1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it.
+1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it. Starts PowerToys if it isn't running (`Alt-Space` launcher), so it also starts at every sign-in.
 2. Clones this repo to `%USERPROFILE%\dotfiles`. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
 3. Asks which Debian/Ubuntu distro to install (a re-run uses the one installed already: the one with `~/dotfiles`, or the only Debian/Ubuntu one; `-Distro <name>` picks another), enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`. If the distro can't verify github.com because the network re-signs HTTPS, it offers to copy the root certificate Windows trusts into it first.
 4. Inside WSL, clones this repo to `~/dotfiles` and runs `install.cmd`.
