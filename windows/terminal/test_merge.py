@@ -39,4 +39,40 @@ with tempfile.TemporaryDirectory() as d:
     mtime = os.path.getmtime(path)
     merge.main(path, PATCH)  # second run: no change, no write
     assert os.path.getmtime(path) == mtime
+# Default profile: the distro's, unless the default is a WSL profile already
+PS = {"guid": "{ps}", "name": "Windows PowerShell", "source": ""}
+UB = {"guid": "{ub}", "name": "Ubuntu-24.04", "source": "Microsoft.WSL"}
+DEB = {"guid": "{deb}", "name": "Debian", "source": "Windows.Terminal.Wsl"}
+OLD = {"guid": "{old}", "name": "Ubuntu-24.04", "source": "Windows.Terminal.Wsl", "hidden": True}
+st = lambda default, *ps: {"defaultProfile": default, "profiles": {"list": list(ps)}}
+
+t = st("{ps}", PS, OLD, UB)
+assert merge.set_default_profile(t, "Ubuntu-24.04") is None and t["defaultProfile"] == "{ub}", t  # hidden one skipped
+t = st("{deb}", PS, UB, DEB)
+merge.set_default_profile(t, "Ubuntu-24.04")
+assert t["defaultProfile"] == "{deb}", "a WSL default the user picked stays"
+t = st("{ps}", PS, {"guid": "{f}", "name": "Ubuntu 24.04 LTS", "source": "Microsoft.WSL"})
+merge.set_default_profile(t, "Ubuntu-24.04")
+assert t["defaultProfile"] == "{f}", "friendly name"
+t = st("{ps}", PS, {"guid": "{c}", "name": "Mine", "commandline": "wsl.exe -d Ubuntu-24.04"})
+merge.set_default_profile(t, "Ubuntu-24.04")
+assert t["defaultProfile"] == "{c}", "by commandline"
+t = st("{ps}", PS, {"guid": "{u2}", "name": "Ubuntu-24.04-old", "source": "Microsoft.WSL"})
+assert "isn't among" in merge.set_default_profile(t, "Ubuntu-24.04") and t["defaultProfile"] == "{ps}", "no guessing"
+t = st("{ps}", PS, {"guid": "{d}", "name": "Debian GNU/Linux", "source": "CanonicalGroupLimited.x"}, DEB)
+merge.set_default_profile(t, "Debian")
+assert t["defaultProfile"] == "{deb}", "exact name first"
+t = st("{ps}", PS)
+assert "isn't among" in merge.set_default_profile(t, "Ubuntu-24.04") and t["defaultProfile"] == "{ps}"
+
+with tempfile.TemporaryDirectory() as d:  # through main: written once, then up to date
+    path = os.path.join(d, "settings.json")
+    json.dump(st("{ps}", PS, UB), open(path, "w"))
+    merge.main(path, PATCH, "Ubuntu-24.04")
+    assert json.load(open(path))["defaultProfile"] == "{ub}"
+    mtime = os.path.getmtime(path)
+    merge.main(path, PATCH, "Ubuntu-24.04")
+    assert os.path.getmtime(path) == mtime
+    merge.main(path, PATCH, "")  # no distro (not WSL): default untouched
+    assert json.load(open(path))["defaultProfile"] == "{ub}"
 print("merge.py ok")

@@ -284,10 +284,10 @@ patch_windows_terminal() {
     warn "Windows Terminal settings.json not found (open Windows Terminal once, then re-run)"
     return 0
   fi
-  log "Windows Terminal: merging scheme and defaults"
+  log "Windows Terminal: merging scheme and defaults; this distro as the default profile"
   mkdir -p "$BACKUP"
   cp "$settings" "$BACKUP/windows-terminal-settings.json"
-  python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json"
+  python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
 }
 
 # WSL2 mirrored networking: WSL shares Windows' interfaces, so nmap/tcpdump see the real LAN.
