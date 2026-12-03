@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# ssh-open [query]: pick hosts and connect, like SecureCRT's session manager. Each one opens in a new byobu window
+# (Tab marks several); outside byobu, one host in this terminal.
+#   ssh-open --list      the rows: name, what it connects to, kind (ssh, telnet, serial...), tab-separated
+# Lists the Host aliases of ~/.ssh/config and the files it includes, and the telnet/serial sessions securecrt2ssh
+# wrote to ~/.ssh/config.d/securecrt.other. Sorted by name, so folder/... aliases group together. The preview shows
+# what ssh resolves (`ssh -G`): user, port, jump host. Linked to ~/.local/bin/ssh-open by the installer.
+set -euo pipefail
+t=$'\t'
+SIDE=${SSH_OPEN_OTHER:-$HOME/.ssh/config.d/securecrt.other}
+CONF=${SSH_OPEN_CONFIG:-$HOME/.ssh/config}
+
+configs() {  # ~/.ssh/config, then what it includes (relative paths are under ~/.ssh), one level deep
+  [[ -f $CONF ]] || return 0
+  echo "$CONF"
+  local inc pat f
+  while read -r inc; do
+    for pat in $inc; do
+      pat=${pat/#\~/$HOME}; [[ $pat == /* ]] || pat=$HOME/.ssh/$pat
+      for f in $pat; do [[ -f $f ]] && echo "$f"; done  # a glob: Include config.d/*
+    done
+  done < <(awk 'tolower($1) == "include" { $1 = ""; print }' "$CONF")
+}
+
+list() {
+  local f
+  while read -r f; do
+    # first alias of each Host line that names a host (no * ? ! patterns), with the HostName under it
+    awk -v t="$t" '
+      function flush() { if (name != "") print name t (host == "" ? name : host) t "ssh"; name = ""; host = "" }
+      tolower($1) == "host" { flush(); for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) { name = $i; break } next }
+      tolower($1) == "match" { flush(); next }
+      tolower($1) == "hostname" && name != "" { host = $2 }
+      END { flush() }' "$f"
+  done < <(configs)
+  if [[ -f $SIDE ]]; then
+    awk -F "$t" -v t="$t" '!/^#/ && NF >= 2 { print $1 t ($2 == "serial" ? $3 " " $4 " baud" : $3 " " $4) t $2 }' "$SIDE"
+  fi
+}
+
+case ${1:-} in
+--list) list | sort -f -t "$t" -k1,1 -u; exit ;;
+--preview)  # $2 name, $3 kind
+  if [[ $3 == ssh ]]; then
+    ssh -n -G "$2" 2>&1 | awk '$1 ~ /^(user|hostname|port|proxyjump|proxycommand|identityfile|kexalgorithms|ciphers|hostkeyalgorithms)$/'
+  else echo "$3 session (from SecureCRT: ~/.ssh/config.d/securecrt.other)"; fi
+  exit ;;
+-h | --help) sed -n '2,4s/^# \{0,1\}//p' "$0"; exit ;;
+esac
+
+command -v fzf >/dev/null || { echo "ssh-open: fzf isn't installed (packages.yaml installs it)" >&2; exit 1; }
+theme=$(dirname "$(readlink -f "$0")")/../byobu/bin/fzf-theme
+FZF_THEME='' FZF_LOOK='--reverse'
+# shellcheck source=../byobu/bin/fzf-theme
+[[ -f $theme ]] && . "$theme"
+multi=(--no-multi); [[ -n ${TMUX:-} ]] && multi=(--multi --bind 'ctrl-a:select-all')
+rows=$("$0" --list)
+[[ -n $rows ]] || { echo "ssh-open: no hosts in ~/.ssh/config (install.cmd --sshconfig <file> imports SecureCRT's)" >&2; exit 1; }
+# shellcheck disable=SC2086  # FZF_LOOK is a list of options
+picked=$(fzf $FZF_LOOK ${FZF_THEME:+"$FZF_THEME"} "${multi[@]}" --query="${1:-}" --prompt='ssh  ' \
+  --delimiter="$t" --with-nth=1,2 --tabstop=4 \
+  --header="Enter: connect$([[ -n ${TMUX:-} ]] && echo ', each in a new window; Tab: several')" \
+  --preview="$0 --preview {1} {3}" --preview-window='down,7,wrap' <<<"$rows") || exit 0
+
+cmd_for() {  # cmd_for <name> <target> <kind>: the command line that connects
+  case $3 in
+  ssh) printf 'ssh %q' "$1" ;;
+  telnet)
+    command -v telnet >/dev/null || { echo "ssh-open: no telnet client here (sudo apt install telnet)" >&2; return 1; }
+    local host port; read -r host port <<<"$2"; printf 'telnet %q %q' "$host" "${port:-23}" ;;
+  *) echo "ssh-open: $1 is a $3 session ($2); open it with a $3 tool" >&2; return 1 ;;
+  esac
+}
+
+if [[ -z ${TMUX:-} ]]; then
+  IFS=$t read -r name target kind <<<"$picked"
+  c=$(cmd_for "$name" "$target" "$kind") || exit 1
+  eval "exec $c"
+fi
+while IFS=$t read -r name target kind; do
+  c=$(cmd_for "$name" "$target" "$kind") || continue
+  # When the connection fails, the window stays so the error can be read. bash runs it, not tmux's default-shell:
+  # in zsh (byobu's usual shell) `read -p` means something else and fails, closing the window at once.
+  tmux new-window -n "${name##*/}" bash -c 'eval "$1"; s=$?
+    ((s == 0)) || { echo; read -rsn1 -p "exited ($s): press a key"; }' ssh-open "$c"
+done <<<"$picked"

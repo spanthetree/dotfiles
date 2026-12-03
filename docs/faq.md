@@ -48,6 +48,9 @@ This repo is public, so its pre-commit hook stops commits that add secrets, emai
 **How do I keep an SSH tunnel up?**
 `tun bastion -D 1080` (or `-L` / `-R`, as with ssh). It reconnects by itself after a dropped link; Ctrl-C stops it. See [install: SSH](install.md#ssh).
 
+**Can I use my SecureCRT sessions?**
+Yes: `install.cmd --sshconfig <file>`, with SecureCRT's Sessions folder or an XML settings export, writes them to `~/.ssh/config.d/securecrt.conf` and includes that in `~/.ssh/config`. `ssh-open` picks from them. See [install: SecureCRT sessions](install.md#securecrt-sessions).
+
 **My SSH session froze when the network dropped.**
 The shared SSH settings end a dead connection within about 90 seconds, instead of leaving it frozen. For a long-lived session, run byobu on the far end and reattach.
 

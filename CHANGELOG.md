@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.3.0] - 2026-12-04
+
+### Added
+- SecureCRT session inventories as SSH config (#1): `install.cmd --sshconfig <file>`, with SecureCRT's Sessions folder or its XML settings export. It writes `~/.ssh/config.d/securecrt.conf` (mode 600, and only under `~/.ssh`: the inventory stays out of the repo), and telnet/serial sessions to `securecrt.other`, then includes the file at the top of `~/.ssh/config` so its settings win. It does only that, and a plain `install.cmd` doesn't: it ends by saying how, until you have. Re-run it after changing sessions in SecureCRT. Hosts are named `folder/name`, plus the bare name where it's unique. Hostname, port, username, key file and jump hosts are converted, and old devices' algorithms are added for those hosts only. `--domain <dns domain>` completes short hostnames, for sessions that relied on a search domain, and later runs keep it. Passwords are never read. A converted file that ssh would reject is not written: one bad line stops ssh connecting anywhere. `--uninstall` removes the include and the generated files. `ssh-open` is an fzf picker for every host (telnet ones too), grouped by folder, with an `ssh -G` preview. It opens each pick in a new byobu window (`Tab` for several). New scenario: `tests/run.sh securecrt`.
+
 ## [6.2.1] - 2026-12-01
 
 ### Changed
@@ -376,6 +381,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.3.0]: https://github.com/spanthetree/dotfiles/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/spanthetree/dotfiles/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/spanthetree/dotfiles/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/spanthetree/dotfiles/compare/v6.0.0...v6.1.0

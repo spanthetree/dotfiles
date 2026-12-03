@@ -19,6 +19,11 @@ param([string]$Distro, [switch]$Uninstall, [switch]$Yes, [switch]$RemoveWsl, [Pa
 if ($Rest -contains '--uninstall') { $Uninstall = [switch]$true }
 if ($Rest -contains '--yes') { $Yes = [switch]$true }
 if ($Rest -contains '--remove-wsl') { $RemoveWsl = [switch]$true }
+if ($Rest -contains '--sshconfig' -or ($Rest -like '--sshconfig=*')) {   # converts into WSL's ~/.ssh
+  Write-Host 'install.cmd --sshconfig runs inside WSL: open your distro and run'
+  Write-Host '  ~/dotfiles/install.cmd --sshconfig /mnt/c/Users/<you>/AppData/Roaming/VanDyke/Config/Sessions   (or an XML export)'
+  return
+}
 if ($Rest -contains '--check') {   # the check is Linux-side: run it there (it also checks the Windows apps from WSL)
   Write-Host 'install.cmd --check runs inside WSL: open your distro and run ~/dotfiles/install.cmd --check'
   return

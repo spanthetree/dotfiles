@@ -91,11 +91,31 @@ The script installs the `powershell-yaml` module (current user) to read `package
 
 ## SSH
 
-Your hosts stay in your own `~/.ssh/config`. The installer adds three lines at its end that include two files from [`linux/ssh`](../linux/ssh). They're copied to `~/.ssh` with mode 600, not linked: ssh refuses a config file that others can write, and the repo's files are group-writable under Ubuntu's umask. ssh keeps the first value it finds for each setting, so anything you set yourself wins.
+Your hosts stay in your own `~/.ssh/config`. The installer adds three lines at its end that include two files from [`linux/ssh`](../linux/ssh). They're copied to `~/.ssh` with mode 600, not linked: ssh refuses a config file that others can write, and the repo's files are group-writable under Ubuntu's umask. ssh keeps the first value it finds for each setting, so anything you set yourself wins. `install.cmd --sshconfig` adds two more at the top, for [SecureCRT sessions](#securecrt-sessions).
 
 - **Keepalives for every host** (`dotfiles.conf`): a dead connection is noticed within about 90 seconds and ends, instead of freezing the terminal.
 - **Connection reuse, for hosts you tag** (`dotfiles-mux.conf`, OpenSSH 9.4+): a second `ssh`, `scp`, `rsync` or git to the same host opens at once over the first connection, kept 10 minutes after the last session. Turn it on with `Tag mux` under a `Host` block (or `Host *`). It's off by default because network gear often allows one session per connection, and a kept-open connection holds a vty line. `ssh -O exit <host>` closes one.
 - **`tun`**: an SSH tunnel that rebuilds itself (autossh), with no shell: `tun bastion -D 1080` (SOCKS proxy), `tun db-jump -L 5432:db.internal:5432`, `tun lab -R 8080:localhost:3000`. It reconnects after a dropped link, stops if the first connection fails (so a wrong password isn't retried), and never shares a connection. Ctrl-C stops it.
+
+### SecureCRT sessions
+
+To use a SecureCRT inventory from Linux or WSL, convert it to SSH config. Then `ssh <Tab>`, scp, rsync, git, `tun` and ansible all know the hosts. A plain `install.cmd` doesn't do this; it reminds you at the end until you have.
+
+```sh
+~/dotfiles/install.cmd --sshconfig /mnt/c/Users/<you>/AppData/Roaming/VanDyke/Config/Sessions
+~/dotfiles/install.cmd --sshconfig ~/Downloads/SecureCRT-export.xml   # or an XML settings export (File > Export Settings)
+ssh-open                                                              # pick hosts (fzf); each opens in a new byobu window
+```
+
+On Windows, run it inside WSL: the hosts go to WSL's `~/.ssh`.
+
+- **Where it goes:** `~/.ssh/config.d/securecrt.conf`, mode 600, and never anywhere outside `~/.ssh` (it refuses), so the inventory stays out of the repo. `--sshconfig` includes that file at the **top** of `~/.ssh/config`, so its settings win over your own `Host *`. It does only this, not a whole install.
+- **Short hostnames:** sessions often name a device without its domain (`sw1`) and rely on a DNS search domain. When this machine doesn't have one, add `--domain <dns domain>`: names without a dot become `sw1.<domain>`, and IP addresses stay as they are. The domain is noted in the generated file, so later runs keep it; `--domain=` drops it. To find a search domain: `scutil --dns | grep 'search domain'` on a Mac, `resolvectl domain` or `/etc/resolv.conf` on Linux, `ipconfig /all` (DNS Suffix Search List) on Windows, with the VPN connected.
+- **One-way:** SecureCRT stays the source. Re-run `install.cmd --sshconfig <file>` after changing sessions there: it rewrites the file whole, so don't edit it by hand. A file ssh would reject is never written, and the last good one stays.
+- **Names:** `folder/sub/name`, with the folders every session shares dropped. The bare `name` also works where it's unique. Characters ssh can't take become `-`: `rtr 1 (old)` is `rtr-1-old`.
+- **Converted:** hostname, port, username, key file, and a jump host (the firewall set to a session), through that session's alias with its own settings. Old devices' algorithms (`diffie-hellman-group14-sha1`, CBC ciphers, `ssh-rsa`) are added for the hosts that list them, after the defaults, and only those that this machine's ssh has turned off. `--no-legacy` leaves them out.
+- **Not converted:** saved passwords (encrypted), global firewalls (SOCKS/HTTP; a comment marks the host), port forwards, scripts. Telnet and serial sessions go to `~/.ssh/config.d/securecrt.other`. `ssh-open` lists them too and opens telnet ones with `telnet`, if it's installed.
+- **ssh-open:** type to filter by folder or name. `Tab` marks several, and `Enter` opens each one in its own byobu window, named after the host. Outside byobu it connects in the same terminal. The preview shows what ssh resolves (`ssh -G`): user, port, jump host, algorithms. Plain `sshs` reads the same hosts, but in a flat list sorted by hostname, one at a time.
 
 ## Uninstall
 
@@ -111,7 +131,7 @@ On Linux or in WSL it:
 1. Uninstalls the packages this installer installed (it lists them and asks), and the apt repos it added. Under WSL, also the Windows apps it installed. Packages that were already there stay, and so do core ones (git, curl, zsh, python3...).
 2. Removes the config links and the plugins it cloned (antidote, tmux-resurrect, tmux-continuum, vim-plug and vim plugins).
 3. Puts back what the links replaced, from the oldest backup (from before the first install).
-4. Removes the delta include from `~/.gitconfig`, the SSH include lines and `~/.ssh/dotfiles*.conf`, and turns the repo's pre-commit hook off. Under WSL, it restores Windows Terminal's settings, and `.wslconfig` from before the first install (today's Windows Terminal settings are backed up first). On a desktop it removes the kitty includes, the edits to the Hyprland desktop setup's files (each marked `// dotfiles` or `# dotfiles`), the COSMIC settings and theme (unless changed in COSMIC Settings since), and puts GNOME's input sources back.
+4. Removes the delta include from `~/.gitconfig`, the SSH include lines, `~/.ssh/dotfiles*.conf` and the SecureCRT hosts (`~/.ssh/config.d/securecrt.*`), and turns the repo's pre-commit hook off. Under WSL, it restores Windows Terminal's settings, and `.wslconfig` from before the first install (today's Windows Terminal settings are backed up first). On a desktop it removes the kitty includes, the edits to the Hyprland desktop setup's files (each marked `// dotfiles` or `# dotfiles`), the COSMIC settings and theme (unless changed in COSMIC Settings since), and puts GNOME's input sources back.
 
 Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the clone(s). Backups stay in `~/.dotfiles-backup`.
 

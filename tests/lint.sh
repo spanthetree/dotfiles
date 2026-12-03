@@ -5,7 +5,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 fail=0
 check() { local what=$1; shift; if out=$("$@" 2>&1); then echo "ok    $what"; else echo "FAIL  $what"; sed 's/^/    /' <<<"$out"; fail=1; fi; }
-mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|monitoring-check)$|^linux/byobu/bin/|^\.githooks/|^tests/')
+# tests/securecrt: sample SecureCRT sessions, not scripts
+mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|monitoring-check|ssh/tun|ssh/ssh-open)$|^linux/byobu/bin/|^\.githooks/|^tests/' | grep -v '^tests/securecrt/')
 mapfile -t py < <(git ls-files -co --exclude-standard '*.py')
 mapfile -t ps < <(git ls-files -co --exclude-standard '*.ps1')
 

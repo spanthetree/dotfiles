@@ -2,3 +2,6 @@
 install.cmd text eol=lf
 *.sh text eol=lf
 linux/byobu/bin/* text eol=lf
+linux/ssh/* text eol=lf
+# sample SecureCRT sessions: kept byte for byte (CRLF, as SecureCRT writes them on Windows)
+tests/securecrt/** -text

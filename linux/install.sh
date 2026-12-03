@@ -11,6 +11,10 @@
 #   ./install.cmd --no-fx     plain output, no spinners (also off when output isn't a terminal, or NO_FX=1)
 #   ./install.cmd --check     change nothing: report what differs from this repo (links, packages, settings);
 #                             exits 1 when something does
+#   ./install.cmd --sshconfig <file>  only this: SSH hosts from SecureCRT (its Sessions folder or an XML settings
+#                             export) into ~/.ssh/config.d/securecrt.conf, included first in ~/.ssh/config. Re-run
+#                             it after changing sessions in SecureCRT. With --domain <dns domain>, short hostnames
+#                             get that domain (kept for later runs)
 set -euo pipefail
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # the repo
@@ -22,8 +26,16 @@ PKG_FLAGS=()
 # A desktop's settings and links are removed only when asked (--no-cosmic / --no-hyprland, or --uninstall), never
 # because its programs are missing: an apt mishap that removed COSMIC mid-run once also wiped its settings.
 DROP_COSMIC=0 DROP_HYPRLAND=0
-for arg in "$@"; do
+SSHCONFIG='' SSHDOMAIN=()
+while (($#)); do
+  arg=$1; shift
   case $arg in
+    --sshconfig) (($#)) || { echo "--sshconfig needs a file: SecureCRT's Sessions folder or an XML export" >&2; exit 2; }
+      SSHCONFIG=$1; shift ;;
+    --sshconfig=*) SSHCONFIG=${arg#*=} ;;
+    --domain) (($#)) || { echo "--domain needs a DNS domain, as in --domain corp.example.com" >&2; exit 2; }
+      SSHDOMAIN=(--domain "$1"); shift ;;
+    --domain=*) SSHDOMAIN=(--domain "${arg#*=}") ;;
     --packages) ;;  # the default now; kept so older commands still work
     --no-packages) PACKAGES=0 ;;
     --adopt|--yes|--cosmic|--no-cosmic|--hyprland|--no-hyprland) PKG_FLAGS+=("$arg")
@@ -31,7 +43,7 @@ for arg in "$@"; do
     --uninstall) UNINSTALL=1 ;;
     --check) CHECK=1 ;;
     --no-fx) export NO_FX=1 ;;  # exported: packages.py draws its own spinners
-    -h|--help) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -219,6 +231,7 @@ LINKS=(
   linux/hyprshell/styles.css          .config/hyprshell/styles.css
   linux/wallust/SynthWave-84.json     .config/wallust/colorschemes/SynthWave-84.json
   linux/ssh/tun                       .local/bin/tun
+  linux/ssh/ssh-open                  .local/bin/ssh-open
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
@@ -409,6 +422,11 @@ configure_git() {
 SSH_CONF="$HOME/.ssh/config"
 SSH_MARK="# dotfiles: shared defaults from linux/ssh, last so your settings above win (install.cmd --uninstall removes this)"
 SSH_LINES=("Match all" "Include ~/.ssh/dotfiles.conf ~/.ssh/dotfiles-mux.conf")
+# The hosts `install.cmd --sshconfig <file>` converts from SecureCRT (never in the repo: they're private) are included
+# at the TOP instead, so their settings win over your own Host * blocks. Only that option adds the include.
+SSH_TOP_MARK="# dotfiles: generated hosts (securecrt2ssh), first so their settings win (install.cmd --uninstall removes this)"
+SSH_TOP_LINE="Include ~/.ssh/config.d/securecrt.conf"
+SSH_GEN="$HOME/.ssh/config.d/securecrt"  # .conf and .other: securecrt2ssh's output
 ssh_copy_ok() {  # ssh_copy_ok <name>: ~/.ssh/<name> is the repo's linux/ssh/<name>, mode 600
   [[ -f $HOME/.ssh/$1 && ! -L $HOME/.ssh/$1 && $(stat -c %a "$HOME/.ssh/$1") == 600 ]] &&
     cmp -s "$DOT/linux/ssh/$1" "$HOME/.ssh/$1"
@@ -434,14 +452,40 @@ configure_ssh() {
   (( changed )) && log "ssh: keepalives for every host; connection reuse for hosts you tag (Tag mux); tun for tunnels"
   return 0
 }
+ssh_from_securecrt() {  # install.cmd --sshconfig <file>: convert, then include the result first in ~/.ssh/config
+  have ssh || { warn "ssh isn't installed: run install.cmd first"; return 1; }
+  /usr/bin/python3 -I "$DOT/linux/ssh/securecrt2ssh.py" "${SSHDOMAIN[@]}" "$1" || return 1
+  [[ -e $SSH_CONF ]] || install -m 600 /dev/null "$SSH_CONF"
+  if ! grep -qxF "$SSH_TOP_MARK" "$SSH_CONF"; then  # first in the file; cat >| keeps its owner and mode
+    local tmp; tmp=$(mktemp)
+    { printf '%s\n' "$SSH_TOP_MARK" "$SSH_TOP_LINE" ''; cat "$SSH_CONF"; } >"$tmp" && cat "$tmp" >| "$SSH_CONF"
+    command rm -f "$tmp"; log "ssh: ~/.ssh/config includes the SecureCRT hosts first"
+  fi
+  log "ssh: pick and open hosts with ssh-open; re-run install.cmd --sshconfig after changing sessions in SecureCRT"
+}
+ssh_hint() {  # end of a plain run: how to bring in SecureCRT's hosts, until that's done
+  [[ -e $SSH_GEN.conf ]] && return 0
+  log "SSH hosts from SecureCRT: install.cmd --sshconfig <Sessions folder or XML export> generates the ssh config"
+}
 uninstall_ssh() {
   local f; for f in dotfiles.conf dotfiles-mux.conf; do command rm -f "$HOME/.ssh/$f"; done
-  grep -qxF "$SSH_MARK" "$SSH_CONF" 2>/dev/null || return 0
-  local rest  # everything but our three lines (the mark and the two after it)
-  rest=$(awk -v m="$SSH_MARK" 'skip > 0 { skip--; next } $0 == m { skip = 2; next } { print }' "$SSH_CONF")
+  for f in "$SSH_GEN.conf" "$SSH_GEN.other"; do  # only what securecrt2ssh wrote (--sshconfig makes them again)
+    if [[ -f $f ]] && head -1 "$f" | grep -q '^# Generated by securecrt2ssh'; then
+      command rm -f "$f"; log "ssh: removed ${f/#$HOME/\~} (install.cmd --sshconfig makes it again)"
+    fi
+  done
+  rmdir "$HOME/.ssh/config.d" 2>/dev/null || true
+  grep -qxF -e "$SSH_MARK" -e "$SSH_TOP_MARK" "$SSH_CONF" 2>/dev/null || return 0
+  local rest  # everything but our lines: the end mark and the two after it, the top mark, its include and blank line
+  rest=$(awk -v m="$SSH_MARK" -v t="$SSH_TOP_MARK" '
+    skip > 0 { skip--; next }
+    blank { blank = 0; if ($0 == "") next }
+    $0 == t { skip = 1; blank = 1; next }
+    $0 == m { skip = 2; next }
+    { print }' "$SSH_CONF")
   if [[ -z ${rest//[[:space:]]/} ]]; then command rm -f "$SSH_CONF"  # only ours was in it
   else printf '%s\n' "$rest" >| "$SSH_CONF"; fi
-  log "ssh: shared defaults removed from ~/.ssh/config"
+  log "ssh: shared defaults and the SecureCRT include removed from ~/.ssh/config"
 }
 
 # trippy's map and locations: MaxMind's free GeoLite2 City database, fetched and kept fresh by geoipupdate (it only
@@ -1116,6 +1160,9 @@ check_links() {
 check_ssh() {
   have ssh || return 0
   grep -qxF "$SSH_MARK" "$SSH_CONF" 2>/dev/null || drift "ssh: ~/.ssh/config doesn't include the shared defaults (a re-run adds them)"
+  if [[ -e $SSH_GEN.conf ]] && ! grep -qxF "$SSH_TOP_MARK" "$SSH_CONF" 2>/dev/null; then
+    drift "ssh: ~/.ssh/config doesn't include the SecureCRT hosts (install.cmd --sshconfig <file> adds it)"
+  fi
   local f; for f in $(ssh_wanted); do
     ssh_copy_ok "$f" || drift "ssh: ~/.ssh/$f differs from linux/ssh/$f, or isn't mode 600 (a re-run copies it)"
   done
@@ -1156,6 +1203,8 @@ check() {
 
 if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
+((${#SSHDOMAIN[@]})) && [[ -z $SSHCONFIG ]] && { echo "--domain goes with --sshconfig <file>" >&2; exit 2; }
+if [[ -n $SSHCONFIG ]]; then section ssh; ssh_from_securecrt "$SSHCONFIG"; exit $?; fi
 intro
 trust_windows_root  # first: everything after downloads
 . "$DOT/linux/tls-env.sh"  # trusted on an earlier run: tools with their own certificate list use the system's
@@ -1181,4 +1230,5 @@ configure_vscode
 configure_gnome_input
 configure_cosmic
 [[ -d $BACKUP ]] && log "backups in $BACKUP"
+ssh_hint
 outro

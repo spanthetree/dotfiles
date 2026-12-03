@@ -50,6 +50,9 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `.github/workflows/checks.yml` | CI: lint, gitleaks, the installer scenarios on Ubuntu 24.04 and 26.04, the Windows tests |
 | `linux/ssh/dotfiles.conf`, `linux/ssh/dotfiles-mux.conf` | shared SSH defaults, copied (mode 600) to `~/.ssh/` and included at the end of `~/.ssh/config`: keepalives for every host; connection reuse for hosts tagged `mux` (OpenSSH 9.4+ only). See [install: SSH](install.md#ssh) |
 | `linux/ssh/tun` | `~/.local/bin/tun`: an SSH tunnel that rebuilds itself (autossh) |
+| `linux/ssh/securecrt2ssh.py` | run by `install.cmd --sshconfig <file>`: turns a SecureCRT session tree or XML export into `~/.ssh/config.d/securecrt.conf`, included at the top of `~/.ssh/config`. See [install: SSH](install.md#securecrt-sessions) |
+| `linux/ssh/ssh-open` | `~/.local/bin/ssh-open`: fzf picker for `~/.ssh/config` hosts and SecureCRT's telnet/serial ones; opens each in a new byobu window |
+| `tests/securecrt/` | sample SecureCRT sessions (fake hosts) for `tests/run.sh securecrt` |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
 | `linux/tls-env.sh` | sourced by zshenv and the installer: on a TLS-inspecting network (once the installer added its certificates), points tools with their own certificate list at the system's |
 | `windows/tls-root.ps1` | prints the root certificate Windows trusts for github.com; both installers offer it to WSL on networks that re-sign HTTPS |
