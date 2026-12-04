@@ -1,10 +1,12 @@
 #!/bin/sh
 # Renders starship-status.toml modules for a directory as tmux styles.
-# Usage: context-status <dir>   (called from profile.tmux with the active pane's path)
+# Usage: context-status <dir> [virtualenv]   (called from profile.tmux with the active pane's path and @venv)
 cd "${1:-$HOME}" 2>/dev/null || exit 0
 # tmux server env lacks the shell's PATH; add mise's shims (python, ruby, go) so versions resolve
 PATH="$HOME/.local/share/mise/shims:$HOME/go/bin:$PATH"
 export MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=python,ruby
+# The pane's virtualenv (tmux can't see the shell's env): starship shows its name, and its python's version
+[ -n "$2" ] && export VIRTUAL_ENV="$2" PATH="$2/bin:$PATH"
 # shellcheck disable=SC1007  # STARSHIP_SHELL set to empty on purpose: plain ANSI, no shell escapes
 STARSHIP_SHELL= STARSHIP_CONFIG="$HOME/.config/starship-status.toml" starship prompt 2>/dev/null |
 perl -CS -pe '

@@ -60,8 +60,9 @@ set -g 'status-format[0]' '#[bg=default,fill=default] '
 # Tabs scroll when they overflow (list=on), keeping the current tab in view (list=focus), with ◀ ▶ markers.
 # Each tab applies its own style and resets after, so the pulse can't bleed into neighbours
 set -g 'status-format[1]' '#[bg=default,fill=default]#{E:status-left}#[list=on align=left]#[list=left-marker]#{E:@key}◀ #[list=right-marker]#{E:@key} ▶#[list=on]#{W:#[range=window|#{window_index}]#[#{?window_activity_flag,#{E:window-status-activity-style},#{E:window-status-style}}]#{E:window-status-format}#[norange]#[default],#[range=window|#{window_index}]#[list=focus]#[#{E:window-status-current-style}]#{E:window-status-current-format}#[norange]#[default]#[list=on]}#[nolist align=right] #{E:status-right}'
-# Row 2: starship-status.toml modules for the active pane's directory
-set -g 'status-format[2]' '#[bg=default,fill=default]#[align=centre]#($HOME/.config/byobu/bin/context-status #{q:pane_current_path})'
+# Row 2: starship-status.toml modules for the active pane's directory, with its shell's virtualenv (@venv), then who the AWS CLI
+# acts as for its profile (@aws; both set by zshrc): bin/aws-status
+set -g 'status-format[2]' '#[bg=default,fill=default]#[align=centre]#($HOME/.config/byobu/bin/context-status #{q:pane_current_path} #{q:@venv})#($HOME/.config/byobu/bin/aws-status #{q:@aws})'
 set -g 'status-format[3]' '#[bg=default,fill=default]#[align=left]#[range=user|new]#{E:@key} ^⇧T#{E:@hint} new #[norange]#[range=user|prev]#{E:@key} ^PgUp#{E:@hint} prev #[norange]#[align=centre]#($HOME/.config/byobu/bin/retrowave-status)  #[fg=#fede5d]󰥔 %H:%M:%S#[align=right]#[range=user|next]#{E:@hint} next #{E:@key}^PgDn #[norange]#[range=user|close]#{E:@hint} close #{E:@key}^W #[norange]'
 
 # Clicks: tabs select, row-2 hints act like their keys (close asks first)

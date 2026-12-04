@@ -1,0 +1,31 @@
+#!/bin/sh
+# Who the AWS CLI acts as for a pane, as tmux styles: profile, account alias (if the account has one), identity, region.
+# Usage: aws-status [profile]   (called from profile.tmux with the pane's @aws: its AWS_PROFILE, "(env)" for keys in
+# its env, empty for the default profile). Works for every credential type the CLI knows (aws login, SSO, keys...).
+# STS is asked at most once a minute per profile; tmux runs #() in the background, so a slow call never stalls the bar
+p=${1:-default}
+red='#[fg=#fe4450,bold]' yellow='#[fg=#fede5d,bold]'
+# Keys exported in the shell can't be seen from here
+[ "$p" = "(env)" ] && { printf '%s env credentials #[default]' "$yellow"; exit 0; }
+dir=${XDG_RUNTIME_DIR:-/tmp}/aws-status-$(id -u)
+mkdir -p "$dir" || exit 0
+f=$dir/$(printf %s "$p" | tr -c 'A-Za-z0-9_.-' _)
+if [ -z "$(find "$f" -mmin -1 2>/dev/null)" ]; then
+  arn=$(aws sts get-caller-identity --profile "$p" --query Arn --output text 2>/dev/null)
+  region=$(aws configure get region --profile "$p" 2>/dev/null)
+  # The alias is the account's readable name; the 12-digit id isn't worth the space, so no alias shows nothing
+  alias=$(aws iam list-account-aliases --profile "$p" --query 'AccountAliases[0]' --output text 2>/dev/null)
+  [ "$alias" = None ] && alias=
+  printf '%s\n%s\n%s\n' "$arn" "$region" "$alias" > "$f"
+fi
+{ read -r arn; read -r region; read -r alias; } < "$f"
+if [ -z "$arn" ]; then
+  # No usable credentials: say so for a profile the shell chose, stay quiet for an unset default
+  [ -n "$1" ] && printf '%s %s: no credentials #[default]' "$red" "$p"
+  exit 0
+fi
+# arn:aws:sts::123:assumed-role/Role/session -> "Role/session"; arn:aws:iam::123:user/bob -> "bob"
+id=$(printf %s "$arn" | sed -E 's#^arn:[^:]+:[^:]+::[0-9]+:(user/|assumed-role/|federated-user/)?##')
+style=$yellow
+case "$p $alias $id" in *prod*|*" root") style=$red ;; esac   # production and root credentials turn red
+printf '%s %s · %s%s #[default]' "$style" "$p" "${alias:+$alias }$id" "${region:+ ($region)}"

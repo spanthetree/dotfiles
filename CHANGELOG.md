@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [6.4.0] - 2026-12-05
+
+### Added
+- byobu's context row shows who the AWS CLI acts as in the active pane: profile, account alias (when the account has one), identity and region, for example ` default · root (ap-northeast-1)`. It asks the CLI itself (`aws sts get-caller-identity`, at most once a minute per profile, in the background), so every credential type works: `aws login`, SSO, keys, `credential_process`, granted. The profile is the pane's `AWS_PROFILE`, or the default one; exported keys with no profile show `env credentials`, and a chosen profile without credentials shows `no credentials`. Names matching `prod`, and root, turn red. New script: `bin/aws-status`.
+- The context row also shows the active docker context when it isn't the default.
+
+### Changed
+- The context row shows the terraform workspace instead of terraform's version.
+
+### Fixed
+- The python entry in the context row never showed the active virtualenv: the status bar can't see a shell's environment. zsh now publishes `VIRTUAL_ENV` (and the AWS profile) as pane options when they change, and the row shows the venv's name and its python's version. Shells started before the update need `exec zsh`, and a running byobu `tmux source-file ~/.config/byobu/profile.tmux`.
+
 ## [6.3.0] - 2026-12-04
 
 ### Added
@@ -381,6 +393,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[6.4.0]: https://github.com/spanthetree/dotfiles/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/spanthetree/dotfiles/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/spanthetree/dotfiles/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/spanthetree/dotfiles/compare/v6.1.0...v6.2.0

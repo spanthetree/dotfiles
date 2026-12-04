@@ -4,7 +4,7 @@
 add_newline = false
 command_timeout = 1200
 palette = "synthwave84"
-format = "$git_branch$git_status$python$ruby$golang$kubernetes$terraform"
+format = "$git_branch$git_status$python$ruby$golang$kubernetes$docker_context$terraform"
 
 [palettes.synthwave84]
 fg = "#ffffff"
@@ -74,9 +74,17 @@ format = '[$symbol$context( \($namespace\)) ]($style)'
 context_pattern = ".*prod.*"
 style = "bold red"
 
-# TERRAFORM
+# DOCKER: the active context, when it isn't the default (in any directory, not only ones with a Dockerfile)
+
+[docker_context]
+symbol = "󰡨 "
+style = "cyan"
+only_with_files = false
+format = "[$symbol$context ]($style)"
+
+# TERRAFORM: the workspace
 
 [terraform]
 symbol = "󱁢 "
 style = "pink"
-format = "[$symbol$version ]($style)"
+format = "[$symbol$workspace ]($style)"

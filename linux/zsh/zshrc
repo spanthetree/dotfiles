@@ -171,4 +171,16 @@ fi
 
 # --- Prompt and cd ---
 (( $+commands[starship] )) && eval "$(starship init zsh)"
+# AWS profile and virtualenv live in this shell's env, which byobu's status bar can't read: publish them as pane
+# options @aws ("(env)" for exported keys with no profile) and @venv. tmux is called only when they change
+if [[ -n $TMUX ]]; then
+  _status_env() {
+    local aws=${AWS_PROFILE:-$AWS_DEFAULT_PROFILE}
+    [[ -z $aws && -n $AWS_ACCESS_KEY_ID ]] && aws='(env)'
+    [[ "$aws|$VIRTUAL_ENV" == "${_status_env_last-x}" ]] && return
+    tmux set -p @aws "$aws" \; set -p @venv "$VIRTUAL_ENV"
+    _status_env_last="$aws|$VIRTUAL_ENV"
+  }
+  autoload -Uz add-zsh-hook && add-zsh-hook precmd _status_env
+fi
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
