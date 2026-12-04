@@ -16,7 +16,7 @@ check "install.cmd: :; first, LF only, sh runs install.sh" bash -c 'head -c2 ins
   ! grep -q $'"'\\r'"' install.cmd && head -1 install.cmd | sh -n && sh install.cmd --help | grep -q -- --uninstall'
 if command -v shellcheck >/dev/null; then check "shellcheck (warnings)" shellcheck -S warning -x "${sh[@]}"
 else echo "skip  shellcheck (not installed)"; fi
-if command -v zsh >/dev/null; then check "zsh syntax" zsh -n linux/zsh/zshrc linux/zsh/zshenv linux/zsh/zprofile linux/zsh/zsh_aliases
+if command -v zsh >/dev/null; then check "zsh syntax" zsh -n linux/zsh/zshrc linux/zsh/zshenv linux/zsh/zprofile linux/zsh/zsh_aliases linux/zsh/projects.zsh
 else echo "skip  zsh syntax (no zsh)"; fi
 check "python syntax" /usr/bin/python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' "${py[@]}"
 check "packages.yaml loads" /usr/bin/python3 -I -c 'import yaml; d = yaml.safe_load(open("packages.yaml")); assert d["linux"] and d["windows"]'

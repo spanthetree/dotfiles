@@ -2,6 +2,23 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.0.0] - 2026-12-05
+
+virtualenvwrapper is gone. Its commands work as before, without it, and existing venvs keep working; see Changed for the one manual step.
+
+### Added
+- Project commands over [ghq](https://github.com/x-motemen/ghq) repos in `~/Software` (`linux/zsh/projects.zsh`, linked as `~/.zsh_projects`): `mkproject [-t python|rust|go] <name>` creates `~/Software/github.com/<ghq.user>/<name>` (`git init`) and cds into it; `-t python` makes a uv project with its own `.venv` and a `mise.toml` that turns it on in the folder, `-t rust` runs `cargo init`, `-t go` runs `go mod init`. `workon` (`wo`) cds into a project, with an fzf picker when no name is given. `addproject [dir]` moves an existing folder in (ghq's layout when it has a git remote, `~/Software/git/<name>` otherwise). `rmproject [-f] <name>` deletes a project's folder after asking, and refuses with uncommitted changes or commits on no remote unless `-f`. `lsproject`, `cdproject`. virtualenvwrapper's names are aliases: `lsvirtualenv`, `rmvirtualenv`, `setvirtualenvproject`. Projects already in `~/Software/git/<name>` are listed as they are. ghq comes from its GitHub release. Set `git config --global ghq.user <your GitHub name>` once per machine (otherwise `$USER`). New scenario: `tests/run.sh projects`.
+- `migrate-venv`: run in a project, it builds the project's own `.venv` from its old virtualenvwrapper venv's packages (with that venv's Python version; `uv sync` when there's a `pyproject.toml`), adds `mise.toml`, and offers to delete the old venv.
+
+### Changed
+- uv, Go and Ruby tools (`tools:` in `packages.yaml`) are upgraded on every run, as GitHub binaries are; before, they stayed at the version first installed. uv: `uv tool upgrade`, within the version given. Go: `go install <module>@latest` again (or the version given). Ruby: `gem update`, or `gem install` with the version given, since `gem update` ignores it. Only tools the installer installed; kubectl plugins (krew) still don't upgrade.
+- virtualenvwrapper is removed from `packages.yaml`: the next run offers to uninstall it. Its venvs in `~/Software/.virtualenvs` stay, and `workon` still turns a project's old venv on until the project has its own env (`.venv`, `mise.toml` or `.envrc`). Move them with `migrate-venv` at your own pace, but before a distro upgrade: they use the system Python. Open shells keep virtualenvwrapper's functions until `exec zsh`.
+- zsh no longer sets `UV_PROJECT_ENVIRONMENT` from `VIRTUAL_ENV`, so uv uses each project's own `.venv`. `PROJECT_HOME` and `VIRTUALENVWRAPPER_PYTHON` are no longer set.
+
+### Fixed
+- A `tools:` entry under uv failed with "Executables already exist" when its commands were already in `~/.local/bin` but not from uv (for example left by `pip install --user`). uv now replaces them (`uv tool install --force`).
+- The GeoIP update failed with "permission denied" on `/var/lib/GeoIP/.geoipupdate.lock` when `~/.config/GeoIP.conf` had no `DatabaseDirectory` line (one written before the installer managed it): geoipupdate then used its system-wide default. The installer now always passes `-d ~/.local/share/GeoIP`, where trip reads the database.
+
 ## [6.4.0] - 2026-12-05
 
 ### Added
@@ -393,6 +410,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.0.0]: https://github.com/spanthetree/dotfiles/compare/v6.4.0...v7.0.0
 [6.4.0]: https://github.com/spanthetree/dotfiles/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/spanthetree/dotfiles/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/spanthetree/dotfiles/compare/v6.2.0...v6.2.1

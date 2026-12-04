@@ -146,12 +146,8 @@ fi
 (( $+commands[kubectl] )) && source <(kubectl completion zsh)
 (( $+commands[helm] )) && source <(helm completion zsh)
 
-# --- Python: virtualenvwrapper, uv (Python versions: mise, below) ---
-export VIRTUALENVWRAPPER_PYTHON=/usr/bin/python3
-export WORKON_HOME=$HOME/Software/.virtualenvs
-export PROJECT_HOME=$HOME/Software/git
-[[ -r /usr/share/virtualenvwrapper/virtualenvwrapper.sh ]] && source /usr/share/virtualenvwrapper/virtualenvwrapper.sh
-export UV_PROJECT_ENVIRONMENT=$VIRTUAL_ENV
+# --- Projects: mkproject / workon / rmproject over ghq repos in ~/Software (Python venvs: uv, per project) ---
+[[ -r ~/.zsh_projects ]] && source ~/.zsh_projects
 
 # --- Node: nvm ---
 export NVM_DIR=$HOME/.nvm

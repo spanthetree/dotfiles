@@ -22,7 +22,7 @@ The same groups as `packages.yaml`, where every entry has a comment saying what 
 | Files, search and system | ripgrep, fd, eza, bat, duf, gdu, dust, procs, btop, viddy, yazi, broot, ouch, sd, choose, hexyl |
 | Data and logs | jq, yq, jaq, fx, gron, jc, lnav, VisiData, rare |
 | Languages and runtimes | mise with Python 3.11/3.12 (global)/3.14, Ruby 3.2/3.4 (global)/4.0 (prebuilt) and Go (latest, plus gopls); uv; rustup (stable Rust); nvm |
-| Dev tools | gh, delta, lazygit, difftastic, gitleaks, shellcheck, just, watchexec, hyperfine, scc, d2, grpcurl, websocat, usql, kcat, sops + age, step |
+| Dev tools | gh, ghq, delta, lazygit, difftastic, gitleaks, shellcheck, just, watchexec, hyperfine, scc, d2, grpcurl, websocat, usql, kcat, sops + age, step |
 | Containers and Kubernetes | Docker, kubectl + krew plugins, kubectx, k9s, stern, kubeshark, helm + helm-diff, helmfile, kind, containerlab |
 | Cloud and IaC | AWS CLI, granted, tenv (terraform/tofu/terragrunt), tflint, terraform-docs, infracost, steampipe, ansible |
 | Network | mtr (`mtrr` report alias), trippy (`trip`), gping, fping, hping3, scamper, iperf3; dig, doggo, whois, ipcalc, grepcidr, mapcidr, asn, bgpq4, monocle, globalping; nmap, RustScan, arp-scan, lldpd; tcpdump, tshark, termshark, ngrep, tcpflow, rustnet, eBPF (pwru, bpftrace, BCC); xh, oha; gnmic, SuzieQ, TTP + ntc-templates; autossh (`tun`), sshs, termscp |

@@ -22,13 +22,16 @@ linux:
       - httpstat
 EOF
 mkdir -p ~/.local/bin
+printf '#!/usr/bin/python3\n' >| ~/.local/bin/httpstat && chmod +x ~/.local/bin/httpstat  # as `pip install --user` leaves it
 pk
 ok "cowsay installed and recorded" eval 'apt_has cowsay && recorded cowsay'
 ok "kind binary" test -x ~/.local/bin/kind
 ok "stern binary" test -x ~/.local/bin/stern
 ok "script entry" test -x ~/.local/bin/hello-script
 ok "uv tool recorded" recorded uv:httpstat
+ok "uv tool replaced a command uv didn't manage" eval '"$HOME/.local/bin/uv" tool list | grep -q "^httpstat " && ! grep -q "^#!/usr/bin/python3$" "$HOME/.local/bin/httpstat"'
 ok "--check: nothing to do" pk --check
+ok "a re-run upgrades the uv tool" eval 'pk 2>&1 | grep -q "uv:httpstat update"'
 
 step "--check skips a package this release doesn't have (a run skips it too)"
 /usr/bin/python3 -I -c "import yaml; d = yaml.safe_load(open('packages.yaml')); d['linux'].append('no-such-package-dotfiles'); yaml.safe_dump(d, open('packages.yaml', 'w'), sort_keys=False)"

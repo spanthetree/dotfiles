@@ -198,6 +198,7 @@ LINKS=(
   linux/zsh/zshenv                    .zshenv
   linux/zsh/zprofile                  .zprofile
   linux/zsh/zsh_aliases               .zsh_aliases
+  linux/zsh/projects.zsh              .zsh_projects
   linux/zsh/zsh_plugins.txt           .zsh_plugins.txt
   linux/starship/starship.toml        .config/starship.toml
   linux/starship/starship-status.toml .config/starship-status.toml
@@ -521,14 +522,14 @@ configure_geoip() {
     mkdir -p "$(dirname "$GEOIP_CONF")" "$GEOIP_DIR"
     ( umask 077; printf '%s\nAccountID %s\nLicenseKey %s\nEditionIDs GeoLite2-City\nDatabaseDirectory %s\n' \
         "$GEOIP_MARK" "$id" "$key" "$GEOIP_DIR" >"$GEOIP_CONF" )
-    if ! spin "GeoIP: GeoLite2 City" geoipupdate -f "$GEOIP_CONF"; then
+    if ! spin "GeoIP: GeoLite2 City" geoipupdate -f "$GEOIP_CONF" -d "$GEOIP_DIR"; then
       command rm -f "$GEOIP_CONF"  # asked again next run
       warn "GeoIP: download failed; check the account ID and license key (asked again on the next run)"
     fi
     return 0
   fi
   mkdir -p "$GEOIP_DIR"
-  spin "GeoIP: GeoLite2 City" geoipupdate -f "$GEOIP_CONF" || warn "GeoIP: update failed; trip keeps the database it has"
+  spin "GeoIP: GeoLite2 City" geoipupdate -f "$GEOIP_CONF" -d "$GEOIP_DIR" || warn "GeoIP: update failed; trip keeps the database it has"
 }
 uninstall_geoip() {
   command rm -f "$GEOIP_SKIP"

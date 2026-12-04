@@ -57,5 +57,9 @@ alias sshs="sshs --color pink"   # SynthWave '84 borders: sshs only takes a Tail
 alias ptpy="ptpython"
 alias bpy="bpython"
 alias wo="workon"
+# virtualenvwrapper's other names, for the project commands in ~/.zsh_projects
+alias lsvirtualenv="lsproject"
+alias rmvirtualenv="rmproject"
+alias setvirtualenvproject="addproject"
 
 

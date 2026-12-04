@@ -68,6 +68,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 |---|---|---|
 | git | version control | https://git-scm.com |
 | gh | GitHub CLI | https://cli.github.com |
+| ghq | repos under `~/Software` (host/user/repo), behind `mkproject` / `workon` | https://github.com/x-motemen/ghq |
 | delta | git pager with highlighting | https://github.com/dandavison/delta |
 | difftastic (`difft`) | structural diff | https://github.com/Wilfred/difftastic |
 | lazygit | git TUI | https://github.com/jesseduffield/lazygit |
@@ -82,7 +83,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | mise | Python, Ruby and Go versions, global and per project | https://mise.jdx.dev |
 | VS Code | editor | https://code.visualstudio.com |
 | httpstat | curl with a timing breakdown | https://github.com/reorx/httpstat |
-| Python, uv, virtualenvwrapper | packages, tools, venvs | https://www.python.org · https://github.com/astral-sh/uv · https://virtualenvwrapper.readthedocs.io |
+| Python, uv | packages, tools, venvs (one `.venv` per project) | https://www.python.org · https://github.com/astral-sh/uv |
 | Ruby | language (versions from mise) | https://www.ruby-lang.org |
 | Go, gopls | Go (versions from mise) and its language server | https://go.dev · https://pkg.go.dev/golang.org/x/tools/gopls |
 | rustup | Rust toolchains (rustc, cargo, clippy, rustfmt, rust-analyzer) | https://rustup.rs |

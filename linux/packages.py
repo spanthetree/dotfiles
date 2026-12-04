@@ -336,6 +336,7 @@ def skip(p):
 
 # `tools:` under a language entry: how that language's own installer checks, installs and removes a tool.
 # {n}: tool name (go: module path), {b}: its command (go: last path part), {v}: version ('' if none)
+# upgrade (optional): run on every run for an installed tool of ours
 # go, gem: mise's global Go and Ruby, run from ~ so a project's version file in the current directory doesn't pick another
 # MISE_EXEC_AUTO_INSTALL=false: a check never installs a missing version (the go and ruby entries install them)
 MX = 'cd && MISE_EXEC_AUTO_INSTALL=false ~/.local/bin/mise exec'
@@ -345,14 +346,18 @@ KREW = '~/.krew/bin/kubectl-krew'
 TOOLKITS = {
     'krew': dict(check=KREW + ' list 2>/dev/null | grep -qx {n}', install=KREW + ' install {n}',
                  uninstall=KREW + ' uninstall {n}'),  # kubectl plugins, in ~/.krew (piped, `krew list` prints names)
+    # upgrade: the same `go install`; with the version unchanged it only rebuilds from the cache
     'go': dict(check='test -x ~/go/bin/{b}', install=GO + ' install {n}@{v}', uninstall='rm -f ~/go/bin/{b}',
-               default='latest'),
+               upgrade=GO + ' install {n}@{v}', default='latest'),
     # one isolated env per tool, command in ~/.local/bin. Installed = listed and its Python still runs: an env built
-    # on a Python that's gone (e.g. pyenv's, deleted) is reinstalled
+    # on a Python that's gone (e.g. pyenv's, deleted) is reinstalled. --force: the tool's commands replace any already
+    # in ~/.local/bin that uv doesn't manage (e.g. left by `pip install --user`), which uv otherwise refuses
     'uv': dict(check=UV + " tool list | grep -q '^{n} ' && \"$(" + UV + " tool dir)\"/{n}/bin/python -c ''",
-               install=UV + ' tool install --reinstall {qs}', uninstall=UV + ' tool uninstall {n}'),
+               install=UV + ' tool install --reinstall --force {qs}', uninstall=UV + ' tool uninstall {n}',
+               upgrade=UV + ' tool upgrade {n}'),  # within the version it was installed with
+    # into the global Ruby. upgrade: `gem update` ignores a version, so with one it's `gem install` (newest that fits)
     'ruby': dict(check=GEM + " list -i '^{n}$' {gv}", install=GEM + ' install --no-document {n} {gv} && ' + RESHIM,
-                 uninstall=GEM + ' uninstall -a -x {n} && ' + RESHIM),  # into the global Ruby
+                 uninstall=GEM + ' uninstall -a -x {n} && ' + RESHIM, upgrade=GEM + ' {gup} && ' + RESHIM),
 }
 # tools: that moved to another entry: old record prefix -> new (pyenv's uv tools, before mise replaced pyenv)
 MOVED_TOOLS = {'pyenv:': 'uv:'}
@@ -378,7 +383,7 @@ def migrate(record):
 
 
 def tools(p):
-    """(record id, check, install, uninstall) for each tool of language entry p."""
+    """(record id, check, install, uninstall, upgrade or '') for each tool of language entry p."""
     kit = TOOLKITS.get(p['name'])
     if 'tools' in p and not kit:
         warn(f"{p['name']}: tools: is only supported under {', '.join(TOOLKITS)}")
@@ -388,7 +393,9 @@ def tools(p):
         n, v = t['name'], str(t.get('version', kit.get('default', '')))
         f = dict(n=n, b=n.rstrip('/').rsplit('/', 1)[-1], v=v, qs=shlex.quote(n + v),
                  gv=f'-v {shlex.quote(v)}' if v else '')
-        out.append((f"{p['name']}:{n}", *(kit[k].format(**f) for k in ('check', 'install', 'uninstall'))))
+        f['gup'] = f'install --no-document {n} {f["gv"]}' if v else f'update --no-document {n}'
+        steps = ('check', 'install', 'uninstall', 'upgrade')
+        out.append((f"{p['name']}:{n}", *(kit.get(k, '').format(**f) for k in steps)))
     return out
 
 
@@ -523,7 +530,7 @@ def check_linux():
             else:
                 issues.append(f'not installed: {name}')
             continue
-        for tid, check, _, _ in tools(p):
+        for tid, check, *_ in tools(p):
             if not quiet(['bash', '-c', check]):
                 issues.append(f'not installed: {tid}')
     kept = [p for p in every if not dropped(p)]
@@ -645,9 +652,11 @@ def linux():
                 record[name]['extra'] = [extra_name(e) for e in p['extra']]
             if 'repo' in p:  # its apt source goes when it does
                 record[name]['repo'] = p['repo']['name']
-        for tid, check, install, uninstall in tools(p):
+        for tid, check, install, uninstall, upgrade in tools(p):
             if quiet(['bash', '-c', check]):
                 mine = tid in record or ADOPT
+                if mine and upgrade and not run(f'{tid} update', upgrade):
+                    warn(f'{tid}: update failed')
             else:
                 mine = run(tid, install)
                 if not mine:

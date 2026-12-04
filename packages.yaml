@@ -218,7 +218,6 @@ linux:
   # --- Python
   - python3                    # the system Python (the installer's)
   - python3-yaml               # PyYAML for it (packages.py reads this file)
-  - virtualenvwrapper          # mkvirtualenv / workon
   - build-essential            # compilers, make
   - libssl-dev                 # OpenSSL headers
   - zlib1g-dev                 # zlib headers
@@ -318,6 +317,10 @@ linux:
   # ================================================================================================================
   # --- git
   - gh                         # GitHub CLI
+  - name: ghq                  # repos under ~/Software (host/user/repo); mkproject / workon in linux/zsh/projects.zsh
+    github: x-motemen/ghq
+    asset: ghq_linux_{arch}.zip
+    file: ghq_linux_{arch}/ghq
   - git-delta                  # git's diff pager, with syntax highlighting (delta)
 
   - name: lazygit              # git TUI

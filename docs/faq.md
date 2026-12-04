@@ -39,6 +39,16 @@ Edit [`packages.yaml`](../packages.yaml) and re-run `install.cmd`. See [packages
 **How do I use another Python, Ruby or Go version?**
 They come from mise. `mise use -g python@3.13` changes the global one; in a project, `mise use python@3.11` (writes `mise.toml`), or a `.python-version` / `.ruby-version` file. `mise ls` shows what's installed. pyenv and rbenv are no longer used.
 
+**How do projects work (mkproject, workon)?**
+Projects are git repos under `~/Software`, laid out by ghq as `host/user/repo`; older ones such as `~/Software/git/<name>` count too. virtualenvwrapper's names still work, without virtualenvwrapper:
+- `mkproject [-t python|rust|go] <name>` creates `~/Software/github.com/<ghq.user>/<name>`, runs `git init`, and cds into it. `-t python` adds a uv project with its own `.venv` and a `mise.toml` that turns it on when you enter the folder. Set your GitHub name once per machine: `git config --global ghq.user <name>` (otherwise `$USER`).
+- `workon` (`wo`) opens an fzf picker; `workon <name>` cds straight there.
+- `addproject [dir]` (`setvirtualenvproject`) moves an existing folder in: ghq's layout when it has a git remote, `~/Software/git/<name>` otherwise.
+- `rmproject [-f] <name>` (`rmvirtualenv`) deletes the folder after asking. It refuses when there are uncommitted changes or commits on no remote, unless you pass `-f`.
+- `lsproject` (`lsvirtualenv`) lists projects; `cdproject` goes to the current repo's root.
+
+Old virtualenvwrapper venvs in `~/Software/.virtualenvs` keep working: `workon` turns a project's old venv on until the project has its own env. `migrate-venv`, run in the project, builds its `.venv` from the old venv's packages (or `uv sync` when there's a `pyproject.toml`), adds `mise.toml`, and offers to delete the old venv. Do it before a distro upgrade changes the system Python those venvs use.
+
 **Why wasn't Beeper installed?**
 Before installing it, the installer looks for software that can read the machine's files or record its screen (endpoint security, DLP, screen monitoring, as on many work machines). If it finds some, it names it and asks; no, `--yes` and a run with no terminal all mean it isn't installed. The answer is remembered until what's found changes. See [packages](packages.md).
 
