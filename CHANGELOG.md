@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.1.0] - 2026-12-05
+
+### Added
+- The installer asks for your GitHub name for `ghq.user` (where `mkproject` puts new projects) when it isn't set, suggesting `gh`'s login when gh is signed in, and shows it on later runs. Enter with nothing skips it, remembered until you delete `~/.local/state/dotfiles/ghq-user-skipped`. `--uninstall` unsets the name only while it's still the one the installer set. `tests/run.sh projects` covers it.
+
 ## [7.0.0] - 2026-12-05
 
 virtualenvwrapper is gone. Its commands work as before, without it, and existing venvs keep working; see Changed for the one manual step.
@@ -410,6 +415,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.1.0]: https://github.com/spanthetree/dotfiles/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/spanthetree/dotfiles/compare/v6.4.0...v7.0.0
 [6.4.0]: https://github.com/spanthetree/dotfiles/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/spanthetree/dotfiles/compare/v6.2.1...v6.3.0

@@ -415,6 +415,50 @@ configure_git() {
   log "git: delta pager"
 }
 
+# ghq.user in ~/.gitconfig: the GitHub name mkproject puts new projects under (~/Software/github.com/<name>/...);
+# ghq falls back to $USER, which is rarely it. Asked once when it isn't set, suggesting gh's login when gh is signed in.
+# Enter with no suggestion skips it, remembered in GHQ_SKIP; delete that file to be asked again. The name set here is
+# kept in GHQ_SET, so --uninstall unsets it only while it's still ours.
+GHQ_SKIP="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/ghq-user-skipped"
+GHQ_SET="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/ghq-user"
+configure_ghq() {
+  have ghq && have git || return 0
+  local cur; cur=$(git config --global ghq.user 2>/dev/null || true)
+  if [[ -n $cur ]]; then log "ghq: ghq.user = $cur"; return 0; fi
+  if [[ -f $GHQ_SKIP ]]; then log "ghq: ghq.user not set; new projects go under \$USER (${USER:-$(id -un)})"; return 0; fi
+  if ! { : </dev/tty; } 2>/dev/null; then
+    warn "ghq: no terminal to ask for your GitHub name; set it with: git config --global ghq.user <name>"
+    return 0
+  fi
+  local def='' name
+  if have gh && gh auth status >/dev/null 2>&1; then def=$(timeout 10 gh api user --jq .login 2>/dev/null || true); fi
+  printf '\n  ghq: your GitHub name, for new projects (mkproject: ~/Software/github.com/<name>/...).\n' >/dev/tty
+  [[ -z $def ]] && printf '  Enter skips (asked again if you delete %s).\n' "${GHQ_SKIP/#$HOME/\~}" >/dev/tty
+  read -r -p "  GitHub username${def:+ [$def]}: " name </dev/tty
+  name=${name:-$def}
+  if [[ -z $name ]]; then
+    mkdir -p "$(dirname "$GHQ_SKIP")"; : >"$GHQ_SKIP"
+    log "ghq: skipped; new projects go under \$USER (${USER:-$(id -un)})"
+    return 0
+  fi
+  if [[ ! $name =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]]; then
+    warn "ghq: '$name' isn't a GitHub username (letters, digits and -, up to 39); not set (asked again next run)"
+    return 0
+  fi
+  git config --global ghq.user "$name"
+  mkdir -p "$(dirname "$GHQ_SET")"; printf '%s\n' "$name" >|"$GHQ_SET"
+  log "ghq: ghq.user = $name"
+}
+uninstall_ghq() {
+  command rm -f "$GHQ_SKIP"
+  [[ -f $GHQ_SET ]] || return 0
+  if have git && [[ $(git config --global ghq.user 2>/dev/null) == "$(<"$GHQ_SET")" ]]; then
+    git config --global --unset ghq.user
+    log "git: ghq.user removed"
+  fi
+  command rm -f "$GHQ_SET"
+}
+
 # ~/.ssh/config: the repo's shared defaults (linux/ssh: keepalives; connection reuse for hosts tagged `mux`) included at
 # its END, after `Match all` so they apply whatever block the file ends in. ssh keeps the first value it finds for each
 # setting, so your own settings, above, win. A missing file in Include is skipped (dotfiles-mux.conf on old OpenSSH).
@@ -1096,6 +1140,7 @@ uninstall_system() {
   local kc; for kc in "${KITTY_CONFS[@]}"; do
     if unkitty "$kc" "$KITTY_INCLUDE" "$KITTY_OLD_INCLUDE" "$KITTY_HYPR_INCLUDE"; then log "kitty: include removed from ${kc/#$HOME/\~}"; fi
   done
+  uninstall_ghq
   uninstall_ssh
   uninstall_geoip
   uninstall_suzieq
@@ -1221,6 +1266,7 @@ section system
 patch_windows_terminal
 configure_wsl
 configure_git
+configure_ghq
 configure_ssh
 configure_geoip
 configure_suzieq

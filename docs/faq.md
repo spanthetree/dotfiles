@@ -41,7 +41,7 @@ They come from mise. `mise use -g python@3.13` changes the global one; in a proj
 
 **How do projects work (mkproject, workon)?**
 Projects are git repos under `~/Software`, laid out by ghq as `host/user/repo`; older ones such as `~/Software/git/<name>` count too. virtualenvwrapper's names still work, without virtualenvwrapper:
-- `mkproject [-t python|rust|go] <name>` creates `~/Software/github.com/<ghq.user>/<name>`, runs `git init`, and cds into it. `-t python` adds a uv project with its own `.venv` and a `mise.toml` that turns it on when you enter the folder. Set your GitHub name once per machine: `git config --global ghq.user <name>` (otherwise `$USER`).
+- `mkproject [-t python|rust|go] <name>` creates `~/Software/github.com/<ghq.user>/<name>`, runs `git init`, and cds into it. `-t python` adds a uv project with its own `.venv` and a `mise.toml` that turns it on when you enter the folder. `install.cmd` asks for your GitHub name (`ghq.user`) once when it isn't set, suggesting `gh`'s login when gh is signed in, and shows it on later runs; or set it yourself: `git config --global ghq.user <name>` (otherwise `$USER`).
 - `workon` (`wo`) opens an fzf picker; `workon <name>` cds straight there.
 - `addproject [dir]` (`setvirtualenvproject`) moves an existing folder in: ghq's layout when it has a git remote, `~/Software/git/<name>` otherwise.
 - `rmproject [-f] <name>` (`rmvirtualenv`) deletes the folder after asking. It refuses when there are uncommitted changes or commits on no remote, unless you pass `-f`.

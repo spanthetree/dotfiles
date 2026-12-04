@@ -62,3 +62,31 @@ ok "-f, answered y: deleted" eval "echo y | z 'rmproject -f side' >/dev/null"
 ok "gone" test ! -e "$S/git/side"
 ok "a clean repo with nothing unpushed needs no -f" eval "echo y | z 'rmproject withremote' >/dev/null"
 ok "gone too" test ! -e "$S/github.com/someone/withremote"
+
+step "installer: asks for ghq.user once when it isn't set, reports it when it is"
+inst() { script -qec "./install.cmd --no-packages --no-fx" /dev/null <<<"$1" | tr -d '\r'; }
+git config --global --unset ghq.user
+out=$(inst octocat); echo "$out" | grep ghq
+ok "asked" grep -q 'GitHub username' <<<"$out"
+ok "set" is "$(git config --global ghq.user)" octocat
+out=$(inst ''); echo "$out" | grep ghq
+no "not asked again" grep -q 'GitHub username' <<<"$out"
+ok "its value reported" grep -q 'ghq.user = octocat' <<<"$out"
+git config --global --unset ghq.user
+out=$(inst 'not valid!')
+ok "a bad name: refused" grep -q "isn't a GitHub username" <<<"$out"
+no "not set" git config --global ghq.user
+out=$(inst '')
+ok "Enter skips" grep -q 'ghq: skipped' <<<"$out"
+no "not asked once skipped" grep -q 'GitHub username' <<<"$(inst '')"
+git config --global --unset ghq.user 2>/dev/null || true
+inst octocat >/dev/null
+no "still skipped" git config --global ghq.user
+command rm -f "$STATE/ghq-user-skipped"
+inst octocat >/dev/null
+ok "asked again once the skip file is gone" is "$(git config --global ghq.user)" octocat
+./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
+no "--uninstall unsets the name it set" git config --global ghq.user
+git config --global ghq.user mine
+./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
+ok "--uninstall keeps a name set by hand" is "$(git config --global ghq.user)" mine
