@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.3.0] - 2026-12-07
+
+### Added
+- zsh loads completion functions from `~/.zsh/completions` (files named `_<command>`), ahead of the others: a place for your own, per machine.
+
 ## [7.2.0] - 2026-12-07
 
 ### Added
@@ -424,6 +429,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.3.0]: https://github.com/spanthetree/dotfiles/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/spanthetree/dotfiles/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/spanthetree/dotfiles/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/spanthetree/dotfiles/compare/v6.4.0...v7.0.0

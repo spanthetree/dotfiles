@@ -49,6 +49,7 @@ fi
 
 # --- Completion (after antidote so zsh-completions is on fpath) ---
 mkdir -p ~/.cache/zsh
+fpath=(~/.zsh/completions $fpath)  # your own completion functions (_<command> files), per machine
 autoload -Uz compinit && compinit -d ~/.cache/zsh/zcompdump
 autoload -U +X bashcompinit && bashcompinit
 (( $+commands[dircolors] )) && eval "$(dircolors -b)"
