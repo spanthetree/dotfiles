@@ -1,0 +1,8 @@
+# gitleaks (pre-commit hook and CI): its default rules, plus one exception. Windows Terminal's key names
+# ("keys": "ctrl+shift+pgup" in windows/terminal) look like a generic API key to it.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Windows Terminal key bindings"
+regexes = ['''^(ctrl|alt|shift|win)(\+[a-z0-9]+)+$''']

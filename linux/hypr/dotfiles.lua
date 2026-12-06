@@ -65,7 +65,7 @@ end
 -- Super-Tab / Super-Shift-Tab: next / previous workspace (the desktop setup also had group switching there)
 rebind("SUPER", "Tab", dispatch("workspace", "m+1"), "next workspace")
 rebind("SUPER SHIFT", "Tab", dispatch("workspace", "m-1"), "previous workspace")
--- Ctrl-Alt-Left/Right: the same, as in GNOME (byobu moves tabs with Ctrl-Alt-PgUp/PgDn instead)
+-- Ctrl-Alt-Left/Right: the same, as in GNOME (byobu moves tabs with Ctrl-Shift-PgUp/PgDn instead)
 rebind("CTRL ALT", "Left", dispatch("workspace", "m-1"), "previous workspace")
 rebind("CTRL ALT", "Right", dispatch("workspace", "m+1"), "next workspace")
 

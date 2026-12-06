@@ -63,6 +63,25 @@ ok "gone" test ! -e "$S/git/side"
 ok "a clean repo with nothing unpushed needs no -f" eval "echo y | z 'rmproject withremote' >/dev/null"
 ok "gone too" test ! -e "$S/github.com/someone/withremote"
 
+step "getproject: clone into ghq's layout, or into an empty project made earlier"
+ok "owner/repo: GitHub" is "$(z '_repo octocat/Hello-World' | paste -sd' ')" "github.com octocat/Hello-World https://github.com/octocat/Hello-World.git"
+ok "host/owner/repo" is "$(z '_repo gitlab.com/group/sub/repo' | paste -sd' ')" "gitlab.com group/sub/repo https://gitlab.com/group/sub/repo.git"
+ok "https URL kept" is "$(z '_repo https://github.com/octocat/Hello-World.git' | paste -sd' ')" "github.com octocat/Hello-World https://github.com/octocat/Hello-World.git"
+ok "scp-style ssh URL" is "$(z '_repo git@github.com:octocat/Hello-World.git' | sed -n 2p)" "octocat/Hello-World"
+ok "ssh:// with a port" is "$(z '_repo ssh://git@example.com:2222/team/repo' | sed -n 1,2p | paste -sd' ')" "example.com team/repo"
+no "a bare name: refused" z '_repo foo 2>/dev/null'
+ok "cloned, cd'd into it" is "$(z 'getproject octocat/Hello-World; pwd')" "$S/github.com/octocat/Hello-World"
+ok "it's the upstream" test -f "$S/github.com/octocat/Hello-World/README"
+ok "again: just cd" is "$(z 'getproject octocat/Hello-World; pwd')" "$S/github.com/octocat/Hello-World"
+z 'mkproject early >/dev/null 2>&1'
+ok "into an empty project" is "$(z 'getproject octocat/Hello-World early; pwd')" "$S/github.com/tester/early"
+ok "its origin is the upstream" is "$(git -C "$S/github.com/tester/early" remote get-url origin)" https://github.com/octocat/Hello-World.git
+ok "default branch checked out, tracking" is "$(git -C "$S/github.com/tester/early" rev-parse --abbrev-ref '@{u}')" origin/master
+z 'mkproject busy >/dev/null 2>&1' && git -C "$S/github.com/tester/busy" commit -q --allow-empty -m mine
+no "a project with commits: refused" z 'getproject octocat/Hello-World busy 2>/dev/null'
+out=$(z 'getproject octocat/Hello-World busy' 2>&1 || true)
+ok "says how to add it as upstream" grep -q 'git remote add upstream' <<<"$out"
+
 step "installer: asks for ghq.user once when it isn't set, reports it when it is"
 inst() { script -qec "./install.cmd --no-packages --no-fx" /dev/null <<<"$1" | tr -d '\r'; }
 git config --global --unset ghq.user

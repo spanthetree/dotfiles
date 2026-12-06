@@ -2,6 +2,15 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.2.0] - 2026-12-07
+
+### Added
+- `getproject <owner/repo>` clones a repo into `~/Software` in ghq's layout (`github.com/owner/repo`) and cds into it. GitHub repos go through `gh repo clone` (your gh sign-in: private repos work, a fork gets an `upstream` remote); `host/owner/repo` and any clone URL work too (cloned with git). `getproject <owner/repo> <project>` fills a project made earlier with `mkproject` while it has no commits: `origin` becomes the upstream and its default branch is checked out. A project with commits is refused, with the commands to add the upstream as a second remote. `tests/run.sh projects` covers it.
+
+### Changed
+- Byobu: `Ctrl-Shift-PgUp` / `Ctrl-Shift-PgDn` move the current tab (was `Ctrl-Alt-PgUp` / `Ctrl-Alt-PgDn`). Windows Terminal's own page scroll on those keys is unbound, so they reach byobu; re-run `install.cmd` to apply it. Ctrl-Shift-Up/Down still scroll.
+- gitleaks (pre-commit hook and CI) reads `.gitleaks.toml`: its default rules, except that Windows Terminal key names (`"keys": "ctrl+shift+pgup"`) are no longer taken for API keys.
+
 ## [7.1.0] - 2026-12-05
 
 ### Added
@@ -415,6 +424,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.2.0]: https://github.com/spanthetree/dotfiles/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/spanthetree/dotfiles/compare/v7.0.0...v7.1.0
 [7.0.0]: https://github.com/spanthetree/dotfiles/compare/v6.4.0...v7.0.0
 [6.4.0]: https://github.com/spanthetree/dotfiles/compare/v6.3.0...v6.4.0

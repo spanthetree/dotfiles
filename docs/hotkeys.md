@@ -20,7 +20,7 @@ Browser-style tab keys. Byobu's own F-keys and Alt-arrows still work.
 | `Ctrl-W` `Ctrl-W` | close tab; the second `Ctrl-W` or `y` confirms, any other key cancels (in vim: passed to vim) |
 | `Ctrl-PgUp` / `Ctrl-PgDn` | previous / next tab |
 | `Alt-1` … `Alt-8`, `Alt-9` | go to tab N; `Alt-9` goes to the last tab |
-| `Ctrl-Alt-PgUp` / `Ctrl-Alt-PgDn` | move the current tab left / right (`Ctrl-Alt-Left/Right` switch workspaces in GNOME and Hyprland) |
+| `Ctrl-Shift-PgUp` / `Ctrl-Shift-PgDn` | move the current tab left / right (`Ctrl-Alt-Left/Right` switch workspaces in GNOME and Hyprland) |
 | `Alt-D` | tab popup for every session (below); `Alt-D` again closes it |
 | `Ctrl-S` | save tabs now (in vim, nano and Claude Code: passed to the app) |
 | `Ctrl-F7` | start / stop logging this pane to `~/logs/` |
@@ -141,7 +141,7 @@ Not in COSMIC: Hyprland's restore menu (`Super-U`), directional resize (`Super-S
 
 Inside byobu, these keys reach byobu first, so apps in a tab never see them:
 - `Ctrl-Shift-T`, `Ctrl-Shift-N`, `F2`, `F8`, `Ctrl-W` (except in vim), `Ctrl-S` (except vim, nano, Claude Code)
-- `Alt-D` (zsh: delete word; use `Ctrl-Delete`), `Alt-1`…`Alt-9`, `Alt-Up/Down/Left/Right`, `Ctrl-PgUp/PgDn`, `Ctrl-Alt-PgUp/PgDn`
+- `Alt-D` (zsh: delete word; use `Ctrl-Delete`), `Alt-1`…`Alt-9`, `Alt-Up/Down/Left/Right`, `Ctrl-PgUp/PgDn`, `Ctrl-Shift-PgUp/PgDn`
 - `F1`…`F9` and their Shift/Ctrl/Alt forms: vim's `F2` (NERDTree), `F8` (ctags) and `F9` only work outside byobu. Use `:NERDTreeToggle` inside it
 - `Shift-arrows`, `Alt-Shift-arrows` (pane moves and resizes)
 - `F12`: byobu's prefix (`Ctrl-A` is left to apps: zsh start of line)
@@ -307,7 +307,7 @@ Defaults; full list: `Ctrl-,` → Actions.
 | `Ctrl-C` / `Ctrl-V`, `Ctrl-Shift-C` / `Ctrl-Shift-V` | copy (with a selection) / paste |
 | `Ctrl-Shift-F` | find |
 | `Ctrl-Shift-P` | command palette |
-| `Ctrl-Shift-Up/Down`, `Ctrl-Shift-PgUp/PgDn` | scroll |
+| `Ctrl-Shift-Up/Down` | scroll (`Ctrl-Shift-PgUp/PgDn` go to byobu: move the tab) |
 | `Ctrl-+` / `Ctrl--` / `Ctrl-0` | font bigger / smaller / reset |
 | `Alt-Enter`, `F11` | full screen |
 | `Win-`` ` | quake-mode dropdown window |

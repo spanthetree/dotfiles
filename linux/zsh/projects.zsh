@@ -3,6 +3,8 @@
 # $WORKON_HOME still work with workon until migrate-venv moves a project to its own .venv. Sourced by ~/.zshrc.
 #   mkproject [-t python|rust|go] <name|user/name|host/user/name>   new repo, then cd into it
 #   workon [name]          cd into a project (no name: fzf picker); also takes an old venv's name
+#   getproject <repo> [name]  clone owner/repo, host/owner/repo or a URL into ~/Software (gh for GitHub), then cd
+#                          into it; with a name, into that project made earlier with mkproject (still empty)
 #   addproject [dir]       move a repo into ~/Software (ghq migrate when it has a remote, else git/<name>)
 #   rmproject [-f] <name>  delete a project's folder, after you confirm; -f even with work not on a remote
 #   lsproject, cdproject   list projects; cd to the current repo's root
@@ -64,6 +66,73 @@ mkproject() {
     rust) cargo init -q ;;
     go) go mod init "${p#$GHQ_ROOT/}" ;;
   esac
+}
+
+_repo() {  # _repo <owner/repo|host/owner/repo|URL>: prints host, path (owner/repo) and clone URL, one per line
+  local s=$1 host rp url
+  case $s in
+    *://*) url=$s; s=${s#*://}; s=${s#*@}; host=${s%%/*}; rp=${s#*/} ;;   # https://, ssh://git@host[:port]/
+    *@*:*) url=$s; s=${s#*@}; host=${s%%:*}; rp=${s#*:} ;;              # git@host:owner/repo
+    */*/*) host=${s%%/*}; rp=${s#*/} ;;
+    */*) host=github.com; rp=$s ;;
+  esac
+  host=${host%%:*} rp=${${rp%/}%.git}
+  [[ -n $host && $rp =~ '^[^/]+(/[^/]+)+$' ]] || { print -u2 "not a repo: $1 (owner/repo, host/owner/repo or a URL)"; return 1; }
+  if [[ -z $url ]]; then
+    # GitHub as gh is set to clone it (ssh or https)
+    if [[ $host == github.com && $(gh config get git_protocol -h github.com 2>/dev/null) == ssh ]]; then
+      url=git@github.com:$rp.git
+    else url=https://$host/$rp.git; fi
+  fi
+  print -rl -- "$host" "$rp" "$url"
+}
+
+_fill() {  # _fill <empty repo> <url>: origin = url, then check out its default branch
+  local d=$1 b
+  if git -C "$d" rev-parse -q --verify HEAD >/dev/null; then
+    print -u2 "$d already has commits; to bring upstream in: git remote add upstream $2 && git fetch upstream"
+    return 1
+  fi
+  if git -C "$d" remote get-url origin >/dev/null 2>&1; then
+    [[ $(git -C "$d" remote get-url origin) == "$2" ]] || { print -u2 "$d already has another origin: $(git -C "$d" remote get-url origin)"; return 1; }
+  else
+    git -C "$d" remote add origin "$2" || return
+  fi
+  git -C "$d" fetch -q origin || return
+  b=$(git -C "$d" ls-remote --symref origin HEAD | awk '/^ref:/ { sub("refs/heads/", "", $2); print $2 }')
+  [[ -n $b ]] || { print "$2 has no commits yet: origin set"; return 0; }
+  git -C "$d" remote set-head origin "$b"
+  # files the project already has (mkproject -t python's) stop the checkout when upstream has them too: git names them
+  git -C "$d" checkout -q -B "$b" --track "origin/$b" || return
+}
+
+getproject() {
+  local -a r; local host rp url p
+  if [[ -z $1 || -n $3 ]]; then
+    print -u2 'usage: getproject <owner/repo|host/owner/repo|URL> [project]'
+    return 2
+  fi
+  r=("${(@f)$(_repo "$1")}") && (( ${#r} == 3 )) || return 1
+  host=$r[1] rp=$r[2] url=$r[3]
+  if [[ -n $2 ]]; then
+    p=$(_project "$2") || return
+    _fill "$p" "$url" || return
+  else
+    p=$GHQ_ROOT/$host/$rp
+    if [[ -d $p/.git ]]; then
+      git -C "$p" rev-parse -q --verify HEAD >/dev/null || _fill "$p" "$url" || return
+    elif [[ -e $p ]]; then
+      print -u2 "$p exists and isn't a git repo"; return 1
+    else
+      mkdir -p -- "${p:h}" || return
+      if [[ $host == github.com ]] && (( $+commands[gh] )) && [[ $1 != *://* && $1 != *@*:* ]]; then
+        gh repo clone "$rp" "$p" -- -q || return   # gh's sign-in: private repos too; a fork gets its upstream remote
+      else
+        git clone -q -- "$url" "$p" || return
+      fi
+    fi
+  fi
+  cd -- "$p"
 }
 
 addproject() {

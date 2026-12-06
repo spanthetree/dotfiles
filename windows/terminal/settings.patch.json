@@ -13,7 +13,9 @@
   "keybindings": [
     { "keys": "ctrl+t", "id": "Terminal.OpenNewTab" },
     { "keys": "ctrl+shift+t", "id": "User.byobuNewTab" },
-    { "keys": "ctrl+shift+n", "id": "User.byobuNewSession" }
+    { "keys": "ctrl+shift+n", "id": "User.byobuNewSession" },
+    { "keys": "ctrl+shift+pgup", "id": null },
+    { "keys": "ctrl+shift+pgdn", "id": null }
   ],
   "schemes": [
     {
