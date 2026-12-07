@@ -5,6 +5,7 @@
   securecrt2ssh.py <source>       write ~/.ssh/config.d/securecrt.conf (+ securecrt.other)
   securecrt2ssh.py -n <source>    print the config instead
   securecrt2ssh.py --domain <dns domain> <source>   complete short hostnames (kept for later runs)
+  securecrt2ssh.py --user <name> <source>           log in as name where a session sets no user (kept too)
 
 Reads SecureCRT's session directory (one .ini per session, folders as groups; on WSL usually
 /mnt/c/Users/<you>/AppData/Roaming/VanDyke/Config/Sessions) or its XML settings export. One-way: SecureCRT stays
@@ -19,6 +20,8 @@ the source, and each run rewrites both files whole.
 - --domain completes hostnames without a dot (`sw1` -> `sw1.<domain>`), for sessions that relied on a DNS search
   domain this machine doesn't have. IP addresses and localhost stay as they are. The domain is noted in the file,
   so later runs keep it; --domain '' drops it.
+- --user sets `User` for the sessions that name none (theirs wins), above your own `Host *`: the account for this
+  inventory's devices. Kept the same way; --user '' drops it.
 - Telnet, serial and other non-SSH sessions go to securecrt.other (tab-separated: name, protocol, host or port,
   port or baud), which ssh-open lists too.
 - Never converted: saved passwords (encrypted), global firewalls (SOCKS/HTTP proxies), port forwards, scripts.
@@ -152,7 +155,7 @@ def windows_path(p):
     return f'/mnt/{m[1].lower()}/' + m[2].replace('\\', '/') if m else p
 
 
-DOMAIN_NOTE = '# domain: '  # where --domain is kept between runs
+DOMAIN_NOTE, USER_NOTE = '# domain: ', '# user: '  # where --domain and --user are kept between runs
 
 
 def full_name(host, domain):
@@ -162,12 +165,13 @@ def full_name(host, domain):
     return f'{host}.{domain}'
 
 
-def saved_domain(path):
+def saved(path, note):
+    """the value a previous run noted in the generated file's header, or ''"""
     try:
         with open(path) as fh:
             for line in fh:
-                if line.startswith(DOMAIN_NOTE):
-                    return line[len(DOMAIN_NOTE):].strip()
+                if line.startswith(note):
+                    return line[len(note):].strip()
                 if not line.startswith('#'):
                     break
     except OSError:
@@ -175,7 +179,7 @@ def saved_domain(path):
     return ''
 
 
-def convert(sessions, source, legacy=True, short=True, domain=''):
+def convert(sessions, source, legacy=True, short=True, domain='', default_user=''):
     shared = sessions[0][0] if sessions else []
     for folder, _, _ in sessions:
         n = 0
@@ -222,7 +226,7 @@ def convert(sessions, source, legacy=True, short=True, domain=''):
         port = f.get('[SSH2] Port', 22)
         if isinstance(port, int) and port != 22:
             lines.append(f'  Port {port}')
-        user = str(f.get('Username', '')).strip()
+        user = str(f.get('Username', '')).strip() or default_user
         if user and '%' not in user and ' ' not in user:
             lines.append(f'  User {user}')
         key = str(f.get('Identity Filename V2', f.get('Identity Filename', ''))).strip()
@@ -263,6 +267,8 @@ def convert(sessions, source, legacy=True, short=True, domain=''):
         head.append(f'# Old algorithms are added for the hosts that list them, as {ssh_version()} supports them.')
     if domain:
         head += ['# Short hostnames are completed with this domain (--domain):', DOMAIN_NOTE + domain]
+    if default_user:
+        head += ['# Sessions without a username log in as (--user):', USER_NOTE + default_user]
     conf = '\n'.join(head) + '\n\n' + '\n\n'.join(ssh_blocks) + '\n'
     side = f'{HEADER} {stamp}: sessions ssh config can\'t hold.\n# name\tprotocol\thost|port\tport|baud\n' + \
         ''.join('\t'.join(r) + '\n' for r in other)
@@ -294,6 +300,8 @@ def main():
     p.add_argument('--no-short', action='store_true', help="don't add the bare session name as a second alias")
     p.add_argument('--domain', help='complete hostnames without a dot with this DNS domain; kept for later runs '
                    "(--domain '' drops it)")
+    p.add_argument('--user', help="log in as this user where a session names none; kept for later runs "
+                   "(--user '' drops it)")
     p.add_argument('--no-legacy', action='store_true', help="don't add the sessions' old algorithms")
     a = p.parse_args()
     src = a.source
@@ -309,10 +317,14 @@ def main():
     if not sessions:
         die(f'{src}: no sessions found')
     out = os.path.abspath(os.path.expanduser(a.output))
-    domain = (saved_domain(out) if a.domain is None else a.domain).strip().strip('.')
+    domain = (saved(out, DOMAIN_NOTE) if a.domain is None else a.domain).strip().strip('.')
+    user = (saved(out, USER_NOTE) if a.user is None else a.user).strip()
+    if user and not re.fullmatch(r'[A-Za-z0-9._@\\-]+', user):
+        die(f'--user {user}: not a user name ssh takes here (letters, digits, . _ @ - \\)')
     if domain and not re.fullmatch(r'[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*', domain):
         die(f'--domain {domain}: not a DNS domain')
-    conf, side, notes = convert(sessions, src, legacy=not a.no_legacy, short=not a.no_short, domain=domain)
+    conf, side, notes = convert(sessions, src, legacy=not a.no_legacy, short=not a.no_short, domain=domain,
+                                default_user=user)
     for n in notes:
         print(f'securecrt2ssh: {n}', file=sys.stderr)
     if a.dry_run:
@@ -329,6 +341,8 @@ def main():
     print(f'securecrt2ssh: {conf.count(chr(10) + "Host ")} SSH hosts -> {out}; {others} others -> {side_path}')
     if domain:
         print(f'securecrt2ssh: short hostnames completed with .{domain} (kept for later runs)')
+    if user:
+        print(f'securecrt2ssh: sessions without a username log in as {user} (kept for later runs)')
 
 
 if __name__ == '__main__':

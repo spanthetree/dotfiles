@@ -24,3 +24,7 @@ path=($HOME/.opencode/bin $GOPATH/bin /usr/local/{bin,sbin} $path
 emulate sh -c "source ${${(%):-%N}:A:h:h}/tls-env.sh"
 # mise: also take versions from .python-version and .ruby-version (pyenv's and rbenv's files), off by default
 export MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS=python,ruby
+# ssh passwords from 1Password, once `ssh-askpass-op --add <user> <op://...>` has listed a user (linux/ssh/ssh-askpass-op)
+if [[ -s ${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/ssh-askpass && -x $HOME/.local/bin/ssh-askpass-op ]]; then
+  export SSH_ASKPASS=$HOME/.local/bin/ssh-askpass-op SSH_ASKPASS_REQUIRE=force
+fi

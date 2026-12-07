@@ -77,10 +77,12 @@ if [[ -z ${TMUX:-} ]]; then
   c=$(cmd_for "$name" "$target" "$kind") || exit 1
   eval "exec $c"
 fi
+# byobu's server may predate the shell that set SSH_ASKPASS (ssh-askpass-op), and new windows take its environment
+env=(); [[ -n ${SSH_ASKPASS:-} ]] && env=(-e "SSH_ASKPASS=$SSH_ASKPASS" -e "SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-force}")
 while IFS=$t read -r name target kind; do
   c=$(cmd_for "$name" "$target" "$kind") || continue
   # When the connection fails, the window stays so the error can be read. bash runs it, not tmux's default-shell:
   # in zsh (byobu's usual shell) `read -p` means something else and fails, closing the window at once.
-  tmux new-window -n "${name##*/}" bash -c 'eval "$1"; s=$?
+  tmux new-window -n "${name##*/}" "${env[@]}" bash -c 'eval "$1"; s=$?
     ((s == 0)) || { echo; read -rsn1 -p "exited ($s): press a key"; }' ssh-open "$c"
 done <<<"$picked"

@@ -111,11 +111,27 @@ On Windows, run it inside WSL: the hosts go to WSL's `~/.ssh`.
 
 - **Where it goes:** `~/.ssh/config.d/securecrt.conf`, mode 600, and never anywhere outside `~/.ssh` (it refuses), so the inventory stays out of the repo. `--sshconfig` includes that file at the **top** of `~/.ssh/config`, so its settings win over your own `Host *`. It does only this, not a whole install.
 - **Short hostnames:** sessions often name a device without its domain (`sw1`) and rely on a DNS search domain. When this machine doesn't have one, add `--domain <dns domain>`: names without a dot become `sw1.<domain>`, and IP addresses stay as they are. The domain is noted in the generated file, so later runs keep it; `--domain=` drops it. To find a search domain: `scutil --dns | grep 'search domain'` on a Mac, `resolvectl domain` or `/etc/resolv.conf` on Linux, `ipconfig /all` (DNS Suffix Search List) on Windows, with the VPN connected.
+- **Your login:** sessions often leave the username out, so SecureCRT asks. `--user <name>` logs in as name on every session that names no user (a session's own username wins). It goes into the generated file only, not the repo, and later runs keep it; `--user=` drops it. Your own `~/.ssh/config` is the place for a user per folder instead: `Host MEL/*` then `User ...`, below the include.
 - **One-way:** SecureCRT stays the source. Re-run `install.cmd --sshconfig <file>` after changing sessions there: it rewrites the file whole, so don't edit it by hand. A file ssh would reject is never written, and the last good one stays.
 - **Names:** `folder/sub/name`, with the folders every session shares dropped. The bare `name` also works where it's unique. Characters ssh can't take become `-`: `rtr 1 (old)` is `rtr-1-old`.
 - **Converted:** hostname, port, username, key file, and a jump host (the firewall set to a session), through that session's alias with its own settings. Old devices' algorithms (`diffie-hellman-group14-sha1`, CBC ciphers, `ssh-rsa`) are added for the hosts that list them, after the defaults, and only those that this machine's ssh has turned off. `--no-legacy` leaves them out.
 - **Not converted:** saved passwords (encrypted), global firewalls (SOCKS/HTTP; a comment marks the host), port forwards, scripts. Telnet and serial sessions go to `~/.ssh/config.d/securecrt.other`. `ssh-open` lists them too and opens telnet ones with `telnet`, if it's installed.
 - **ssh-open:** type to filter by folder or name. `Tab` marks several, and `Enter` opens each one in its own byobu window, named after the host. Outside byobu it connects in the same terminal. The preview shows what ssh resolves (`ssh -G`): user, port, jump host, algorithms. Plain `sshs` reads the same hosts, but in a flat list sorted by hostname, one at a time.
+
+### Passwords from 1Password
+
+For devices that take a password, not a key: `ssh-askpass-op` answers ssh's password prompt from 1Password, so there's nothing to copy from the app or the browser.
+
+```sh
+ssh-askpass-op --add server.me 'op://Work/Network login/password'   # logins as server.me use this item
+ssh-askpass-op --list            # ssh-askpass-op --remove server.me
+```
+
+- **The reference:** `op://<vault>/<item>/<field>`. In the 1Password app, the menu next to the password field has **Copy Secret Reference**. `--add` reads it once to check it.
+- **What it needs:** the 1Password CLI with the desktop app's CLI integration on (Settings > Developer). On WSL that's the Windows CLI, `op.exe` (`winget install AgileBits.1Password.CLI`), so each unlock is a Windows Hello prompt; on Linux, `op` and the Linux app (its system unlock), or an `op signin` session.
+- **Where it's kept:** `~/.config/dotfiles/ssh-askpass` (mode 600) holds only user names and references, on this machine: never the password, never the repo. While it lists anyone, `~/.zshenv` sets `SSH_ASKPASS` and `SSH_ASKPASS_REQUIRE=force` (new shells; `exec zsh` in open ones).
+- **What it answers:** a password prompt (password or keyboard-interactive) for a listed user, **once per connection**. When that password is refused, ssh's next prompt comes to the terminal, so a stale password can't use up your attempts and lock the account. Host key questions, MFA codes, key passphrases and other users are asked in the terminal as before.
+- `--uninstall` removes the link; the list stays, like your other per-machine files.
 
 ## Uninstall
 

@@ -14,7 +14,8 @@
 #   ./install.cmd --sshconfig <file>  only this: SSH hosts from SecureCRT (its Sessions folder or an XML settings
 #                             export) into ~/.ssh/config.d/securecrt.conf, included first in ~/.ssh/config. Re-run
 #                             it after changing sessions in SecureCRT. With --domain <dns domain>, short hostnames
-#                             get that domain (kept for later runs)
+#                             get that domain; with --user <name>, sessions without a username log in as name (both
+#                             kept for later runs)
 set -euo pipefail
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # the repo
@@ -26,7 +27,7 @@ PKG_FLAGS=()
 # A desktop's settings and links are removed only when asked (--no-cosmic / --no-hyprland, or --uninstall), never
 # because its programs are missing: an apt mishap that removed COSMIC mid-run once also wiped its settings.
 DROP_COSMIC=0 DROP_HYPRLAND=0
-SSHCONFIG='' SSHDOMAIN=()
+SSHCONFIG='' SSHOPTS=()  # SSHOPTS: --domain/--user, passed to securecrt2ssh
 while (($#)); do
   arg=$1; shift
   case $arg in
@@ -34,8 +35,11 @@ while (($#)); do
       SSHCONFIG=$1; shift ;;
     --sshconfig=*) SSHCONFIG=${arg#*=} ;;
     --domain) (($#)) || { echo "--domain needs a DNS domain, as in --domain corp.example.com" >&2; exit 2; }
-      SSHDOMAIN=(--domain "$1"); shift ;;
-    --domain=*) SSHDOMAIN=(--domain "${arg#*=}") ;;
+      SSHOPTS+=(--domain "$1"); shift ;;
+    --domain=*) SSHOPTS+=(--domain "${arg#*=}") ;;
+    --user) (($#)) || { echo "--user needs a user name" >&2; exit 2; }
+      SSHOPTS+=(--user "$1"); shift ;;
+    --user=*) SSHOPTS+=(--user "${arg#*=}") ;;
     --packages) ;;  # the default now; kept so older commands still work
     --no-packages) PACKAGES=0 ;;
     --adopt|--yes|--cosmic|--no-cosmic|--hyprland|--no-hyprland) PKG_FLAGS+=("$arg")
@@ -43,7 +47,7 @@ while (($#)); do
     --uninstall) UNINSTALL=1 ;;
     --check) CHECK=1 ;;
     --no-fx) export NO_FX=1 ;;  # exported: packages.py draws its own spinners
-    -h|--help) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -233,6 +237,7 @@ LINKS=(
   linux/wallust/SynthWave-84.json     .config/wallust/colorschemes/SynthWave-84.json
   linux/ssh/tun                       .local/bin/tun
   linux/ssh/ssh-open                  .local/bin/ssh-open
+  linux/ssh/ssh-askpass-op            .local/bin/ssh-askpass-op
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
@@ -499,7 +504,7 @@ configure_ssh() {
 }
 ssh_from_securecrt() {  # install.cmd --sshconfig <file>: convert, then include the result first in ~/.ssh/config
   have ssh || { warn "ssh isn't installed: run install.cmd first"; return 1; }
-  /usr/bin/python3 -I "$DOT/linux/ssh/securecrt2ssh.py" "${SSHDOMAIN[@]}" "$1" || return 1
+  /usr/bin/python3 -I "$DOT/linux/ssh/securecrt2ssh.py" "${SSHOPTS[@]}" "$1" || return 1
   [[ -e $SSH_CONF ]] || install -m 600 /dev/null "$SSH_CONF"
   if ! grep -qxF "$SSH_TOP_MARK" "$SSH_CONF"; then  # first in the file; cat >| keeps its owner and mode
     local tmp; tmp=$(mktemp)
@@ -1249,7 +1254,7 @@ check() {
 
 if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
-((${#SSHDOMAIN[@]})) && [[ -z $SSHCONFIG ]] && { echo "--domain goes with --sshconfig <file>" >&2; exit 2; }
+((${#SSHOPTS[@]})) && [[ -z $SSHCONFIG ]] && { echo "--domain and --user go with --sshconfig <file>" >&2; exit 2; }
 if [[ -n $SSHCONFIG ]]; then section ssh; ssh_from_securecrt "$SSHCONFIG"; exit $?; fi
 intro
 trust_windows_root  # first: everything after downloads

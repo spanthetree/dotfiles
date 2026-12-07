@@ -54,6 +54,12 @@ ok "  and a later run keeps it" eval './install.cmd --no-fx --sshconfig tests/se
 ok "  until --domain= drops it" eval './install.cmd --no-fx --sshconfig tests/securecrt/Sessions --domain= >/dev/null &&
   [[ $(opt Edge/fw-1 hostname) == fw-1 ]]'
 no "--domain needs --sshconfig" ./install.cmd --domain lab.example.test
+ok "--user: for sessions that name no user, over the user's Host *" eval './install.cmd --no-fx --sshconfig tests/securecrt/Sessions --user ops.tester >/dev/null &&
+  [[ $(opt Edge/sw-2 user) == ops.tester ]]'
+ok "  a session's own user still wins" test "$(opt Core/rtr-1-old user)" = root
+ok "  and a later run keeps it" eval './install.cmd --no-fx --sshconfig tests/securecrt/Sessions >/dev/null && [[ $(opt Edge/fw-1 user) == ops.tester ]]'
+ok "  until --user= drops it" eval './install.cmd --no-fx --sshconfig tests/securecrt/Sessions --user= >/dev/null && [[ $(opt Edge/fw-1 user) == wrong ]]'
+no "--user rejects what isn't a user name" s2s -n --user 'a b' tests/securecrt/Sessions
 no "--domain rejects what isn't a domain" s2s -n --domain 'a b' tests/securecrt/Sessions
 cp -a tests/securecrt/Sessions /tmp/bad && cp ~/.ssh/config.d/securecrt.conf /tmp/good.conf
 printf 'S:"Hostname"=192.0.2.22 two words\r\n' >> /tmp/bad/Lab/Edge/sw-2.ini

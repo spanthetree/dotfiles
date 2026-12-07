@@ -52,6 +52,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/ssh/dotfiles.conf`, `linux/ssh/dotfiles-mux.conf` | shared SSH defaults, copied (mode 600) to `~/.ssh/` and included at the end of `~/.ssh/config`: keepalives for every host; connection reuse for hosts tagged `mux` (OpenSSH 9.4+ only). See [install: SSH](install.md#ssh) |
 | `linux/ssh/tun` | `~/.local/bin/tun`: an SSH tunnel that rebuilds itself (autossh) |
 | `linux/ssh/securecrt2ssh.py` | run by `install.cmd --sshconfig <file>`: turns a SecureCRT session tree or XML export into `~/.ssh/config.d/securecrt.conf`, included at the top of `~/.ssh/config`. See [install: SSH](install.md#securecrt-sessions) |
+| `linux/ssh/ssh-askpass-op` | `~/.local/bin/ssh-askpass-op`: answers ssh's password prompts from 1Password for the users you list. See [install: passwords from 1Password](install.md#passwords-from-1password) |
 | `linux/ssh/ssh-open` | `~/.local/bin/ssh-open`: fzf picker for `~/.ssh/config` hosts and SecureCRT's telnet/serial ones; opens each in a new byobu window |
 | `tests/securecrt/` | sample SecureCRT sessions (fake hosts) for `tests/run.sh securecrt` |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |

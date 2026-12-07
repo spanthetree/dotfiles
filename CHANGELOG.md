@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.4.0] - 2026-12-08
+
+### Added
+- `ssh-askpass-op`: ssh password prompts answered from 1Password: `ssh-askpass-op --add <user> 'op://vault/item/password'`. Through `op.exe` on WSL (Windows Hello) or `op` on Linux. Only listed users, and only once per connection, so a stale password can't lock the account; every other prompt stays in the terminal. The list is per-machine (`~/.config/dotfiles/ssh-askpass`), never in the repo. New scenario: `tests/run.sh askpass`.
+- `install.cmd --sshconfig <file> --user <name>`: the login for SecureCRT sessions that name no user (a session's own username wins). Kept in the generated file for later runs, never in the repo; `--user=` drops it.
+
 ## [7.3.0] - 2026-12-07
 
 ### Added
@@ -429,6 +435,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.4.0]: https://github.com/spanthetree/dotfiles/compare/v7.3.0...v7.4.0
 [7.3.0]: https://github.com/spanthetree/dotfiles/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/spanthetree/dotfiles/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/spanthetree/dotfiles/compare/v7.0.0...v7.1.0
