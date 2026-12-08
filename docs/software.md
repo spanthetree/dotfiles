@@ -99,7 +99,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | k9s | Kubernetes TUI | https://github.com/derailed/k9s |
 | stern | multi-pod logs | https://github.com/stern/stern |
 | kind | throwaway local Kubernetes clusters in Docker (upstream Kubernetes; also a containerlab node kind) | https://kind.sigs.k8s.io |
-| krew + neat, tree, view-secret, node-shell, df-pv, who-can | kubectl plugins | https://krew.sigs.k8s.io |
+| krew + neat, tree, view-secret, node-shell, df-pv, who-can, oidc-login | kubectl plugins (oidc-login: OIDC sign-in, [kubelogin](https://github.com/int128/kubelogin)) | https://krew.sigs.k8s.io |
 | kubeshark | cluster API traffic viewer | https://github.com/kubeshark/kubeshark |
 | helm, helm-diff, helmfile | Kubernetes packages, upgrade diffs, declared releases | https://helm.sh · https://github.com/databus23/helm-diff · https://github.com/helmfile/helmfile |
 | tenv (`terraform`, `tofu`, `terragrunt`) | Terraform/OpenTofu/Terragrunt versions per project | https://github.com/tofuutils/tenv |

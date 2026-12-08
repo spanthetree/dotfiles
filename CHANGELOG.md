@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.5.0] - 2026-12-09
+
+### Added
+- krew plugin `oidc-login` ([kubelogin](https://github.com/int128/kubelogin)): kubeconfigs that sign in through OIDC (`exec: kubectl oidc-login get-token`) work without installing it by hand.
+
 ## [7.4.0] - 2026-12-08
 
 ### Added
@@ -435,6 +440,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.5.0]: https://github.com/spanthetree/dotfiles/compare/v7.4.0...v7.5.0
 [7.4.0]: https://github.com/spanthetree/dotfiles/compare/v7.3.0...v7.4.0
 [7.3.0]: https://github.com/spanthetree/dotfiles/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/spanthetree/dotfiles/compare/v7.1.0...v7.2.0

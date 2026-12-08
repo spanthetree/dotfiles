@@ -421,6 +421,7 @@ linux:
       - node-shell    # kubectl node-shell: root shell on a node
       - df-pv         # kubectl df-pv: PV usage
       - who-can       # kubectl who-can: RBAC, who may do a verb on a resource
+      - oidc-login    # kubectl oidc-login: OIDC sign-in for kubeconfigs (kubelogin)
 
   - kubectx                    # switch kube contexts and namespaces (kubectx, kubens)
 
