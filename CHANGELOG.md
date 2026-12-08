@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.5.1] - 2026-12-09
+
+### Fixed
+- byobu's AWS identity is much shorter: SSO roles show their permission set (`AWSReservedSSO_ReadOnlyAccess_884c…` becomes `ReadOnlyAccess`), a session named by email keeps only the part before `@`, and an account alias that matches the profile name isn't repeated. For example ` sandbox · ReadOnlyAccess/bob` instead of ` sandbox · AWSReservedSSO_ReadOnlyAccess_884c3ca2dcb13c4b/bob@example.com`.
+
 ## [7.5.0] - 2026-12-09
 
 ### Added
@@ -440,6 +445,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.5.1]: https://github.com/spanthetree/dotfiles/compare/v7.5.0...v7.5.1
 [7.5.0]: https://github.com/spanthetree/dotfiles/compare/v7.4.0...v7.5.0
 [7.4.0]: https://github.com/spanthetree/dotfiles/compare/v7.3.0...v7.4.0
 [7.3.0]: https://github.com/spanthetree/dotfiles/compare/v7.2.0...v7.3.0

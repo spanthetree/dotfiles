@@ -24,8 +24,11 @@ if [ -z "$arn" ]; then
   [ -n "$1" ] && printf '%s %s: no credentials #[default]' "$red" "$p"
   exit 0
 fi
-# arn:aws:sts::123:assumed-role/Role/session -> "Role/session"; arn:aws:iam::123:user/bob -> "bob"
-id=$(printf %s "$arn" | sed -E 's#^arn:[^:]+:[^:]+::[0-9]+:(user/|assumed-role/|federated-user/)?##')
+# arn:aws:iam::123:user/bob -> "bob"; arn:aws:sts::123:assumed-role/Role/bob@example.com -> "Role/bob" (a session
+# named by email keeps only the part before @); SSO roles lose their wrapping: AWSReservedSSO_ReadOnlyAccess_884c... -> "ReadOnlyAccess"
+id=$(printf %s "$arn" | sed -E -e 's#^arn:[^:]+:[^:]+::[0-9]+:##' -e 's#^(user|federated-user|assumed-role)/##' \
+  -e 's#@.*##' -e 's#^AWSReservedSSO_(.+)_[0-9a-f]+/#\1/#')
 style=$yellow
 case "$p $alias $id" in *prod*|*" root") style=$red ;; esac   # production and root credentials turn red
+[ "$alias" = "$p" ] && alias=
 printf '%s %s · %s%s #[default]' "$style" "$p" "${alias:+$alias }$id" "${region:+ ($region)}"
