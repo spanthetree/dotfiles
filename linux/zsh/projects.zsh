@@ -2,28 +2,79 @@
 # command names. Each project's env comes from its own mise.toml / .envrc; the old virtualenvwrapper venvs in
 # $WORKON_HOME still work with workon until migrate-venv moves a project to its own .venv. Sourced by ~/.zshrc.
 #   mkproject [-t python|rust|go] <name|user/name|host/user/name>   new repo, then cd into it
-#   workon [name]          cd into a project (no name: fzf picker); also takes an old venv's name
+#   workon [-w] [query]    cd into a project or a wiki item (no query: fzf picker); also takes an old venv's name.
+#                          An item lands in its repo (offering getproject when it isn't cloned), or with -w in its
+#                          wiki folder; it exports WORK_ITEM, WORK_WIKI and WORK_ITEM_DIR (a repo clears them)
+#   cs [args]              claude, with the current item's wiki attached (--add-dir $WORK_WIKI) when there is one
 #   getproject <repo> [name]  clone owner/repo, host/owner/repo or a URL into ~/Software (gh for GitHub), then cd
 #                          into it; with a name, into that project made earlier with mkproject (still empty)
 #   addproject [dir]       move a repo into ~/Software (ghq migrate when it has a remote, else git/<name>)
 #   rmproject [-f] <name>  delete a project's folder, after you confirm; -f even with work not on a remote
 #   lsproject, cdproject   list projects; cd to the current repo's root
 #   migrate-venv           give the current project its own .venv, from its old venv's packages
+# Project wikis: PROJECT_WIKIS (set per machine, e.g. in ~/.zshrc.local) lists wiki repos, colon-separated. Each has
+# an items.tsv the wiki generates: a header, then id, type, title, repo (ghq path or -) and path (the item's folder
+# in the wiki), tab-separated, - for an empty field. A query matches, first rule that hits: a repo exactly, an item
+# id exactly, an old venv's name, then a substring of repo paths and item ids, titles and repos (case ignored).
+# One hit jumps; several ask with fzf.
 export GHQ_ROOT=$HOME/Software
 export WORKON_HOME=$HOME/Software/.virtualenvs
 
-_project() {  # _project [name]: a project's path; a name that matches several (or none given) asks with fzf
-  local p
-  if [[ -z $1 ]]; then
-    p=$(ghq list | fzf --prompt='project> ' --height=40% --reverse) && p=$GHQ_ROOT/$p
+_project_items() {  # fzf lines for every item in $PROJECT_WIKIS: i, wiki, id, title, repo, path, what fzf shows
+  local w
+  for w in ${(s.:.)PROJECT_WIKIS}; do
+    [[ -r $w/items.tsv ]] || continue
+    W=$w N=${w:t} awk -F'\t' -v OFS='\t' 'NR > 1 && NF >= 5 {
+      print "i", ENVIRON["W"], $1, $3, $4, $5, $1 "  " $2 "  " $3 "  (" ENVIRON["N"] ")" }' "$w/items.tsv"
+  done
+}
+
+_project_list() {  # _project_list [-r]: fzf lines for every repo (r, -, -, -, repo, -, repo), then items unless -r
+  ghq list | awk -v OFS='\t' '{ print "r", "-", "-", "-", $0, "-", $0 }'
+  [[ $1 == -r ]] || _project_items
+}
+
+# _project [-r] [query]: sets reply to (path) for a repo, or (path id wiki item-folder repo) for a wiki item, where
+# path is the repo's (maybe not cloned yet) or, for an item without a repo, its folder. Several hits, or no query,
+# ask with fzf. -r: repos only, never an item (rmproject must never reach a folder through one).
+_project() {
+  local ro q p line; local -a c f
+  [[ $1 == -r ]] && { ro=-r; shift; }
+  q=$1 reply=()
+  if [[ -z $q ]]; then
+    c=(${(f)"$(_project_list $ro)"})
   else
-    p=$(ghq list -p -e -- "$1")
-    # an old venv's name (they can differ from the folder's): its project
-    [[ -z $p && -r $WORKON_HOME/$1/.project ]] && p=$(<"$WORKON_HOME/$1/.project")
-    [[ $p == *$'\n'* ]] && p=$(print -r -- "$p" | fzf --prompt="$1> " --height=40% --reverse)
+    p=$(ghq list -p -e -- "$q")
+    if [[ $p == *$'\n'* ]]; then
+      p=$(print -r -- "$p" | fzf --prompt="$q> " --height=40% --reverse)
+    elif [[ -z $p ]]; then
+      [[ -n $ro ]] || c=(${(f)"$(_project_items | Q=$q awk -F'\t' 'tolower($3) == tolower(ENVIRON["Q"])')"})
+      if (( ! $#c )) && [[ -r $WORKON_HOME/$q/.project ]]; then
+        p=$(<"$WORKON_HOME/$q/.project")  # an old venv's name (they can differ from the folder's): its project
+      elif (( ! $#c )); then
+        # a substring of a repo, or of an item's id, title or repo; not its path, which has its parent's folder in it
+        c=(${(f)"$(_project_list $ro | Q=$q awk -F'\t' '
+          BEGIN { q = tolower(ENVIRON["Q"]) } index(tolower($1 == "r" ? $5 : $3 "\t" $4 "\t" $5), q)')"})
+      fi
+    fi
   fi
-  [[ -n $p && -d $p ]] || { print -u2 "no project${1:+ $1}"; return 1; }
-  print -r -- "$p"
+  if (( $#c > 1 )) || [[ -z $q && $#c -gt 0 ]]; then
+    line=$(print -rl -- "${c[@]}" | fzf --delimiter=$'\t' --with-nth=7 --prompt="${q:-project}> " ${q:+--query=$q} \
+      --height=40% --reverse)
+  elif (( $#c )); then
+    line=$c[1]
+  fi
+  if [[ -n $line ]]; then
+    f=("${(@ps:\t:)line}")
+    if [[ $f[1] == i ]]; then
+      reply=("$GHQ_ROOT/$f[5]" "$f[3]" "$f[2]" "$f[2]/$f[6]" "$f[5]")
+      [[ $f[5] == - ]] && reply[1]=$f[2]/$f[6]
+      return 0
+    fi
+    p=$GHQ_ROOT/$f[5]
+  fi
+  [[ -n $p && -d $p ]] || { print -u2 "no project${q:+ $q}"; return 1; }
+  reply=("$p")
 }
 
 _yes() { local a; read -r "a?$1 [y/N] " && [[ $a == [yY]* ]]; }  # _yes <question>: also answerable from a pipe
@@ -37,8 +88,31 @@ _old_venv() {  # _old_venv <project path>: the virtualenvwrapper venv whose .pro
 }
 
 workon() {
-  local p v
-  p=$(_project "$1") || return
+  local w p v id wiki dir repo
+  [[ $1 == -w ]] && { w=1; shift; }
+  [[ -n $w && -z $1 ]] && { print -u2 'usage: workon [-w] [query]'; return 2; }
+  _project "$1" || return
+  p=$reply[1]
+  if (( $#reply == 1 )); then
+    unset WORK_ITEM WORK_WIKI WORK_ITEM_DIR
+  else  # a wiki item: its repo, else (no repo, -w, or not cloned) its folder in the wiki
+    id=$reply[2] wiki=$reply[3] dir=$reply[4] repo=$reply[5]
+    export WORK_ITEM=$id WORK_WIKI=$wiki WORK_ITEM_DIR=$dir
+    if [[ -n $w || $repo == - ]]; then
+      p=$dir
+    elif [[ ! -d $p ]]; then
+      if [[ $repo == git/* ]]; then
+        print -u2 "$repo doesn't exist and has no remote to clone from: going to $id's wiki folder"
+        p=$dir
+      elif _yes "$repo isn't cloned. getproject $repo?"; then
+        getproject "$repo" || { print -u2 "going to $id's wiki folder"; p=$dir; }
+      else
+        print -u2 "$repo not cloned: going to $id's wiki folder"
+        p=$dir
+      fi
+    fi
+    print -u2 -r -- "$id → ${p#$GHQ_ROOT/}"
+  fi
   [[ -n $VIRTUAL_ENV && $VIRTUAL_ENV == $WORKON_HOME/* ]] && (( $+functions[deactivate] )) && deactivate
   cd -- "$p" || return
   # an old venv, until the project has its own env
@@ -115,7 +189,8 @@ getproject() {
   r=("${(@f)$(_repo "$1")}") && (( ${#r} == 3 )) || return 1
   host=$r[1] rp=$r[2] url=$r[3]
   if [[ -n $2 ]]; then
-    p=$(_project "$2") || return
+    _project -r "$2" || return
+    p=$reply[1]
     _fill "$p" "$url" || return
   else
     p=$GHQ_ROOT/$host/$rp
@@ -163,7 +238,8 @@ rmproject() {
   local force p v
   [[ $1 == -f ]] && { force=1; shift; }
   [[ -n $1 ]] || { print -u2 'usage: rmproject [-f] <name>'; return 2; }
-  p=$(_project "$1") || return
+  _project -r "$1" || return
+  p=$reply[1]
   if [[ -z $force ]]; then
     if [[ -n $(git -C "$p" status --porcelain 2>/dev/null) ]]; then
       print -u2 "$p has uncommitted changes (rmproject -f to delete anyway)"
@@ -182,6 +258,7 @@ rmproject() {
 }
 
 lsproject() { ghq list "$@"; }
+cs() { claude ${WORK_WIKI:+--add-dir "$WORK_WIKI"} "$@" }  # cs [args]: claude, with the current item's wiki
 cdproject() { cd -- "$(git rev-parse --show-toplevel)"; }
 
 migrate-venv() {

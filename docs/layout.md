@@ -7,7 +7,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `install.cmd` | the installer for both systems: Linux/WSL runs `linux/install.sh`, Windows runs `windows\install.ps1` ([install](install.md)) |
 | `packages.yaml` | every package, for both systems ([packages](packages.md)) |
 | `linux/zsh/zshrc`, `zshenv`, `zprofile`, `zsh_aliases`, `zsh_plugins.txt` | `~/.zshrc` etc.; plugins via antidote |
-| `linux/zsh/projects.zsh` | `~/.zsh_projects`: `mkproject`, `getproject`, `workon`, `addproject`, `rmproject`, `lsproject`, `cdproject`, `migrate-venv`, over ghq repos in `~/Software` ([faq](faq.md)) |
+| `linux/zsh/projects.zsh` | `~/.zsh_projects`: `mkproject`, `getproject`, `workon`, `addproject`, `rmproject`, `lsproject`, `cdproject`, `migrate-venv`, `cs`, over ghq repos in `~/Software` and the items of project wikis (`PROJECT_WIKIS`) ([faq](faq.md)) |
 | `linux/starship/starship.toml` | prompt: user@host, cwd, virtualenv; on demand: duration, jobs, sudo, exit code |
 | `linux/starship/starship-status.toml` | git/python/go/k8s/docker context/terraform workspace, shown in byobu row 3, then the AWS identity for the shell's profile (`bin/aws-status`); zshrc publishes `AWS_PROFILE` and `VIRTUAL_ENV` as pane options `@aws` and `@venv`; k8s contexts and AWS profiles matching `prod` turn red |
 | `linux/byobu/` | `~/.config/byobu/`: 4-row status bar, pulsing active tab, clickable key hints |

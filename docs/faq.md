@@ -43,12 +43,29 @@ They come from mise. `mise use -g python@3.13` changes the global one; in a proj
 Projects are git repos under `~/Software`, laid out by ghq as `host/user/repo`; older ones such as `~/Software/git/<name>` count too. virtualenvwrapper's names still work, without virtualenvwrapper:
 - `mkproject [-t python|rust|go] <name>` creates `~/Software/github.com/<ghq.user>/<name>`, runs `git init`, and cds into it. `-t python` adds a uv project with its own `.venv` and a `mise.toml` that turns it on when you enter the folder. `install.cmd` asks for your GitHub name (`ghq.user`) once when it isn't set, suggesting `gh`'s login when gh is signed in, and shows it on later runs; or set it yourself: `git config --global ghq.user <name>` (otherwise `$USER`).
 - `getproject <owner/repo>` clones a repo into the same layout (`~/Software/github.com/owner/repo`) and cds into it. GitHub repos go through `gh repo clone`: your gh sign-in, so private repos work, and a fork gets an `upstream` remote. It also takes `host/owner/repo` or any clone URL (cloned with git). `getproject <owner/repo> <project>` fills a project you made earlier with `mkproject`, as long as it has no commits yet: `origin` becomes the upstream and its default branch is checked out. A project that already has commits is refused; add the upstream as a second remote instead (`git remote add upstream <url> && git fetch upstream`).
-- `workon` (`wo`) opens an fzf picker; `workon <name>` cds straight there.
+- `workon` (`wo`) opens an fzf picker; `workon <name>` cds straight there. A part of a name works too: one match jumps, several ask with fzf.
 - `addproject [dir]` (`setvirtualenvproject`) moves an existing folder in: ghq's layout when it has a git remote, `~/Software/git/<name>` otherwise.
 - `rmproject [-f] <name>` (`rmvirtualenv`) deletes the folder after asking. It refuses when there are uncommitted changes or commits on no remote, unless you pass `-f`.
 - `lsproject` (`lsvirtualenv`) lists projects; `cdproject` goes to the current repo's root.
 
 Old virtualenvwrapper venvs in `~/Software/.virtualenvs` keep working: `workon` turns a project's old venv on until the project has its own env. `migrate-venv`, run in the project, builds its `.venv` from the old venv's packages (or `uv sync` when there's a `pyproject.toml`), adds `mise.toml`, and offers to delete the old venv. Do it before a distro upgrade changes the system Python those venvs use.
+
+**What are project wikis (workon with a ticket)?**
+A project wiki is a markdown repo of your own, cloned under `~/Software` like any other. It catalogs projects and work items (tickets such as `EXAMPLE-12`, or slugs for work without one), and each item can name the repo its work happens in. Then `workon EXAMPLE-12` takes you to that work.
+- List your wikis in `PROJECT_WIKIS`, colon-separated, in `~/.zshrc.local` (the repo never sets it): `export PROJECT_WIKIS=$GHQ_ROOT/github.com/<you>/wiki`. Unset, `workon` only knows repos.
+- Each wiki has an `items.tsv` at its root, which the wiki generates; dotfiles only reads it. A header, then one tab-separated row per item, `-` for an empty field; `path` is the item's folder in the wiki:
+  ```
+  id	type	title	repo	path
+  EXAMPLE-10	epic	Widgets everywhere	-	projects/EXAMPLE-10-widgets
+  EXAMPLE-12	story	Add widget support	github.com/someone/widgets	projects/EXAMPLE-10-widgets/items/EXAMPLE-12-widget-support
+  ```
+- `workon <query>` stops at the first of these that matches: a repo name exactly, an item id exactly (case ignored), an old venv's name, then a substring (case ignored) of repo paths and of items' ids, titles and repos, not their paths. One hit jumps there; several ask with fzf. `workon` alone picks from every repo and item.
+- An item lands in its repo, or in its wiki folder when it has none. `workon -w <item>` always goes to the wiki folder.
+- When the item's repo isn't cloned, `workon` offers `getproject` for it; say no and it goes to the wiki folder. A `git/<name>` repo has nothing to clone from, so it goes there without asking.
+- After an item, `WORK_ITEM` (its id), `WORK_WIKI` (the wiki's root) and `WORK_ITEM_DIR` (its folder) are exported. Going to a plain repo clears them.
+- `cs` starts Claude Code with the item's wiki attached (`--add-dir $WORK_WIKI`): `workon EXAMPLE-12 && cs "start $WORK_ITEM"` begins work with the item's notes in reach.
+- `rmproject` and `getproject <repo> <project>` take repos only, never items, so an item can't lead them to a folder.
+- To read a wiki in the terminal: `glow -t` in it browses its pages; `glow $WORK_ITEM_DIR/$WORK_ITEM.md` shows the current item.
 
 **Why wasn't Beeper installed?**
 Before installing it, the installer looks for software that can read the machine's files or record its screen (endpoint security, DLP, screen monitoring, as on many work machines). If it finds some, it names it and asks; no, `--yes` and a run with no terminal all mean it isn't installed. The answer is remembered until what's found changes. See [packages](packages.md).

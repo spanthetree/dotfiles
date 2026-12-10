@@ -323,6 +323,11 @@ linux:
     file: ghq_linux_{arch}/ghq
   - git-delta                  # git's diff pager, with syntax highlighting (delta)
 
+  - name: glow                 # markdown in the terminal: glow <file>, glow -t to browse (project wikis)
+    github: charmbracelet/glow
+    asset: glow_{version}_Linux_{xarch}.tar.gz
+    file: glow_{version}_Linux_{xarch}/glow
+
   - name: lazygit              # git TUI
     github: jesseduffield/lazygit
     asset: lazygit_{version}_linux_{xarch}.tar.gz

@@ -1,11 +1,13 @@
 # shellcheck shell=bash  # sourced by tests/lib.sh
 # Project commands (linux/zsh/projects.zsh): mkproject / workon / addproject / rmproject over ghq repos in ~/Software,
-# old virtualenvwrapper venvs still used by workon, and migrate-venv moving a project to its own .venv.
-step "ghq as packages.yaml installs it, uv, zsh"
+# old virtualenvwrapper venvs still used by workon, migrate-venv moving a project to its own .venv, and workon reaching
+# items in project wikis (PROJECT_WIKIS, items.tsv).
+step "ghq and glow as packages.yaml installs them, uv, zsh"
 mkdir -p ~/.local/bin
-pick ghq
+pick ghq glow
 pk
 ok "ghq installed" command -v ghq
+ok "glow installed, and runs" glow --version
 apt-get install -y -qq zsh >/dev/null 2>&1
 curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null 2>&1
 git config --global user.name test && git config --global user.email test@users.noreply.github.com
@@ -81,6 +83,87 @@ z 'mkproject busy >/dev/null 2>&1' && git -C "$S/github.com/tester/busy" commit 
 no "a project with commits: refused" z 'getproject octocat/Hello-World busy 2>/dev/null'
 out=$(z 'getproject octocat/Hello-World busy' 2>&1 || true)
 ok "says how to add it as upstream" grep -q 'git remote add upstream' <<<"$out"
+
+step "project wikis: PROJECT_WIKIS and items.tsv; workon reaches items too"
+WK=$S/github.com/tester/wiki E=projects/EXAMPLE-10-widgets
+mkdir -p "$WK" && git -C "$WK" init -q
+for d in $E $E/items/EXAMPLE-12-widget-support $E/items/EXAMPLE-120-metrics $E/items/EXAMPLE-13-guide \
+  $E/items/EXAMPLE-14-old-widget $E/items/EXAMPLE-15-hello $E/items/EXAMPLE-16-lost projects/widget-ideas; do
+  mkdir -p "$WK/$d"
+done
+{
+  printf 'id\ttype\ttitle\trepo\tpath\n'
+  printf 'EXAMPLE-10\tepic\tWidgets everywhere\t-\t%s\n' $E
+  printf 'EXAMPLE-12\tstory\tAdd widget support\tgithub.com/tester/foo\t%s\n' $E/items/EXAMPLE-12-widget-support
+  printf 'EXAMPLE-120\tstory\tWidget metrics\t-\t%s\n' $E/items/EXAMPLE-120-metrics
+  printf 'EXAMPLE-13\tstory\tWrite the widget guide\t-\t%s\n' $E/items/EXAMPLE-13-guide
+  printf 'EXAMPLE-14\ttask\tPort the old widget\tgit/Legacy\t%s\n' $E/items/EXAMPLE-14-old-widget
+  printf 'EXAMPLE-15\tstory\tSay hello\tgithub.com/octocat/Hello-World\t%s\n' $E/items/EXAMPLE-15-hello
+  printf 'EXAMPLE-16\ttask\tFix the lost one\tgit/Gone\t%s\n' $E/items/EXAMPLE-16-lost
+  printf 'widget-ideas\tnote\tFollow-ups to the widget support\t-\tprojects/widget-ideas\n'
+} >| "$WK/items.tsv"
+mkdir -p /tmp/stub
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" > /tmp/fzf-args; cat > /tmp/fzf-in; head -n 1 /tmp/fzf-in\n' >| /tmp/stub/fzf
+printf '#!/bin/sh\necho "claude $*"\n' >| /tmp/stub/claude
+chmod +x /tmp/stub/fzf /tmp/stub/claude
+zw() { PROJECT_WIKIS=$WK PATH=/tmp/stub:$PATH z "$1"; }  # zw <zsh code>: z with the fake wiki, fzf and claude stubbed
+fz() { command rm -f /tmp/fzf-in; zw "$1"; }               # fz <zsh code>: zw, forgetting what fzf was last given
+
+ok "without PROJECT_WIKIS: lsproject counts the wiki as a repo" eval '[[ $(z lsproject | wc -l) == 8 ]]'
+no "without PROJECT_WIKIS: an item id finds nothing" z 'workon EXAMPLE-13 2>/dev/null'
+ok "without PROJECT_WIKIS: repos still exact" is "$(z 'workon foo; pwd')" "$S/github.com/tester/foo"
+ok "a repo substring, one hit: jumps" is "$(PATH=/tmp/stub:$PATH z 'workon hello-w; pwd')" "$S/github.com/octocat/Hello-World"
+command rm -f /tmp/fzf-in; PATH=/tmp/stub:$PATH z 'workon tester/ >/dev/null' 2>/dev/null
+ok "a repo substring, several hits: fzf asks with all of them" is "$(cut -f7 /tmp/fzf-in | sort | paste -sd' ')" \
+  "github.com/tester/busy github.com/tester/early github.com/tester/foo github.com/tester/py github.com/tester/wiki"
+ok "with --query" grep -q -- '--query=tester/' /tmp/fzf-args
+
+ok "an item with a cloned repo: lands in the repo" is "$(zw 'workon EXAMPLE-12 2>/dev/null; pwd')" "$S/github.com/tester/foo"
+ok "WORK_* set" is "$(zw 'workon EXAMPLE-12 2>/dev/null; print -r -- $WORK_ITEM $WORK_WIKI $WORK_ITEM_DIR')" \
+  "EXAMPLE-12 $WK $WK/$E/items/EXAMPLE-12-widget-support"
+ok "and exported" is "$(zw 'workon EXAMPLE-12 2>/dev/null; printenv WORK_ITEM')" EXAMPLE-12
+ok "one hint line" is "$(zw 'workon EXAMPLE-12' 2>&1 >/dev/null)" "EXAMPLE-12 → github.com/tester/foo"
+ok "a git/<name> repo, cloned" is "$(zw 'workon EXAMPLE-14 2>/dev/null; pwd')" "$S/git/Legacy"
+ok "an item without a repo: its wiki folder" is "$(zw 'workon EXAMPLE-13 2>/dev/null; pwd')" "$WK/$E/items/EXAMPLE-13-guide"
+ok "-w: the wiki folder, though it has a repo" is "$(zw 'workon -w EXAMPLE-12 2>/dev/null; pwd')" "$WK/$E/items/EXAMPLE-12-widget-support"
+no "-w with no query: usage" zw 'workon -w 2>/dev/null'
+ok "a repo after an item clears WORK_*" is "$(zw 'workon EXAMPLE-12 2>/dev/null; workon py; print -r -- ${WORK_ITEM-x}${WORK_WIKI-x}${WORK_ITEM_DIR-x}')" xxx
+
+ok "exact id, case ignored" is "$(fz 'workon example-12 2>/dev/null; pwd')" "$S/github.com/tester/foo"
+no "and wins over substrings (EXAMPLE-120): no fzf" test -e /tmp/fzf-in
+ok "an epic's id is the epic, not its items" is "$(fz 'workon EXAMPLE-10 2>/dev/null; pwd')" "$WK/$E"
+ok "a substring doesn't match an item's path (its parent's folder)" is "$(fz 'workon AMPLE-10 2>/dev/null; pwd')" "$WK/$E"
+no "  so no fzf" test -e /tmp/fzf-in
+ok "a substring, one hit: a bare number" is "$(fz 'workon 13 2>/dev/null; pwd')" "$WK/$E/items/EXAMPLE-13-guide"
+fz 'workon widget >/dev/null 2>&1'
+ok "a substring, several hits: fzf asks with ids, titles and repos" is "$(cut -f3 /tmp/fzf-in | paste -sd' ')" \
+  "EXAMPLE-10 EXAMPLE-12 EXAMPLE-120 EXAMPLE-13 EXAMPLE-14 widget-ideas"
+ok "shown as id, type, title and wiki" is "$(sed -n 1p /tmp/fzf-in | cut -f7)" "EXAMPLE-10  epic  Widgets everywhere  (wiki)"
+fz 'workon >/dev/null 2>&1'
+ok "no query: fzf over every repo (8) and item (8)" is "$(wc -l </tmp/fzf-in)" 16
+
+command rm -rf "$S/github.com/octocat/Hello-World"
+ok "not cloned, answered n: the wiki folder" is "$(echo n | zw 'workon EXAMPLE-15 2>/dev/null; pwd')" "$WK/$E/items/EXAMPLE-15-hello"
+no "  nothing cloned" test -e "$S/github.com/octocat/Hello-World"
+ok "not cloned, answered y: cloned, lands there" is "$(echo y | zw 'workon EXAMPLE-15 2>/dev/null; pwd')" "$S/github.com/octocat/Hello-World"
+ok "  and WORK_* set" is "$(echo y | zw 'workon EXAMPLE-15 2>/dev/null; print -r -- $WORK_ITEM')" EXAMPLE-15
+fz 'workon hello >/dev/null 2>&1'
+ok "a repo and an item pointing at it are both offered" is "$(cut -f7 /tmp/fzf-in | paste -sd'|')" \
+  "github.com/octocat/Hello-World|EXAMPLE-15  story  Say hello  (wiki)"
+ok "a git/<name> repo that doesn't exist: no question, the wiki folder" \
+  is "$(echo y | zw 'workon EXAMPLE-16 2>/dev/null; pwd')" "$WK/$E/items/EXAMPLE-16-lost"
+
+no "rmproject never reaches a repo through an item" eval "echo y | zw 'rmproject -f EXAMPLE-12' 2>/dev/null"
+no "  nor a wiki folder" eval "echo y | zw 'rmproject -f EXAMPLE-13' 2>/dev/null"
+ok "  both still there" test -d "$S/github.com/tester/foo/.git" -a -d "$WK/$E/items/EXAMPLE-13-guide"
+
+mkdir -p "$S/github.com/tester/notes"
+ok "a missing wiki, or one without items.tsv, is skipped quietly" \
+  is "$(PROJECT_WIKIS="/nope:$S/github.com/tester/notes::$WK" z 'workon EXAMPLE-13 2>&1; pwd')" \
+  "EXAMPLE-13 → github.com/tester/wiki/$E/items/EXAMPLE-13-guide
+$WK/$E/items/EXAMPLE-13-guide"
+ok "cs without an item: plain claude" is "$(zw 'cs hi')" "claude hi"
+ok "cs after workon <item>: the wiki attached" is "$(zw 'workon EXAMPLE-13 2>/dev/null; cs hi')" "claude --add-dir $WK hi"
 
 step "installer: asks for ghq.user once when it isn't set, reports it when it is"
 inst() { script -qec "./install.cmd --no-packages --no-fx" /dev/null <<<"$1" | tr -d '\r'; }

@@ -71,6 +71,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | ghq | repos under `~/Software` (host/user/repo), behind `mkproject` / `workon` | https://github.com/x-motemen/ghq |
 | delta | git pager with highlighting | https://github.com/dandavison/delta |
 | difftastic (`difft`) | structural diff | https://github.com/Wilfred/difftastic |
+| glow | markdown in the terminal (`glow -t` browses a folder, such as a project wiki) | https://github.com/charmbracelet/glow |
 | lazygit | git TUI | https://github.com/jesseduffield/lazygit |
 | shellcheck | shell script linter | https://www.shellcheck.net |
 | d2 | diagrams from text | https://d2lang.com |

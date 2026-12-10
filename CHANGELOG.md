@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.6.0] - 2026-12-10
+
+### Added
+- Project wikis: `PROJECT_WIKIS` (colon-separated, set per machine in `~/.zshrc.local`) names markdown wiki repos whose `items.tsv` lists work items (tickets or slugs) and the repo each one's work is in. `workon <id>` lands in the item's repo, offering `getproject` when it isn't cloned, or in its wiki folder when it has no repo; `workon -w <id>` always goes to the wiki folder. An item exports `WORK_ITEM`, `WORK_WIKI` and `WORK_ITEM_DIR`; a plain repo clears them. `workon` alone picks from every repo and item. See the [faq](docs/faq.md).
+- `workon` takes part of a name: a substring of repo paths (and of items' ids, titles and repos) that matches once jumps, several ask with fzf. An exact name still wins.
+- `cs`: Claude Code with the current item's wiki attached (`--add-dir $WORK_WIKI`).
+- glow: markdown in the terminal (`glow -t` browses a wiki).
+
 ## [7.5.1] - 2026-12-09
 
 ### Fixed
@@ -445,6 +453,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.6.0]: https://github.com/spanthetree/dotfiles/compare/v7.5.1...v7.6.0
 [7.5.1]: https://github.com/spanthetree/dotfiles/compare/v7.5.0...v7.5.1
 [7.5.0]: https://github.com/spanthetree/dotfiles/compare/v7.4.0...v7.5.0
 [7.4.0]: https://github.com/spanthetree/dotfiles/compare/v7.3.0...v7.4.0
