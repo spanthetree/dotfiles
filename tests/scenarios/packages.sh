@@ -66,3 +66,30 @@ pk --purge --yes
 ok "record empty" /usr/bin/python3 -I -c "import json, sys; sys.exit(len(json.load(open('$STATE/linux.json'))))"
 no "kind gone" test -e ~/.local/bin/kind
 no "script entry gone" test -e ~/.local/bin/hello-script
+
+step "go tools land in ~/go/bin, though mise's go sets GOBIN to its own install"
+mkdir -p ~/fake-go/bin ~/.local/bin
+cat >| ~/.local/bin/mise <<'SH'
+#!/bin/sh
+# like mise exec: skip to "--", then run the rest with mise's go first on PATH and GOBIN set to its install
+while [ "$1" != "--" ]; do shift; done; shift
+GOBIN=$HOME/fake-go/bin PATH=$HOME/fake-go/bin:$PATH exec "$@"
+SH
+cat >| ~/fake-go/bin/go <<'SH'
+#!/bin/sh
+# go install <module>@<version>: an executable named after the module's last part, in $GOBIN
+m=${2%@*}; mkdir -p "$GOBIN" && printf '#!/bin/sh\n' > "$GOBIN/${m##*/}" && chmod +x "$GOBIN/${m##*/}"
+SH
+chmod +x ~/.local/bin/mise ~/fake-go/bin/go
+yaml <<'EOF2'
+linux:
+  - name: go
+    skip_if: "true"
+    script: "true"
+    tools:
+      - example.com/x/fake-tool
+EOF2
+pk --yes
+ok "in ~/go/bin" test -x ~/go/bin/fake-tool
+no "not in mise's go" test -e ~/fake-go/bin/fake-tool
+ok "--check: nothing to do" pk --check

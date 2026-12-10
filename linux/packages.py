@@ -340,7 +340,8 @@ def skip(p):
 # go, gem: mise's global Go and Ruby, run from ~ so a project's version file in the current directory doesn't pick another
 # MISE_EXEC_AUTO_INSTALL=false: a check never installs a missing version (the go and ruby entries install them)
 MX = 'cd && MISE_EXEC_AUTO_INSTALL=false ~/.local/bin/mise exec'
-GO, UV = MX + ' go -- go', '~/.local/bin/uv'
+# GOBIN pinned: mise's go sets it to its own install's bin, which check/uninstall don't look in and a Go upgrade drops
+GO, UV = MX + ' go -- env GOBIN="$HOME/go/bin" go', '~/.local/bin/uv'
 GEM, RESHIM = MX + ' ruby -- gem', '~/.local/bin/mise reshim'
 KREW = '~/.krew/bin/kubectl-krew'
 TOOLKITS = {

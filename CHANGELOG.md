@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.8.2] - 2026-12-11
+
+### Fixed
+
+- Go tools from `packages.yaml` (gopls) install into `~/go/bin` again. Newer mise sets `GOBIN` to its own Go's folder, so they landed there: `install.cmd --check` kept reporting them missing, every run reinstalled them, and a Go upgrade dropped them. A re-run of `install.cmd` puts them back in place.
+
 ## [7.8.1] - 2026-12-11
 
 ### Fixed
@@ -480,6 +486,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.8.2]: https://github.com/spanthetree/dotfiles/compare/v7.8.1...v7.8.2
 [7.8.1]: https://github.com/spanthetree/dotfiles/compare/v7.8.0...v7.8.1
 [7.8.0]: https://github.com/spanthetree/dotfiles/compare/v7.7.1...v7.8.0
 [7.7.1]: https://github.com/spanthetree/dotfiles/compare/v7.7.0...v7.7.1
