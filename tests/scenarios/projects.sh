@@ -188,6 +188,9 @@ ok "  its page kept, marked removed" grep -q '^status: removed' "$WK2/projects/n
 ok "sync: a repo cloned some other way joins" eval "PATH=/tmp/wbin:\$PATH wiki sync >/dev/null && [[ \$(row git/Legacy) == legacy ]]"
 no "  the wiki itself never does" eval "grep -q notes2 '$WK2/items.tsv'"
 ok "wiki of <path>: the item, and what a session should do" eval "PATH=/tmp/wbin:\$PATH wiki of '$S/git/Legacy' | grep -q 'tracked as legacy'"
+git -C "$S/git/Legacy" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$S/git/Legacy" worktree add -q --detach .claude/worktrees/rc  # where Remote Control puts a session
+ok "  from a worktree: its main repo's" eval "PATH=/tmp/wbin:\$PATH wiki of '$S/git/Legacy/.claude/worktrees/rc' | grep -q 'tracked as legacy'"
 command rm -f /tmp/fzf-in; zk 'workon >/dev/null 2>&1'
 ok "workon offers the routed wiki's items, with no PROJECT_WIKIS" grep -q 'newfolder  project  newfolder  (notes2)' /tmp/fzf-in
 

@@ -20,6 +20,7 @@ import json
 import os
 import re
 import socket
+import stat
 import sys
 import urllib.parse
 
@@ -72,6 +73,21 @@ def hidden(rel):
     return any(p.startswith('.') for p in rel.split('/') if p)
 
 
+def private(path):
+    """Kept from other users (a file without o+r, as chmod 600; a folder without o+x): credentials such as a
+    kubeconfig. Never served, listed or linked, whatever is in it."""
+    p = os.path.realpath(path)
+    while (p + '/').startswith(ROOT + '/') and p != ROOT:
+        try:
+            m = os.stat(p).st_mode
+        except OSError:
+            return True
+        if not m & (stat.S_IXOTH if stat.S_ISDIR(m) else stat.S_IROTH):
+            return True
+        p = os.path.dirname(p)
+    return False
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
@@ -85,7 +101,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rel == '/.artifacts/api/recent':
             proj = urllib.parse.parse_qs(url.query).get('project', [None])[0]
             top = os.path.join(ROOT, proj) if proj else ROOT
-            if proj and (hidden(proj) or not inside(top, ROOT) or not os.path.isdir(top)):
+            if proj and (hidden(proj) or not inside(top, ROOT) or not os.path.isdir(top) or private(top)):
                 self.send_error(404)
                 return None
             return self.json(recent(top, 3000) if proj else dict(recent(), projects=projects()))
@@ -96,8 +112,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rel == '/' and url.query != 'ls':
             return self.asset(os.path.join(UI, 'index.html'), 'text/html; charset=utf-8', cache=False)
         path = self.translate_path(self.path)
-        # no hidden paths, and nothing a symlink takes outside ~/Software
-        if hidden(rel) or not (os.path.realpath(path) + '/').startswith(ROOT + '/'):
+        # no hidden or private paths, and nothing a symlink takes outside ~/Software
+        if hidden(rel) or not (os.path.realpath(path) + '/').startswith(ROOT + '/') or private(path):
             self.send_error(404)
             return None
         if path.endswith('.md') and os.path.isfile(path) and url.query != 'raw':
@@ -160,7 +176,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def list_directory(self, path):
         rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
-        names = sorted((n for n in os.listdir(path) if not n.startswith('.')),
+        names = sorted((n for n in os.listdir(path) if not n.startswith('.') and not private(os.path.join(path, n))),
                        key=lambda n: (not os.path.isdir(os.path.join(path, n)), n.lower()))
         items = []
         for n in names:
@@ -313,7 +329,8 @@ def recent(top=ROOT, limit=RECENT):
     shortcut: walks the whole tree per request (0.1 s for 8,000 files); keep a watcher's index if it gets slow."""
     found = []
     for d, dirs, files in os.walk(top):
-        dirs[:] = [x for x in dirs if not x.startswith('.') and x not in SKIP]
+        dirs[:] = [x for x in dirs if not x.startswith('.') and x not in SKIP
+                   and os.stat(os.path.join(d, x)).st_mode & stat.S_IXOTH]
         for n in files:
             kind = KINDS.get(os.path.splitext(n)[1].lower())
             if not kind or n.startswith('.') or n in SKIP_FILES:
@@ -323,7 +340,8 @@ def recent(top=ROOT, limit=RECENT):
                 st = os.stat(path)  # follows links: one out of ~/Software is dropped below
             except OSError:
                 continue
-            found.append((st.st_mtime, st.st_size, path, kind))
+            if st.st_mode & stat.S_IROTH:  # a private file (chmod 600) stays out
+                found.append((st.st_mtime, st.st_size, path, kind))
     files = []
     for mtime, size, path, kind in sorted(found, reverse=True):
         if len(files) == limit:
@@ -344,7 +362,7 @@ def projects():
     """ghq's repos (host/owner/repo, git/name). Links out of ~/Software are left out, as everywhere."""
     return [os.path.relpath(d, ROOT).replace(os.sep, '/')
             for d in sorted(glob.glob(os.path.join(ROOT, '*.*', '*', '*')) + glob.glob(os.path.join(ROOT, 'git', '*')))
-            if os.path.isdir(d) and inside(d, ROOT) and not hidden(os.path.relpath(d, ROOT))]
+            if os.path.isdir(d) and inside(d, ROOT) and not hidden(os.path.relpath(d, ROOT)) and not private(d)]
 
 
 def wikis():
@@ -402,6 +420,8 @@ def url(arg):
     rel = '' if rel == '.' else rel + ('/' if os.path.isdir(path) else '')
     if hidden(rel):
         sys.exit(f'artifacts: {arg} is hidden (a part of its path starts with "."), so it is not served')
+    if private(path):
+        sys.exit(f'artifacts: {arg} is private (others can\'t read it), so it is not served')
     return f'http://{lan_ip()}:{PORT}/{urllib.parse.quote(rel)}'
 
 

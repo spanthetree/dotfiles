@@ -147,7 +147,13 @@ def repo_of(path):
         return rel.strip('/') if re.fullmatch(r'[^/.][^/]*(/[^/]+)+', rel.strip('/')) else None
     d = p if os.path.isdir(p) else os.path.dirname(p)
     while (d + '/').startswith(GHQ + '/'):
-        if os.path.exists(os.path.join(d, '.git')):
+        g = os.path.join(d, '.git')
+        if os.path.isfile(g):  # a worktree (Claude Code's, Remote Control's) or submodule: its main repo's
+            with open(g, encoding='utf-8') as f:
+                m = re.match(r'gitdir: (.+?)/\.git/', f.read())
+            if m:
+                return repo_of(os.path.join(d, m.group(1)))
+        if os.path.exists(g):
             return os.path.relpath(d, GHQ)
         d = os.path.dirname(d)
     return None

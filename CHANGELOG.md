@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.8.1] - 2026-12-11
+
+### Fixed
+
+- artifacts: private files (others can't read them, as a `chmod 600` kubeconfig) and anything in a folder others can't enter are no longer served, listed or linked. Until now only hidden paths were kept back, so credentials kept in a repo under `~/Software` were open to the network.
+- `wiki`: a Claude Code session in a worktree (Remote Control puts each session in one, under `.claude/worktrees/`) wasn't matched to its repo, so it got no wiki steps.
+
 ## [7.8.0] - 2026-12-11
 
 ### Added
@@ -473,6 +480,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.8.1]: https://github.com/spanthetree/dotfiles/compare/v7.8.0...v7.8.1
 [7.8.0]: https://github.com/spanthetree/dotfiles/compare/v7.7.1...v7.8.0
 [7.7.1]: https://github.com/spanthetree/dotfiles/compare/v7.7.0...v7.7.1
 [7.7.0]: https://github.com/spanthetree/dotfiles/compare/v7.6.0...v7.7.0
