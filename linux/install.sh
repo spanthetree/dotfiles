@@ -241,6 +241,8 @@ LINKS=(
   linux/artifacts/artifacts           .local/bin/artifacts
   linux/artifacts/artifacts.service   .config/systemd/user/artifacts.service
   linux/artifacts/claude-rule.md      .claude/rules/dotfiles-artifacts.md
+  linux/wiki/wiki                     .local/bin/wiki
+  linux/wiki/claude-rule.md           .claude/rules/dotfiles-wikis.md
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
@@ -360,6 +362,26 @@ configure_artifacts() {
     [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]] ||
       warn "artifacts: no firewall rule (UAC prompt declined?); only this PC can reach it. A re-run asks again"
   fi
+}
+# Project wikis (linux/wiki/wiki): Claude Code's hooks and the wikis' folders in ~/.claude/settings.json, on machines
+# with a wiki (~/.config/dotfiles/wikis or PROJECT_WIKIS); then the repos the routes take that no wiki has yet.
+configure_claude() {
+  local wiki=$HOME/.local/bin/wiki
+  [[ -x $wiki ]] || return 0
+  if [[ -z $("$wiki" list) ]]; then "$wiki" claude remove; return 0; fi
+  if ! "$wiki" claude check >/dev/null; then
+    [[ -f $HOME/.claude/settings.json ]] && { mkdir -p "$BACKUP/.claude"; cp "$HOME/.claude/settings.json" "$BACKUP/.claude/"; }
+    "$wiki" claude install
+    log "Claude Code: project wiki hooks (start, prompt, end) and the wikis' folders in ~/.claude/settings.json"
+  fi
+  "$wiki" sync
+}
+uninstall_claude() {  # before the links go: it's the wiki command that takes its hooks out
+  [[ -x $HOME/.local/bin/wiki ]] || return 0
+  local had; had=$(grep -c '/.local/bin/wiki hook ' "$HOME/.claude/settings.json" 2>/dev/null || true)
+  "$HOME/.local/bin/wiki" claude remove
+  [[ ${had:-0} -gt 0 ]] && log "Claude Code: project wiki hooks removed from ~/.claude/settings.json"
+  return 0
 }
 uninstall_artifacts() {  # before the links go: systemd needs the unit file to disable it
   if [[ -L $HOME/.config/systemd/user/artifacts.service ]] && systemctl --user show-environment >/dev/null 2>&1; then
@@ -1162,6 +1184,7 @@ uninstall_packages() {
 uninstall_configs() {
   local i dest
   uninstall_artifacts
+  uninstall_claude
   for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
     dest=$HOME/${LINKS[i + 1]}
     if [[ -L $dest && $(readlink "$dest") == "$DOT/"* ]]; then command rm -f "$dest"; log "unlinked ~/${LINKS[i + 1]}"; fi
@@ -1286,6 +1309,10 @@ check_git() {
     drift "git: the delta pager include is missing from ~/.gitconfig"
   fi
 }
+check_claude() {
+  [[ -x $HOME/.local/bin/wiki && -n $("$HOME/.local/bin/wiki" list) ]] || return 0
+  "$HOME/.local/bin/wiki" claude check || DRIFT=1
+}
 check() {
   section links; check_links
   section packages
@@ -1293,7 +1320,7 @@ check() {
     /usr/bin/python3 -I "$DOT/linux/packages.py" linux --check || DRIFT=1
     if is_wsl && have winget.exe; then /usr/bin/python3 -I "$DOT/linux/packages.py" windows --check || DRIFT=1; fi
   else warn "packages: not on apt or no python3-yaml; not checked"; fi
-  section settings; check_git; check_ssh; check_cosmic
+  section settings; check_git; check_ssh; check_cosmic; check_claude
   printf '\n'
   if (( DRIFT )); then warn "differs from the repo: a re-run of install.cmd fixes most of it"; return 1; fi
   log "matches the repo"
@@ -1329,6 +1356,7 @@ configure_vscode
 configure_gnome_input
 configure_cosmic
 configure_artifacts
+configure_claude
 [[ -d $BACKUP ]] && log "backups in $BACKUP"
 ssh_hint
 outro

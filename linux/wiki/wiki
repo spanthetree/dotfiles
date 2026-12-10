@@ -1,0 +1,498 @@
+#!/usr/bin/python3 -I
+"""Keep project wikis (docs/faq.md: project wikis) in step with the repos under ~/Software, and with Claude Code.
+
+  wiki list                 the wikis: ~/.config/dotfiles/wikis, then $PROJECT_WIKIS
+  wiki of <path|id>         the wiki item for a repo (or a folder in one), or an item id
+  wiki add <repo>           add a repo (ghq path or folder) to the wiki its path routes it to, as a project stub;
+                            a project marked removed comes back
+  wiki remove <repo>        mark the repo's project removed (rmproject): kept, but out of items.tsv and workon
+  wiki sync                 add every ghq repo a wiki's routes take that isn't in it yet
+  wiki hook <event>         Claude Code hooks: session-start, prompt, session-end (JSON on stdin)
+  wiki claude install|remove|check   the hooks and the wikis' folders in ~/.claude/settings.json (the installer)
+
+~/.config/dotfiles/wikis, one wiki per line: its folder, then the repos it takes (ghq paths, * as in a shell glob):
+  ~/Software/github.com/me/wiki   github.com/me/* git/*
+The first wiki whose pattern matches a new repo gets it. A wiki is a repo with items.tsv at its root; when it has
+tools/gen.py, that regenerates items.tsv after a change, otherwise this script edits items.tsv itself.
+"""
+import datetime
+import fnmatch
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser('~')
+GHQ = os.path.realpath(os.environ.get('GHQ_ROOT') or os.path.join(HOME, 'Software'))
+CONF = os.path.join(HOME, '.config', 'dotfiles', 'wikis')
+STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(HOME, '.local', 'state'), 'dotfiles')
+SESSIONS = os.path.join(STATE, 'wiki-sessions')
+SETTINGS = os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(HOME, '.claude'), 'settings.json')
+BIN = os.path.join(HOME, '.local', 'bin', 'wiki')
+HOOKS = {'SessionStart': 'session-start', 'UserPromptSubmit': 'prompt', 'SessionEnd': 'session-end'}
+STUB = '<!-- wiki add: not read yet -->'  # in a page `wiki add` made, until a session fills it in
+BACKSTOP = 'DOTFILES_WIKI_BACKSTOP'  # set in the headless session session-end starts, so its own hooks do nothing
+TODAY = datetime.date.today().isoformat()
+
+
+# ---------------------------------------------------------------- wikis and their pages
+
+def wikis():
+    """[(folder, [patterns])]: the config file's, then $PROJECT_WIKIS' others (they take no new repos)."""
+    out = []
+    if os.path.isfile(CONF):
+        with open(CONF, encoding='utf-8') as f:
+            for line in f:
+                parts = line.split('#', 1)[0].split()
+                if parts:
+                    out.append((os.path.realpath(os.path.expandvars(os.path.expanduser(parts[0]))), parts[1:]))
+    for w in filter(None, os.environ.get('PROJECT_WIKIS', '').split(':')):
+        w = os.path.realpath(os.path.expanduser(w))
+        if w not in [x for x, _ in out]:
+            out.append((w, []))
+    return [(w, p) for w, p in out if os.path.isdir(w)]
+
+
+def frontmatter(path):
+    """(meta, lines of the --- block, text after it) of a page; meta is {} without one."""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    m = re.match(r'---\n(.*?)\n---\n', text, re.S)
+    if not m:
+        return {}, [], text
+    meta = {}
+    for line in m.group(1).splitlines():
+        k, sep, v = line.partition(':')
+        if sep and k.strip() and not k[0].isspace():
+            meta[k.strip()] = re.sub(r'\s+#.*$', '', v).strip().strip('"\'')
+    return meta, m.group(1).splitlines(), text[m.end():]
+
+
+def pages(wiki):
+    """Every project and item page of a wiki: [(meta, path)] (a page is <id>.md with an id in its frontmatter)."""
+    out = []
+    for d, dirs, files in os.walk(os.path.join(wiki, 'projects')):
+        dirs[:] = [x for x in dirs if not x.startswith('.')]
+        for n in files:
+            if n.endswith('.md'):
+                meta = frontmatter(os.path.join(d, n))[0]
+                if meta.get('id') and n == meta['id'] + '.md':
+                    out.append((meta, os.path.join(d, n)))
+    return out
+
+
+def all_ids():
+    return {m['id'] for w, _ in wikis() for m, _ in pages(w)} | {r['id'] for w, _ in wikis() for r in items(w)}
+
+
+def items(wiki):
+    try:
+        with open(os.path.join(wiki, 'items.tsv'), encoding='utf-8') as f:
+            rows = [line.rstrip('\n').split('\t') for line in f][1:]
+    except OSError:
+        return []
+    return [dict(zip(('id', 'type', 'title', 'repo', 'path'), r)) for r in rows if len(r) >= 5]
+
+
+def regen(wiki, repo=None, row=None):
+    """After a page changed: tools/gen.py when the wiki has it. Without: drop repo's rows, or add row, by hand."""
+    gen = os.path.join(wiki, 'tools', 'gen.py')
+    if os.path.isfile(gen):
+        r = subprocess.run([sys.executable, '-I', gen], cwd=wiki, capture_output=True, text=True)
+        if r.returncode:
+            print(f'wiki: {gen} failed: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
+        return
+    tsv = os.path.join(wiki, 'items.tsv')
+    rows = [r for r in items(wiki) if row or r['repo'] != repo]
+    if row:
+        rows.append(row)
+    with open(tsv, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('id\ttype\ttitle\trepo\tpath\n')
+        f.writelines('\t'.join(r[k] for k in ('id', 'type', 'title', 'repo', 'path')) + '\n'
+                     for r in sorted(rows, key=lambda r: r['path']))
+
+
+def log(wiki, title, body):
+    path = os.path.join(wiki, 'log.md')
+    if os.path.isfile(path):
+        with open(path, 'a', encoding='utf-8', newline='\n') as f:
+            f.write(f'\n## [{TODAY}] sync | {title}\n\n{body}\n')
+
+
+def set_status(path, status):
+    """Set a page's status (and removed: <date> when it's removed, gone otherwise) and updated."""
+    meta, lines, rest = frontmatter(path)
+    keep = [line for line in lines if not re.match(r'(status|removed|updated)\s*:', line)]
+    keep.append(f'status: {status}')
+    if status == 'removed':
+        keep.append(f'removed: {TODAY}')
+    keep.append(f'updated: {TODAY}')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('---\n' + '\n'.join(keep) + '\n---\n' + rest)
+
+
+# ---------------------------------------------------------------- repos
+
+def repo_of(path):
+    """The ghq path (host/owner/repo, git/name) of the repo path is in, or of path itself when it's one. A relative
+    path that doesn't start with . is a ghq path already."""
+    if not path.startswith(('/', '~', '.')):
+        path = os.path.join(GHQ, path)
+    p = os.path.realpath(os.path.expanduser(path))
+    if not os.path.exists(p):  # removed already (rmproject): a ghq path, or where one was
+        rel = os.path.relpath(p, GHQ) if (p + '/').startswith(GHQ + '/') else path
+        return rel.strip('/') if re.fullmatch(r'[^/.][^/]*(/[^/]+)+', rel.strip('/')) else None
+    d = p if os.path.isdir(p) else os.path.dirname(p)
+    while (d + '/').startswith(GHQ + '/'):
+        if os.path.exists(os.path.join(d, '.git')):
+            return os.path.relpath(d, GHQ)
+        d = os.path.dirname(d)
+    return None
+
+
+def ghq_repos():
+    if shutil.which('ghq'):
+        r = subprocess.run(['ghq', 'list'], capture_output=True, text=True, env=dict(os.environ, GHQ_ROOT=GHQ))
+        if r.returncode == 0:
+            return [x for x in r.stdout.splitlines() if x]
+    out = []  # without ghq: its layout, host/owner/repo, and git/name
+    for host in sorted(os.listdir(GHQ)) if os.path.isdir(GHQ) else []:
+        hp = os.path.join(GHQ, host)
+        if host.startswith('.') or not os.path.isdir(hp):
+            continue
+        if host == 'git':
+            out += [f'git/{n}' for n in sorted(os.listdir(hp)) if os.path.exists(os.path.join(hp, n, '.git'))]
+        elif '.' in host:
+            for owner in sorted(os.listdir(hp)):
+                op = os.path.join(hp, owner)
+                if os.path.isdir(op):
+                    out += [f'{host}/{owner}/{n}' for n in sorted(os.listdir(op)) if os.path.exists(os.path.join(op, n, '.git'))]
+    return out
+
+
+def is_wiki(repo):
+    return os.path.isfile(os.path.join(GHQ, repo, 'items.tsv'))
+
+
+def route(repo):
+    for w, patterns in wikis():
+        if any(fnmatch.fnmatchcase(repo, p) for p in patterns):
+            return w
+    return None
+
+
+def slug(s):
+    return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-') or 'project'
+
+
+# ---------------------------------------------------------------- add, remove, sync, of
+
+def add(repo, quiet=False):
+    """Returns the item id it added or brought back, or None (no wiki for it, a wiki itself, already in)."""
+    if not repo or is_wiki(repo):
+        return None
+    wiki = route(repo)
+    if not wiki:
+        if not quiet and any(p for _, p in wikis()):
+            print(f'wiki: no wiki takes {repo} (routes: {CONF})')
+        return None
+    for meta, path in pages(wiki):
+        if meta.get('repo') == repo and meta.get('type') == 'project':
+            if meta.get('status') != 'removed':
+                return None
+            set_status(path, 'open')
+            regen(wiki, row={'id': meta['id'], 'type': 'project', 'title': meta.get('title', meta['id']), 'repo': repo,
+                             'path': os.path.relpath(os.path.dirname(path), wiki)})
+            log(wiki, f'{meta["id"]} back', f'`{repo}` is here again: project [{meta["id"]}]'
+                f'({os.path.relpath(path, wiki)}) open again.')
+            if not quiet:
+                print(f'wiki: {meta["id"]} open again in {wiki}')
+            return meta['id']
+    taken = all_ids()
+    name = repo.rsplit('/', 1)[-1]
+    pid = slug(name)
+    if pid in taken:
+        pid = slug('-'.join(repo.split('/')[-2:]))
+    base, n = pid, 2
+    while pid in taken:
+        pid, n = f'{base}-{n}', n + 1
+    folder = os.path.join(wiki, 'projects', pid)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, pid + '.md'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(f'---\nid: {pid}\ntype: project\ntitle: "{name}"\nstatus: open\nrepo: {repo}\nupdated: {TODAY}\n---\n'
+                f'# {name}\n\n{STUB}\nAdded by `wiki add` (dotfiles) on {TODAY}, when `{repo}` was created or cloned. '
+                'Not read yet: the next session on it reads the repo and fills this page in.\n')
+    if not os.path.exists(os.path.join(folder, 'handoff.md')):
+        with open(os.path.join(folder, 'handoff.md'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(f'# Handoff: {pid}\n\n- **State:** not started; the repo hasn\'t been read yet.\n')
+    regen(wiki, row={'id': pid, 'type': 'project', 'title': name, 'repo': repo,
+                     'path': os.path.relpath(folder, wiki)})
+    log(wiki, f'{pid} added', f'New repo `{repo}`: project stub [{pid}](projects/{pid}/{pid}.md), not read yet.')
+    if not quiet:
+        print(f'wiki: {pid} added to {wiki}')
+    return pid
+
+
+def remove(repo):
+    if not repo:
+        sys.exit('wiki: not a repo under ' + GHQ)
+    for wiki, _ in wikis():
+        for meta, path in pages(wiki):
+            if meta.get('repo') == repo and meta.get('type') == 'project' and meta.get('status') != 'removed':
+                set_status(path, 'removed')
+                regen(wiki, repo=repo)
+                log(wiki, f'{meta["id"]} removed', f'`{repo}` was deleted here (rmproject): project '
+                    f'[{meta["id"]}]({os.path.relpath(path, wiki)}) marked removed, its pages kept.')
+                print(f'wiki: {meta["id"]} marked removed in {wiki}')
+
+
+def sync(quiet=False):
+    have = {m.get('repo') for w, _ in wikis() for m, _ in pages(w)} | {r['repo'] for w, _ in wikis() for r in items(w)}
+    added = [r for r in ghq_repos() if r not in have and route(r) and add(r, quiet=True)]
+    if added and not quiet:
+        print(f'wiki: added {", ".join(added)}')
+    return added
+
+
+def find(arg):
+    """[(wiki, item row, meta)] for a path or an id: an id's item, or a repo's items, its project first."""
+    rows = [(w, r) for w, _ in wikis() for r in items(w)]
+    hits = [(w, r) for w, r in rows if r['id'].lower() == arg.lower()]
+    if not hits:
+        repo = repo_of(arg)
+        hits = sorted(((w, r) for w, r in rows if repo and r['repo'] == repo), key=lambda x: x[1]['type'] != 'project')
+    out = []
+    for w, r in hits:
+        page = os.path.join(w, r['path'], r['id'] + '.md')
+        out.append((w, r, frontmatter(page)[0] if os.path.isfile(page) else {}))
+    return out
+
+
+def context(hits, why):
+    """What a session is told about a project's wiki item (and the repo's other open items)."""
+    w, r, meta = hits[0]
+    folder = os.path.join(w, r['path'])
+    page, handoff = os.path.join(folder, r['id'] + '.md'), os.path.join(folder, 'handoff.md')
+    rules = os.path.join(w, 'CLAUDE.md')
+    start = (f'read {rules} and do its `start {r["id"]}` operation' if os.path.isfile(rules)
+             else f'read {page} and {handoff}')
+    with open(page, encoding='utf-8') as f:
+        stub = STUB in f.read()
+    lines = [f'Project wiki: {why} `{r["repo"]}`, tracked as {r["id"]} ({r["type"]}: {r["title"]}) in the wiki at {w}.',
+             f'1. Before other work, {start}; tell the user where things stand and the next step.'
+             + (' The page is a stub dotfiles made: also read the repo and fill the page in, as the wiki says for a'
+                ' new source.' if stub else ''),
+             '2. As you work, keep the item\'s pages current, as the wiki\'s rules say.',
+             '3. When the work is done or the user wraps up, '
+             + (f'do its `handoff {r["id"]}` operation ({handoff}). ' if os.path.isfile(rules) else
+                f'rewrite {handoff}: state, what changed, next step, open questions. ')
+             + 'If the session ends without one, a background session writes it from the transcript.',
+             'Don\'t commit or push the wiki unless the user asks.']
+    others = [f'{x["id"]} ({x["title"]}, {m.get("status", "?")})' for _, x, m in hits[1:]
+              if m.get('status') not in ('done', 'dropped', 'removed')]
+    if others:
+        lines.append(f'Open items in this repo: {"; ".join(others)}. If the user means one of them, start that one.')
+    return '\n'.join(lines)
+
+
+# ---------------------------------------------------------------- Claude Code hooks
+
+def session_file(sid):
+    return os.path.join(SESSIONS, re.sub(r'[^A-Za-z0-9_-]', '', sid or 'none') + '.json')
+
+
+def load_session(sid):
+    try:
+        with open(session_file(sid), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {'start': time.time(), 'items': []}
+
+
+def save_session(sid, s):
+    os.makedirs(SESSIONS, exist_ok=True)
+    with open(session_file(sid), 'w', encoding='utf-8') as f:
+        json.dump(s, f)
+
+
+def reply(event, text):
+    print(json.dumps({'hookSpecificOutput': {'hookEventName': event, 'additionalContext': text}}))
+
+
+def mentioned(prompt):
+    """Items a prompt points at: a path under ~/Software, an item id, or a repo's name, as a whole word."""
+    found = []
+    for m in re.finditer(r'(?:~|' + re.escape(HOME) + r')/Software/[^\s\'"`)]+|' + re.escape(GHQ) + r'/[^\s\'"`)]+', prompt):
+        found += find(m.group(0).replace('~', HOME, 1))[:1]
+    words = set(re.findall(r'[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]', prompt.lower()))
+    for w, _ in wikis():
+        for r in items(w):
+            name = r['repo'].rsplit('/', 1)[-1].lower() if r['repo'] != '-' else ''
+            if r['id'].lower() in words or (r['type'] == 'project' and len(name) >= 4 and name in words):
+                found += [x for x in find(r['id']) if x[1]['id'] == r['id']]
+    return found
+
+
+def hook(event):
+    if os.environ.get(BACKSTOP):
+        return
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        data = {}
+    sid = data.get('session_id', '')
+    new = not os.path.exists(session_file(sid))
+    s = load_session(sid)
+    seen = {x['id'] for x in s['items']}
+    if event == 'session-start':
+        repo = repo_of(data.get('cwd') or os.getcwd())
+        if repo:
+            add(repo, quiet=True)  # a repo cloned some other way: in its wiki from its first session
+        if new:  # after add: a new stub's handoff.md isn't this session's handoff
+            s['start'] = time.time()
+        hits = find(os.path.join(GHQ, repo)) if repo else []
+        if hits:
+            for w, r, _ in hits[:1]:
+                if r['id'] not in seen:
+                    s['items'].append({'wiki': w, 'id': r['id'], 'handoff': os.path.join(w, r['path'], 'handoff.md')})
+            reply('SessionStart', context(hits, 'this session works in'))
+        save_session(sid, s)
+    elif event == 'prompt':
+        out = []
+        for w, r, meta in mentioned(data.get('prompt', '')):
+            if r['id'] in seen or meta.get('status') == 'removed':
+                continue
+            seen.add(r['id'])
+            s['items'].append({'wiki': w, 'id': r['id'], 'handoff': os.path.join(w, r['path'], 'handoff.md')})
+            out.append(context([(w, r, meta)], 'this prompt is about'))
+        if out:
+            save_session(sid, s)
+            reply('UserPromptSubmit', '\n\n'.join(out))
+    elif event == 'session-end':
+        for it in s['items']:
+            try:
+                done = os.path.getmtime(it['handoff']) >= s['start']
+            except OSError:
+                done = False
+            if not done:
+                backstop(it, data.get('transcript_path', ''))
+        try:
+            os.remove(session_file(sid))
+        except OSError:
+            pass
+
+
+def backstop(it, transcript):
+    """A headless Claude writes the handoff the session didn't: in the wiki, edits only, from the transcript."""
+    claude = shutil.which('claude')
+    try:
+        with open(transcript, encoding='utf-8', errors='replace') as f:
+            worked = '"tool_use"' in f.read()
+    except OSError:
+        worked = False
+    if not claude or not worked:  # nothing was done (a question, say): the old handoff still holds
+        return
+    rules = os.path.join(it['wiki'], 'CLAUDE.md')
+    prompt = (f'A Claude Code session worked on wiki item {it["id"]} but ended without a handoff. Its transcript is '
+              f'{transcript} (JSON lines; it can be long: read the last few hundred lines first). '
+              + (f'Read {rules}, then do its `handoff {it["id"]}` operation.' if os.path.isfile(rules) else
+                 f'Rewrite {it["handoff"]}: state, what changed, next step, open questions.')
+              + ' Change nothing else, and don\'t commit.')
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, 'wiki-backstop.log'), 'a', encoding='utf-8') as out:
+        out.write(f'\n== {datetime.datetime.now().isoformat(timespec="seconds")} {it["id"]} {transcript}\n')
+        out.flush()
+        subprocess.Popen([claude, '-p', prompt, '--permission-mode', 'acceptEdits', '--allowedTools',
+                          'Read', 'Glob', 'Grep', 'Edit', 'Write', '--add-dir', os.path.dirname(transcript) or '.'],
+                         cwd=it['wiki'], env=dict(os.environ, **{BACKSTOP: '1'}), stdin=subprocess.DEVNULL,
+                         stdout=out, stderr=out, start_new_session=True)
+
+
+def claude(action):
+    """Our hooks in ~/.claude/settings.json, and the wikis as directories sessions may use (both marked as ours in
+    the state dir, so remove takes out only what install put in)."""
+    ours = os.path.join(STATE, 'claude-dirs.json')
+    try:
+        with open(SETTINGS, encoding='utf-8') as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    before = json.loads(json.dumps(settings))
+    try:
+        with open(ours, encoding='utf-8') as f:
+            added = json.load(f)
+    except (OSError, ValueError):
+        added = []
+    mine = lambda h: f'{BIN} hook ' in h.get('command', '')
+    hooks = settings.get('hooks', {})
+    dirs = settings.get('permissions', {}).get('additionalDirectories', [])
+    want = [w for w, _ in wikis()]
+    if action == 'check':
+        missing = [e for e in HOOKS if not any(mine(h) for g in hooks.get(e, []) for h in g.get('hooks', []))]
+        missing += [w for w in want if w not in dirs]
+        for m in missing:
+            print(f'Claude Code: {m} missing from {SETTINGS}')
+        return 1 if missing else 0
+    for e in list(hooks):  # ours out first: install puts them back as this version has them
+        groups = [dict(g, hooks=[h for h in g.get('hooks', []) if not mine(h)]) for g in hooks[e]]
+        hooks[e] = [g for g in groups if g['hooks']]
+        if not hooks[e]:
+            del hooks[e]
+    dirs = [d for d in dirs if d not in added]
+    if action == 'install':
+        for e, name in HOOKS.items():
+            hooks.setdefault(e, []).append({'hooks': [{'type': 'command', 'command': f'{BIN} hook {name}', 'timeout': 30}]})
+        added = [w for w in want if w not in dirs]
+        dirs += added
+    else:
+        added = []
+    settings['hooks'] = hooks
+    settings.setdefault('permissions', {})['additionalDirectories'] = dirs
+    if not settings['hooks']:
+        del settings['hooks']
+    if not dirs:
+        del settings['permissions']['additionalDirectories']
+        if not settings['permissions']:
+            del settings['permissions']
+    os.makedirs(STATE, exist_ok=True)
+    with open(ours, 'w', encoding='utf-8') as f:
+        json.dump(added, f)
+    if settings == before:
+        return 0
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+    with open(SETTINGS + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(settings, f, indent=2)
+        f.write('\n')
+    os.replace(SETTINGS + '.tmp', SETTINGS)
+    return 0
+
+
+def main(argv):
+    cmd, args = (argv[0], argv[1:]) if argv else ('', [])
+    if cmd == 'list' and not args:
+        print('\n'.join(w for w, _ in wikis()))
+    elif cmd == 'of' and len(args) == 1:
+        hits = find(args[0])
+        if not hits:
+            return 1
+        print(context(hits, 'the repo is'))
+    elif cmd == 'add' and len(args) == 1:
+        add(repo_of(args[0]))
+    elif cmd == 'remove' and len(args) == 1:
+        remove(repo_of(args[0]))
+    elif cmd == 'sync' and not args:
+        sync()
+    elif cmd == 'hook' and len(args) == 1 and args[0] in HOOKS.values():
+        hook(args[0])
+    elif cmd == 'claude' and len(args) == 1 and args[0] in ('install', 'remove', 'check'):
+        return claude(args[0])
+    else:
+        sys.exit(__doc__.strip())
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

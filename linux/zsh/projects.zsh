@@ -12,17 +12,25 @@
 #   rmproject [-f] <name>  delete a project's folder, after you confirm; -f even with work not on a remote
 #   lsproject, cdproject   list projects; cd to the current repo's root
 #   migrate-venv           give the current project its own .venv, from its old venv's packages
-# Project wikis: PROJECT_WIKIS (set per machine, e.g. in ~/.zshrc.local) lists wiki repos, colon-separated. Each has
-# an items.tsv the wiki generates: a header, then id, type, title, repo (ghq path or -) and path (the item's folder
-# in the wiki), tab-separated, - for an empty field. A query matches, first rule that hits: a repo exactly, an item
-# id exactly, an old venv's name, then a substring of repo paths and item ids, titles and repos (case ignored).
-# One hit jumps; several ask with fzf.
+# Project wikis: ~/.config/dotfiles/wikis (per machine: each wiki's folder and the repos it takes, see linux/wiki/wiki)
+# and/or PROJECT_WIKIS (colon-separated, e.g. in ~/.zshrc.local) list wiki repos. mkproject, getproject and addproject
+# add the repo to the wiki its path routes it to, rmproject marks it removed there, and workon syncs in the
+# background. Each wiki has an items.tsv it generates: a header, then id, type, title, repo (ghq path or -) and
+# path (the item's folder in the wiki), tab-separated, - for an empty field. A query matches, first rule that hits: a
+# repo exactly, an item id exactly, an old venv's name, then a substring of repo paths and item ids, titles and repos
+# (case ignored). One hit jumps; several ask with fzf.
 export GHQ_ROOT=$HOME/Software
 export WORKON_HOME=$HOME/Software/.virtualenvs
 
-_project_items() {  # fzf lines for every item in $PROJECT_WIKIS: i, wiki, id, title, repo, path, what fzf shows
+_wiki() { (( $+commands[wiki] )) && wiki "$@"; return 0; }  # linux/wiki/wiki: never fails the command it follows
+
+_wikis() {  # the wikis: wiki list (~/.config/dotfiles/wikis, then $PROJECT_WIKIS), or $PROJECT_WIKIS without it
+  if (( $+commands[wiki] )); then wiki list; else print -rl -- ${(s.:.)PROJECT_WIKIS}; fi
+}
+
+_project_items() {  # fzf lines for every item in the wikis: i, wiki, id, title, repo, path, what fzf shows
   local w
-  for w in ${(s.:.)PROJECT_WIKIS}; do
+  for w in ${(f)"$(_wikis)"}; do
     [[ -r $w/items.tsv ]] || continue
     W=$w N=${w:t} awk -F'\t' -v OFS='\t' 'NR > 1 && NF >= 5 {
       print "i", ENVIRON["W"], $1, $3, $4, $5, $1 "  " $2 "  " $3 "  (" ENVIRON["N"] ")" }' "$w/items.tsv"
@@ -91,6 +99,7 @@ workon() {
   local w p v id wiki dir repo
   [[ $1 == -w ]] && { w=1; shift; }
   [[ -n $w && -z $1 ]] && { print -u2 'usage: workon [-w] [query]'; return 2; }
+  (( $+commands[wiki] )) && { wiki sync >/dev/null 2>&1 &! }  # repos cloned some other way: into their wiki
   _project "$1" || return
   p=$reply[1]
   if (( $#reply == 1 )); then
@@ -130,6 +139,7 @@ mkproject() {
   fi
   p=$(ghq create -- "$1") || return  # git init; prints the path
   cd -- "$p" || return
+  _wiki add "$p"
   case $t in
     python)
       uv init -q && uv sync -q || return
@@ -207,6 +217,7 @@ getproject() {
       fi
     fi
   fi
+  _wiki add "$p"
   cd -- "$p"
 }
 
@@ -231,6 +242,7 @@ addproject() {
   for f in $WORKON_HOME/*/.project(N); do
     [[ $(<"$f") == "$d" ]] && print -r -- "$p" >| "$f"
   done
+  _wiki add "$p"
   cd -- "$p"
 }
 
@@ -253,6 +265,7 @@ rmproject() {
   _yes "Delete $p?" || return 1
   [[ $PWD == $p || $PWD == $p/* ]] && cd -- "$GHQ_ROOT"
   command rm -rf -- "$p" || return
+  _wiki remove "$p"  # its wiki project marked removed (pages kept)
   v=$(_old_venv "$p") && print "its old venv stays: $v"
   return 0
 }

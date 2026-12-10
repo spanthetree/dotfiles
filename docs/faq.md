@@ -52,8 +52,8 @@ Old virtualenvwrapper venvs in `~/Software/.virtualenvs` keep working: `workon` 
 
 **What are project wikis (workon with a ticket)?**
 A project wiki is a markdown repo of your own, cloned under `~/Software` like any other. It catalogs projects and work items (tickets such as `EXAMPLE-12`, or slugs for work without one), and each item can name the repo its work happens in. Then `workon EXAMPLE-12` takes you to that work.
-- List your wikis in `PROJECT_WIKIS`, colon-separated, in `~/.zshrc.local` (the repo never sets it): `export PROJECT_WIKIS=$GHQ_ROOT/github.com/<you>/wiki`. Unset, `workon` only knows repos.
-- Each wiki has an `items.tsv` at its root, which the wiki generates; dotfiles only reads it. A header, then one tab-separated row per item, `-` for an empty field; `path` is the item's folder in the wiki:
+- List your wikis in `~/.config/dotfiles/wikis`, one per line with the repos it takes (see below), or in `PROJECT_WIKIS`, colon-separated, in `~/.zshrc.local`: `export PROJECT_WIKIS=$GHQ_ROOT/github.com/<you>/wiki`. The repo sets neither. With no wiki, `workon` only knows repos.
+- Each wiki has an `items.tsv` at its root, which the wiki generates (with its `tools/gen.py`, when it has one). A header, then one tab-separated row per item, `-` for an empty field; `path` is the item's folder in the wiki:
   ```
   id	type	title	repo	path
   EXAMPLE-10	epic	Widgets everywhere	-	projects/EXAMPLE-10-widgets
@@ -67,6 +67,20 @@ A project wiki is a markdown repo of your own, cloned under `~/Software` like an
 - `rmproject` and `getproject <repo> <project>` take repos only, never items, so an item can't lead them to a folder.
 - To read a wiki in the terminal: `glow -t` in it browses its pages; `glow $WORK_ITEM_DIR/$WORK_ITEM.md` shows the current item.
 - To read it in a browser, on any machine or phone (WSL): open `artifacts url ~/Software` and pick the wiki under **Wikis**, or open the address `artifacts url <wiki folder>` prints. The wiki's folder lists its items above its files, each linked to its page, its `board`, `handoff` and `notes` pages, and its repo (or "not cloned"). Pages show their frontmatter as one line (type, status, parent, repo, issue), draw ```` ```mermaid ```` diagrams, and end with the pages that link to them. This needs the wiki under `~/Software`.
+
+**How do wikis keep up with my repos and with Claude Code?**
+`wiki` (`~/.local/bin/wiki`) does it, from routes in `~/.config/dotfiles/wikis` (per machine, never in the repo). One wiki per line: its folder, then the repos it takes, as ghq paths with shell globs. The first wiki that matches a repo gets it, so a work wiki and a personal one can sit side by side:
+```
+~/Software/github.com/<you>/wiki      github.com/<you>/* git/notes
+~/Software/git.example.com/team/wiki  git.example.com/*
+```
+- A repo you make or clone (`mkproject`, `getproject`, `addproject`) gets a project page in its wiki: a stub with a `<!-- wiki add: not read yet -->` line, which the first Claude Code session on it fills in. `workon` adds repos that got there some other way (`wiki sync`, in the background). Wikis themselves are never added.
+- `rmproject` marks the project `status: removed`: its pages stay, but it leaves `items.tsv`, so `workon` no longer offers it. Making or cloning the repo again brings it back.
+- The installer adds Claude Code hooks to `~/.claude/settings.json` when you have a wiki, and the wikis' folders to its `additionalDirectories`. A session that starts in a tracked repo, or whose prompt names one (a path, an item id, a repo name), is told to do the wiki's `start`, keep the item's pages current, and write its `handoff` at the end. A session that ends with work done but no handoff gets one from a headless `claude -p` run over its transcript (log: `~/.local/state/dotfiles/wiki-backstop.log`).
+- `wiki of <path>` prints what a session should do for a repo; `wiki list` shows the wikis.
+- Changes land in the wiki's working tree. Nothing commits or pushes a wiki for you.
+- A wiki with `tools/gen.py` must leave `status: removed` items out of `items.tsv`. Without one, `wiki` edits `items.tsv` itself.
+- `install.cmd --uninstall` takes the hooks out again, and so does the installer once you have no wiki.
 
 **What is the artifacts server, and who can see it?**
 Under WSL, `artifacts` (a user service) serves `~/Software` over HTTP on port 8765, so pages, reports and notes that tools or Claude Code sessions write there open on your other machines and phone: `artifacts url <file>` prints a file's address. Its front page lists recent files by project (with sections: docs, proposals, pages, code, images, tests) and your project wikis. Hidden paths (`.env`, `.git`, anything starting with `.`) and symlinks out of `~/Software` are never served.

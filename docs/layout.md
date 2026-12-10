@@ -7,7 +7,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `install.cmd` | the installer for both systems: Linux/WSL runs `linux/install.sh`, Windows runs `windows\install.ps1` ([install](install.md)) |
 | `packages.yaml` | every package, for both systems ([packages](packages.md)) |
 | `linux/zsh/zshrc`, `zshenv`, `zprofile`, `zsh_aliases`, `zsh_plugins.txt` | `~/.zshrc` etc.; plugins via antidote |
-| `linux/zsh/projects.zsh` | `~/.zsh_projects`: `mkproject`, `getproject`, `workon`, `addproject`, `rmproject`, `lsproject`, `cdproject`, `migrate-venv`, `cs`, over ghq repos in `~/Software` and the items of project wikis (`PROJECT_WIKIS`) ([faq](faq.md)) |
+| `linux/zsh/projects.zsh` | `~/.zsh_projects`: `mkproject`, `getproject`, `workon`, `addproject`, `rmproject`, `lsproject`, `cdproject`, `migrate-venv`, `cs`, over ghq repos in `~/Software` and the items of project wikis (`wiki list`) ([faq](faq.md)) |
 | `linux/starship/starship.toml` | prompt: user@host, cwd, virtualenv; on demand: duration, jobs, sudo, exit code |
 | `linux/starship/starship-status.toml` | git/python/go/k8s/docker context/terraform workspace, shown in byobu row 3, then the AWS identity for the shell's profile (`bin/aws-status`); zshrc publishes `AWS_PROFILE` and `VIRTUAL_ENV` as pane options `@aws` and `@venv`; k8s contexts and AWS profiles matching `prod` turn red |
 | `linux/byobu/` | `~/.config/byobu/`: 4-row status bar, pulsing active tab, clickable key hints |
@@ -54,6 +54,8 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/ssh/securecrt2ssh.py` | run by `install.cmd --sshconfig <file>`: turns a SecureCRT session tree or XML export into `~/.ssh/config.d/securecrt.conf`, included at the top of `~/.ssh/config`. See [install: SSH](install.md#securecrt-sessions) |
 | `linux/ssh/ssh-askpass-op` | `~/.local/bin/ssh-askpass-op`: answers ssh's password prompts from 1Password for the users you list. See [install: passwords from 1Password](install.md#passwords-from-1password) |
 | `linux/ssh/ssh-open` | `~/.local/bin/ssh-open`: fzf picker for `~/.ssh/config` hosts and SecureCRT's telnet/serial ones; opens each in a new byobu window |
+| `linux/wiki/wiki` | `~/.local/bin/wiki`: keeps project wikis in step with the repos (routes in `~/.config/dotfiles/wikis`) and with Claude Code (its hooks) ([faq](faq.md)) |
+| `linux/wiki/claude-rule.md` | `~/.claude/rules/dotfiles-wikis.md`: tells Claude Code sessions to follow the wiki for a repo no hook caught |
 | `linux/artifacts/artifacts` | `~/.local/bin/artifacts` (WSL): serves `~/Software` on port 8765, Markdown rendered, project wikis with their items; `artifacts url <file>` prints a file's address |
 | `linux/artifacts/ui/` | the front page (`index.html`: recent files by project, and the project wikis; plain JS, no build) and its font, Departure Mono (OFL), read in place from the repo |
 | `linux/artifacts/artifacts.service` | `~/.config/systemd/user/artifacts.service`: runs it (enabled by the installer) |

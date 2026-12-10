@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.8.0] - 2026-12-11
+
+### Added
+
+- `wiki`: keeps project wikis in step with the repos under `~/Software`, from per-machine routes in `~/.config/dotfiles/wikis` (a personal and a work wiki can sit side by side). `mkproject`, `getproject` and `addproject` add a project stub to the repo's wiki; `rmproject` marks it removed (pages kept, out of `workon`); `workon` adds any that got there some other way.
+- Claude Code hooks for project wikis (installed when you have a wiki): a session in a tracked repo, or one that names it, is told to do the wiki's `start`, keep its pages current and write the `handoff`; a session that ends without one gets it from a headless run over its transcript. A rule covers repos no hook caught. `install.cmd --uninstall` takes them out.
+
 ## [7.7.1] - 2026-12-11
 
 ### Fixed
@@ -466,6 +473,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.8.0]: https://github.com/spanthetree/dotfiles/compare/v7.7.1...v7.8.0
 [7.7.1]: https://github.com/spanthetree/dotfiles/compare/v7.7.0...v7.7.1
 [7.7.0]: https://github.com/spanthetree/dotfiles/compare/v7.6.0...v7.7.0
 [7.6.0]: https://github.com/spanthetree/dotfiles/compare/v7.5.1...v7.6.0
