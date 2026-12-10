@@ -218,6 +218,14 @@ linux:
   # --- Python
   - python3                    # the system Python (the installer's)
   - python3-yaml               # PyYAML for it (packages.py reads this file)
+  - python3-markdown           # Markdown for it (linux/artifacts renders .md files)
+  - name: mermaid-js           # mermaid diagrams in the Markdown linux/artifacts renders: a local copy, pages load no CDN
+    skip_if: test -s ~/.local/share/artifacts/mermaid.min.js
+    script: |
+      mkdir -p ~/.local/share/artifacts && cd ~/.local/share/artifacts &&
+        curl -fsSL -o mermaid.min.js.part https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js &&
+        mv mermaid.min.js.part mermaid.min.js
+    uninstall: rm -rf ~/.local/share/artifacts
   - build-essential            # compilers, make
   - libssl-dev                 # OpenSSL headers
   - zlib1g-dev                 # zlib headers

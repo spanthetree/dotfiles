@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.7.0] - 2026-12-11
+
+### Added
+- `artifacts` (WSL): a user service that serves `~/Software` over HTTP on port 8765, so files Claude sessions make there (HTML, Markdown, images, scripts) open in a browser on other machines and phones. Markdown is rendered with highlighted code (`?raw` for the source), and scripts and other text show as plain text. Its front page shows the newest files by project as cards with live previews, and the project wikis; tapping one opens a full-screen viewer (rendered or source, copy link). `/?ls` lists `~/Software` instead. It and the rendered pages share one look: SynthWave '84 with Departure Mono (bundled, OFL). Hidden paths (`.env`, `.git`) and symlinks out of `~/Software` are never served. It has no login: see the FAQ for who can reach it. `artifacts url <file>` prints a file's address. A Claude Code rule (`~/.claude/rules/dotfiles-artifacts.md`) has sessions print that address with each viewable file. `windows/artifacts-firewall.ps1` allows the port through the Hyper-V firewall on private networks only, from a UAC prompt. Project wikis under `~/Software` get their items listed in the wiki's folder (each linked to its pages and its repo, or marked not cloned), pages show their frontmatter as a header line, draw mermaid diagrams, and list the pages that link to them. `python3-markdown` and `mermaid-js` (a local `mermaid.min.js`, so pages load no CDN) added to `packages.yaml`. New scenario: `tests/run.sh artifacts`.
+- `.wslconfig` also gets `hostAddressLoopback=true` (under `[experimental]`): with mirrored networking, Windows itself couldn't reach a server in WSL by the PC's LAN address or name (only `localhost`), while other machines could. Apply with `wsl --shutdown`.
+
 ## [7.6.0] - 2026-12-10
 
 ### Added
@@ -453,6 +459,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.7.0]: https://github.com/spanthetree/dotfiles/compare/v7.6.0...v7.7.0
 [7.6.0]: https://github.com/spanthetree/dotfiles/compare/v7.5.1...v7.6.0
 [7.5.1]: https://github.com/spanthetree/dotfiles/compare/v7.5.0...v7.5.1
 [7.5.0]: https://github.com/spanthetree/dotfiles/compare/v7.4.0...v7.5.0

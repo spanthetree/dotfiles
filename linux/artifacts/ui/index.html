@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111018">
+<title>artifacts</title>
+<!-- the front page of linux/artifacts/artifacts: recent files under ~/Software and the project wikis.
+     Data: /.artifacts/api/recent and /.artifacts/api/wikis. Plain JS, no build. -->
+<style>
+/* SynthWave '84 on a deep night page, Departure Mono for
+   headings and labels (sharp at multiples of 11px), the system font for reading, pink glow on what's picked. */
+@font-face{font-family:"Departure";src:url(/.artifacts/fonts/departure-mono.woff2) format("woff2");font-display:block}
+:root{
+  color-scheme:dark;
+  --cjk:'Hiragino Sans','Noto Sans JP','Yu Gothic UI',Meiryo;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,var(--cjk),sans-serif;
+  --px:'Departure',ui-monospace,SFMono-Regular,Menlo,var(--cjk),monospace;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,var(--cjk),monospace;  /* code you read: Departure blurs off 11/22px */
+  --page:#111018; --surface:#1b1827; --surface-2:#231f33; --field:#171421;
+  --ink:#f4f1fa; --ink-2:#cfc6e2; --muted:#958aad; --rule:#2b2540; --rule-hi:#49375f;
+  --pink:#ff7edb; --cyan:#36f9f6; --yellow:#fede5d; --orange:#f97e72; --green:#72f1b8; --purple:#b893ff;
+  --html:var(--cyan); --md:var(--yellow); --code:var(--orange); --img:var(--pink); --pdf:var(--purple); --dir:var(--muted);
+  --hover:rgba(255,126,219,.06);
+  --glow-pink:0 0 18px rgba(255,126,219,.35);
+  --glow-text:0 0 12px rgba(255,126,219,.45),0 0 2px rgba(255,126,219,.6);
+  --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.4,.5,1);
+  --r-sm:4px; --r:6px; --r-lg:8px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+  padding-bottom:env(safe-area-inset-bottom);min-height:100dvh}
+a{color:var(--pink)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:var(--r-sm)}
+.px,kbd,.id{font-family:var(--px)}
+.lbl{font:11px/1.4 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+/* top bar */
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 85%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--rule);padding:max(.7rem,env(safe-area-inset-top)) 1rem .7rem}
+.bar{max-width:78rem;margin:0 auto;display:flex;gap:.9rem;align-items:center}
+.host{font:22px/1 var(--px);white-space:nowrap;color:var(--pink);text-shadow:var(--glow-text)}
+.host span{color:var(--muted);text-shadow:none}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;height:34px;background:var(--field);border:1px solid var(--rule);
+  border-radius:var(--r);padding:0 .7rem;transition:border-color .2s,box-shadow .2s}
+.search:focus-within{border-color:var(--rule-hi);box-shadow:0 0 0 3px rgba(54,249,246,.12)}
+.search svg{color:var(--muted);flex:none}
+.search input{all:unset;flex:1;min-width:0;font-size:13px}
+.search input::placeholder{color:var(--muted)}
+.search kbd{font-size:11px;color:var(--muted);border:1px solid var(--rule);border-radius:3px;padding:0 5px}
+@media(max-width:600px){.host span,.search kbd{display:none}}
+
+main{max-width:78rem;margin:0 auto;padding:1.2rem 1rem 3rem;display:grid;gap:2rem}
+main>*{min-width:0}
+@media(min-width:900px){main{grid-template-columns:14rem 1fr;align-items:start}}
+
+/* rail: projects and wikis */
+.rail h2,.feed h2{font:11px/1.4 var(--px);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);margin:0 0 .7rem}
+.rail .projects+h2{margin-top:1.4rem}
+.projects{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.3rem;scrollbar-width:none;margin:0;list-style:none;padding-left:0}
+@media(min-width:900px){.rail{position:sticky;top:4.5rem;max-height:calc(100dvh - 5.5rem);overflow-y:auto}.projects{flex-direction:column;overflow:visible}}
+.projects button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:1rem;white-space:nowrap;
+  padding:.4rem .7rem;border-radius:var(--r);border:1px solid var(--rule);background:var(--field);font-size:13px;color:var(--ink-2);min-width:max-content}
+@media(min-width:900px){.projects button{width:100%;min-width:0;border-color:transparent;background:none}.projects button span:first-child{overflow:hidden;text-overflow:ellipsis}}
+.projects button:hover{background:var(--hover);color:var(--ink)}
+.projects button[aria-pressed=true]{color:var(--pink);border-color:var(--pink);box-shadow:var(--glow-pink);background:var(--hover)}
+.projects .n{font:11px/1.6 var(--px);color:var(--muted)}
+.browse{display:inline-block;margin-top:1.4rem;font:11px/1.4 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-decoration:none}
+.browse:hover{color:var(--pink);text-shadow:var(--glow-text)}
+
+/* feed */
+.day{margin:0 0 1.8rem}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.item{all:unset;box-sizing:border-box;cursor:pointer;display:block;border-radius:var(--r-lg);background:color-mix(in srgb,var(--surface) 94%,transparent);
+  border:1px solid var(--rule);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.item:hover{border-color:var(--rule-hi)}
+.thumb{position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--field);border-bottom:1px solid var(--k)}
+.thumb iframe{position:absolute;inset:0;width:400%;height:400%;transform:scale(.25);transform-origin:0 0;border:0;pointer-events:none;background:#fff}
+.thumb pre{margin:0;padding:.8rem;font:11px/1.45 var(--px);color:var(--muted);white-space:pre-wrap;word-break:break-word;height:100%}
+.thumb pre b{color:var(--k);font-weight:400}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{padding:.6rem .8rem .7rem;display:grid;grid-template-columns:1fr auto;gap:.15rem .6rem;align-items:baseline}
+.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{color:var(--muted);font-size:12px;text-align:right;white-space:nowrap}
+.proj{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kind{font:11px/1.4 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--k);text-align:right}
+.empty{color:var(--muted);padding:2rem 0}
+.more{all:unset;cursor:pointer;display:block;margin:0 auto;padding:7px 13px;border:1px solid var(--rule);border-radius:var(--r);background:var(--field);
+  font:11px/1.6 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.more:hover{border-color:var(--rule-hi);color:var(--ink)}
+
+/* sections of a project: docs, proposals, code... */
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1.4rem}
+.tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--rule);background:var(--field);
+  padding:4px 10px;border-radius:var(--r);font:11px/1.6 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tabs button:hover{color:var(--ink);border-color:var(--rule-hi)}
+.tabs button[aria-pressed=true]{color:var(--pink);border-color:var(--pink);box-shadow:var(--glow-pink);background:var(--hover)}
+.tabs .n{color:var(--ink-2)}
+.ptitle{font:22px/1.2 var(--px);margin:0 0 .3rem}
+.ppath{color:var(--muted);font-size:12px;margin:0 0 1rem}
+.ppath a{color:inherit}
+
+/* wiki */
+.feed h2 a{color:var(--muted);text-decoration:none}
+.feed h2 a:hover{color:var(--pink)}
+.witem{display:grid;grid-template-columns:auto 1fr auto;gap:.3rem .8rem;align-items:center;padding:.8rem 1rem;
+  border:1px solid var(--rule);border-radius:var(--r-lg);background:color-mix(in srgb,var(--surface) 94%,transparent);
+  margin:0 0 .6rem calc(var(--d,0) * 1.6rem);transition:border-color .25s}
+.witem:hover{border-color:var(--rule-hi)}
+.id{font-size:11px;color:var(--yellow);white-space:nowrap}
+.wtitle{all:unset;cursor:pointer;font-weight:600;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wtitle:hover{color:var(--pink)}
+span.wtitle{cursor:default}
+span.wtitle:hover{color:inherit}
+.type{font:11px/1.4 var(--px);text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:3px;border:1px solid var(--rule-hi);color:var(--ink-2)}
+.links{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:.4rem}
+.chip{all:unset;cursor:pointer;display:inline-flex;align-items:center;border:1px solid var(--rule);background:var(--field);padding:3px 9px;border-radius:var(--r);
+  font:11px/1.6 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);transition:color .2s,border-color .2s}
+.chip:hover{color:var(--ink);border-color:var(--rule-hi)}
+.chip.repo{text-transform:none;letter-spacing:0}
+.chip.off{cursor:default;opacity:.55;border-style:dashed}
+.chip.off:hover{color:var(--muted);border-color:var(--rule)}
+
+/* viewer */
+dialog{border:0;padding:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:var(--page);color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#05030ccc}
+.vbar{display:flex;align-items:center;gap:.5rem;padding:max(.6rem,env(safe-area-inset-top)) .8rem .6rem;border-bottom:1px solid var(--k);
+  box-shadow:0 1px 14px -6px var(--k)}
+.vbar .title{flex:1;min-width:0}
+.vbar .title div{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbar .title small{color:var(--muted);font-size:12px}
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;padding:7px 13px;border-radius:var(--r);border:1px solid var(--rule);background:var(--field);
+  font:11px/1.6 var(--px);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);white-space:nowrap;transition:border-color .2s,color .2s}
+.btn:hover{border-color:var(--rule-hi);color:var(--ink)}
+.btn.icon{padding:6px 8px}
+@media(max-width:600px){#open{display:none}}
+.vbody{flex:1;overflow:auto}
+.vbody iframe{width:100%;height:100%;border:0;display:block}
+.vbody .pic{padding:1rem;display:grid;place-items:center;min-height:100%}
+.vbody .pic img{max-width:100%;max-height:calc(100dvh - 6rem)}
+.src{margin:0;padding:1rem 1.2rem 4rem;font:13px/1.7 var(--mono);color:var(--ink-2);counter-reset:l;white-space:pre;overflow-x:auto}
+.src span{display:block}
+.src span::before{counter-increment:l;content:counter(l);display:inline-block;width:3.2rem;color:#4f4468;user-select:none}
+.toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);background:linear-gradient(90deg,#ff7edb,#f97e72);color:#1a1424;
+  padding:.5rem 1rem;border-radius:var(--r);font:11px/1.6 var(--px);text-transform:uppercase;letter-spacing:.06em;
+  box-shadow:var(--glow-pink);opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+
+/* changed in the last 10 minutes */
+.fresh{position:relative}
+.fresh::after{content:"";position:absolute;top:.6rem;right:.6rem;width:8px;height:8px;border-radius:50%;background:var(--k);box-shadow:0 0 8px var(--k)}
+
+/* motion: each animation says something (what's new, what you picked, where the viewer came from) */
+@media(prefers-reduced-motion:no-preference){
+  .item{transition:border-color .25s,transform .25s var(--spring),box-shadow .25s}
+  .item:hover{transform:translateY(-3px);box-shadow:0 12px 28px -14px var(--k)}
+  .item:active{transform:translateY(0) scale(.98)}
+  /* `backwards`, not `both`: a filled transform would keep each card a containing block after it lands */
+  .enter{animation:rise .6s var(--ease) backwards;animation-delay:calc(min(var(--i,0),12) * 55ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(3px)}}
+  .projects button{transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
+  .projects button[aria-pressed=true] .n{animation:pop .3s var(--spring)}
+  @keyframes pop{50%{transform:scale(1.35)}}
+  dialog[open]{animation:open .3s var(--ease)}
+  @keyframes open{from{transform:translateY(2rem);opacity:0}}
+  .chip,.btn{transition:color .2s,border-color .2s,transform .15s}
+  .chip:active,.btn:active{transform:translateY(1px)}
+  .toast{transition:opacity .2s,transform .3s var(--spring);transform:translate(-50%,.6rem)}
+  .toast.show{transform:translate(-50%,0)}
+  .fresh::after{animation:ping 1.8s ease-out 3}
+  @keyframes ping{50%{box-shadow:0 0 0 6px transparent}}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="host"><b id="host"></b> <span>artifacts</span></div>
+  <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" aria-label="Filter"><kbd>/</kbd></label>
+</div></header>
+
+<main>
+  <nav class="rail" aria-label="Projects and wikis">
+    <h2>Projects</h2>
+    <ul class="projects" id="projects"></ul>
+    <h2 id="wikis-h" hidden>Wikis</h2>
+    <ul class="projects" id="wikis"></ul>
+    <a class="browse" href="/?ls">Browse all of ~/Software</a>
+  </nav>
+  <section class="feed" id="feed" aria-live="polite"></section>
+</main>
+
+<dialog id="viewer" aria-labelledby="vtitle">
+  <div class="vbar">
+    <button class="btn icon" id="close" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="title"><div id="vtitle"></div><small id="vsub"></small></div>
+    <button class="btn" id="copy">Copy link</button>
+    <button class="btn" id="raw">Source</button>
+    <a class="btn" id="open" target="_blank" rel="noopener">Open</a>
+  </div>
+  <div class="vbody" id="vbody"></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const KIND = {html:'HTML', md:'Markdown', code:'Code', img:'Image', pdf:'PDF', dir:'Folder'};
+const PAGE = 48;  // cards shown before "Show more"
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = p => p ? p.split('/').pop() : '~/Software';
+let now = Date.now();
+const ago = t => { const s=(now-t)/1e3; return s<3600?`${Math.max(1,Math.round(s/60))} min ago`:s<86400?`${Math.round(s/3600)} h ago`:`${Math.round(s/86400)} d ago`; };
+const day = t => { const a=new Date(t), b=new Date(now), diff=Math.round((new Date(b.toDateString())-new Date(a.toDateString()))/864e5);
+  return diff===0?'Today':diff===1?'Yesterday':a.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}); };
+
+let files = [], allProjects = [], wikis = [], seen = new Set(), project = null, wiki = null, section = 'all', limit = PAGE, error = '';
+const byProject = {};  // a project's files, all of them (files has only the newest across ~/Software)
+
+// what a file is to its project; the tabs above the cards
+const SECTIONS = [['all','All'],['docs','Docs'],['proposals','Proposals'],['pages','Pages'],['code','Code'],['images','Images'],['pdfs','PDFs'],['tests','Tests']];
+function sectionOf(f){
+  const p = f.url.toLowerCase();
+  if(/\/(tests?|__tests__|fixtures|testdata)\//.test(p)) return 'tests';
+  if(f.kind !== 'code' && f.kind !== 'img' && (/\/(adrs?|decisions|rfcs?|proposals?)\//.test(p)
+     || /\/[^/]*(proposal|design|plan|prototype|requirements|spec|rfc)[^/]*$/.test(p))) return 'proposals';
+  return {md:'docs', html:'pages', code:'code', img:'images', pdf:'pdfs'}[f.kind];
+}
+{ const h = location.hostname; $('#host').textContent = /^[\d.]+$|:/.test(h) ? h : h.split('.')[0]; }  // a name's first label, or the whole IP
+
+async function load(animate){
+  try {
+    const urls = ['recent', 'wikis'].map(a => `/.artifacts/api/${a}`);
+    if(project !== null) urls.push(`/.artifacts/api/recent?project=${encodeURIComponent(project)}`);
+    const [r, w, pr] = await Promise.all(urls.map(u => fetch(u).then(r => { if(!r.ok) throw r.status; return r.json(); })));
+    const sig = JSON.stringify([r, w, pr, project]);
+    if(sig === load.sig && !error && animate !== 'all') return;  // nothing changed: keep the previews as they are
+    load.sig = sig; files = r.files; allProjects = r.projects; wikis = w.wikis; error = '';
+    if(pr) byProject[project] = pr.files;
+  } catch(e) { error = `Couldn't reach the server (${e}).`; load.sig = null; }
+  now = Date.now();
+  if(wiki) wiki = wikis.find(w => w.path === wiki.path) || null;
+  render(animate);
+  [...files, ...(byProject[project] || [])].forEach(f => seen.add(f.url + f.mtime));
+}
+
+// animate: 'all' (you changed the view), 'new' (only files that weren't there before) or 'none' (typing a filter)
+function render(animate = 'none'){
+  const q = $('#q').value.trim().toLowerCase();
+  // the ones with recent files first, newest first (files come that way), then the other repos by name
+  const projs = [...new Set([...files.map(f => f.project), ...allProjects])];
+  $('#projects').innerHTML = [['All projects', null], ...projs.map(p => [short(p), p])]
+    .map(([label,p]) => `<li><button aria-pressed="${!wiki && project===p}" data-p="${esc(p ?? '')}" data-all="${p===null}" title="${esc(p ?? '~/Software')}"><span>${esc(label)}</span></button></li>`).join('');
+  $('#wikis-h').hidden = !wikis.length;
+  $('#wikis').innerHTML = wikis.map(w => `<li><button aria-pressed="${wiki===w}" data-w="${esc(w.path)}" title="${esc(w.path)}"><span>${esc(w.name)}</span><span class="n">${w.items.length}</span></button></li>`).join('');
+  $('#q').placeholder = wiki ? 'Filter items by id, title or repo' : project !== null ? `Filter ${short(project)} by name or path` : 'Filter by name or path';
+  if(error) return $('#feed').innerHTML = `<p class="empty">${esc(error)}</p>`;
+  const anim = (f, i) => animate==='all' || (animate==='new' && !seen.has(f.url + f.mtime)) ? ` enter" style="--i:${i}` : '';
+  if(wiki) return renderWiki(q, animate);
+  const pool = project === null ? files : byProject[project];
+  if(!pool) return $('#feed').innerHTML = '<p class="empty">Loading…</p>';
+  const matching = pool.filter(f => !q || `${f.name} ${f.url}`.toLowerCase().includes(q));
+  const counts = {all: matching.length}; matching.forEach(f => { const k = sectionOf(f); counts[k] = (counts[k]||0) + 1; });
+  if(!counts[section]) section = 'all';
+  const tabs = `<div class="tabs" role="group" aria-label="Sections">${SECTIONS.filter(([k]) => counts[k]).map(([k,label]) =>
+    `<button aria-pressed="${section===k}" data-section="${k}">${label}<span class="n">${counts[k]}</span></button>`).join('')}</div>`;
+  const head = project === null ? '' : `<h1 class="ptitle">${esc(short(project))}</h1>
+    <p class="ppath"><a href="/${esc(project)}/" data-dir="/${esc(project)}/">~/Software/${esc(project)}</a></p>`;
+  const all = matching.filter(f => section === 'all' || sectionOf(f) === section);
+  if(!all.length) return $('#feed').innerHTML = head + `<p class="empty">${pool.length ? `No files match “${esc(q)}”. Clear the filter to see everything.` : 'No files here yet.'}</p>`;
+  const shown = all.slice(0, limit), groups = {}; let n = 0;
+  shown.forEach(f => (groups[day(f.mtime)] ||= []).push(f));
+  $('#feed').innerHTML = head + tabs + Object.entries(groups).map(([g,fs]) => `<div class="day"><h2>${g}</h2><div class="grid">${fs.map(f => `
+    <button class="item${now-f.mtime < 6e5 ? ' fresh' : ''}${anim(f, n++)}" data-url="${esc(f.url)}" aria-label="Open ${esc(f.name)} from ${esc(short(f.project))}">
+      <div class="thumb">${thumb(f)}</div>
+      <div class="meta"><div class="name" title="${esc(f.name)}">${esc(f.name)}</div><div class="when">${ago(f.mtime)}</div>
+        <div class="proj" title="${esc(f.project)}">${esc(short(f.project))}</div><div class="kind">${KIND[f.kind]}</div></div>
+    </button>`).join('')}</div></div>`).join('')
+    + (all.length > limit ? `<button class="more" id="more">Show more (${all.length - limit})</button>` : '');
+  // --k as a property: the inline style attribute may already hold --i
+  document.querySelectorAll('.item').forEach(b => b.style.setProperty('--k', `var(--${byUrl(b.dataset.url).kind})`));
+}
+const byUrl = u => (project !== null && byProject[project] || []).find(f => f.url === u) || files.find(f => f.url === u);
+
+function thumb(f){
+  if(f.kind==='html') return `<iframe src="${esc(f.url)}" loading="lazy" sandbox="allow-scripts" tabindex="-1" aria-hidden="true"></iframe>`;
+  if(f.kind==='img') return `<img src="${esc(f.url)}" loading="lazy" alt="">`;
+  const head = (f.head || '').split('\n').slice(0, 12).join('\n');
+  if(f.kind==='md' && f.head) return `<pre>${esc(unfront(f.head || '').split('\n').slice(0, 12).join('\n')).replace(/^(#.*)$/gm, '<b>$1</b>')}</pre>`;
+  if(f.kind==='code' && f.head) return `<pre>${esc(head)}</pre>`;
+  // a PDF, or text past the files the server sends first lines for
+  return `<pre><b>${KIND[f.kind]}</b>\n\n${esc(f.url.slice(1))}</pre>`;
+}
+
+// frontmatter out of a Markdown preview; its title stays, as a heading (the preview may end inside the block)
+function unfront(t){
+  const m = t.match(/^---\n([\s\S]*?)(?:\n---\n|$)/); if(!m) return t;
+  const title = m[1].match(/^title:\s*"?(.*?)"?\s*$/m);
+  return (title ? `# ${title[1]}\n\n` : '') + t.slice(m[0].length);
+}
+
+function renderWiki(q, animate){
+  const shown = wiki.items.filter(i => !q || `${i.id} ${i.title} ${i.repo||''}`.toLowerCase().includes(q));
+  if(!shown.length) return $('#feed').innerHTML = `<p class="empty">${wiki.items.length ? `No items match “${esc(q)}”.` : 'This wiki has no items yet.'}</p>`;
+  $('#feed').innerHTML = `<div class="day"><h2>${esc(wiki.name)} · <a href="${esc(wiki.url)}" data-dir="${esc(wiki.url)}">${esc(wiki.path)}</a></h2>` + shown.map((i, n) => {
+    const title = i.page ? `<button class="wtitle" data-page="${esc(i.page)}" data-name="${esc(i.id)}">${esc(i.title)}</button>` : `<span class="wtitle">${esc(i.title)}</span>`;
+    const pages = Object.entries(i.pages).map(([k,u]) => `<button class="chip" data-page="${esc(u)}" data-name="${esc(i.id)}: ${k}">${k}</button>`).join('');
+    const repo = !i.repo ? '' : i.cloned
+      ? `<button class="chip repo" data-dir="/${esc(i.repo)}/">${esc(i.repo)}</button>`
+      : `<span class="chip repo off" title="not cloned on this machine: workon offers to clone it">${esc(i.repo)} · not cloned</span>`;
+    return `<div class="witem${animate==='all' ? ' enter' : ''}" style="--i:${n};--d:${i.depth}">
+      <span class="id">${esc(i.id)}</span>${title}<span class="type">${esc(i.type)}</span>
+      <div class="links">${pages}${repo}<button class="chip" data-cmd="workon ${esc(i.id)}">Copy workon ${esc(i.id)}</button></div></div>`;
+  }).join('') + '</div>';
+}
+
+// ---- viewer ----
+let current = null, showRaw = false;
+function open(f){
+  current = f; showRaw = false; const v = $('#viewer');
+  v.style.setProperty('--k', `var(--${f.kind})`);
+  $('#vtitle').textContent = f.name;
+  $('#vsub').textContent = [short(f.project), f.mtime && ago(f.mtime)].filter(Boolean).join(', ');
+  $('#raw').hidden = !(f.kind==='md' || f.kind==='html');
+  $('#open').href = f.url;
+  body();
+  if(!v.open){ v.showModal(); history.pushState({viewer:1}, ''); }  // the phone's back gesture closes it
+}
+async function body(){
+  const f = current, b = $('#vbody');
+  $('#raw').textContent = showRaw ? 'Rendered' : 'Source';
+  b.scrollTop = 0;
+  if(showRaw || f.kind==='code'){
+    b.innerHTML = '';
+    const r = await fetch(f.url + (showRaw ? '?raw' : '')), t = await r.text();
+    if(current !== f) return;
+    const pre = document.createElement('pre'); pre.className = 'src';
+    t.replace(/\n$/, '').split('\n').forEach(l => { const s = document.createElement('span'); s.textContent = l || ' '; pre.append(s); });
+    b.replaceChildren(pre);
+  } else if(f.kind==='img') b.innerHTML = `<div class="pic"><img src="${esc(f.url)}" alt="${esc(f.name)}"></div>`;
+  else b.innerHTML = `<iframe src="${esc(f.url)}" title="${esc(f.name)}"></iframe>`;  // html, md (rendered by the server), pdf, folders
+}
+function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1600); }
+const copy = (text, done) => (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => toast(done), () => toast(text));
+
+$('#projects').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
+  project = b.dataset.all==='true' ? null : b.dataset.p; wiki = null; section = 'all'; limit = PAGE;
+  if(project !== null && !byProject[project]) { render('none'); load('all'); } else render('all'); });
+$('#wikis').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
+  wiki = wikis.find(w => w.path === b.dataset.w); render('all'); });
+$('#feed').addEventListener('click', e => {
+  const b = e.target.closest('.item,[data-page],[data-dir],[data-cmd],[data-section],#more'); if(!b) return;
+  e.preventDefault();
+  if(b.id==='more'){ limit += PAGE; render('none'); }
+  else if(b.dataset.section){ section = b.dataset.section; limit = PAGE; render('all'); }
+  else if(b.dataset.url) open(byUrl(b.dataset.url));
+  else if(b.dataset.page) open({kind:'md', name:b.dataset.name, url:b.dataset.page, project:wiki?.path});
+  else if(b.dataset.dir) open({kind:'dir', name:b.dataset.dir.replace(/^\/|\/$/g, ''), url:b.dataset.dir});
+  else copy(b.dataset.cmd, 'Copied: ' + b.dataset.cmd);
+});
+$('#q').addEventListener('input', () => { limit = PAGE; render('none'); });
+$('#close').onclick = () => $('#viewer').close();
+$('#viewer').addEventListener('close', () => { $('#vbody').innerHTML = ''; if(history.state?.viewer) history.back(); });
+addEventListener('popstate', () => { if($('#viewer').open) $('#viewer').close(); });
+$('#raw').onclick = () => { showRaw = !showRaw; body(); };
+$('#copy').onclick = () => copy(location.origin + current.url, 'Link copied');
+addEventListener('keydown', e => { if(e.key==='/' && document.activeElement!==$('#q') && !$('#viewer').open){ e.preventDefault(); $('#q').focus(); } });
+// new files appear (and animate in) when you come back to the tab, and every minute while it's open
+document.addEventListener('visibilitychange', () => { if(!document.hidden) load('new'); });
+setInterval(() => { if(!document.hidden && !$('#viewer').open) load('new'); }, 60e3);
+project = null;
+load('all');
+</script>
+</body>
+</html>

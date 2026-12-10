@@ -1,0 +1,418 @@
+#!/usr/bin/python3 -I
+"""Serve ~/Software over HTTP, so files Claude sessions make there open in a browser on any machine on the network.
+
+  artifacts serve        run the server (the artifacts user service runs this)
+  artifacts url <path>   print the address of a file or directory under ~/Software
+
+The front page (/) shows recent files by project, and the project wikis; /?ls lists ~/Software instead. Markdown
+is rendered (?raw for the source of it or of HTML), text and scripts show as plain text. Hidden paths (.env, .git,
+...) are never served: the page's own files and JSON are under /.artifacts/, which no file in ~/Software can be.
+Port: $ARTIFACTS_PORT, default 8765.
+
+Project wikis (a folder under ~/Software with an items.tsv at its root, see docs/faq.md): the wiki's folder lists its
+items above its files, and its pages show their frontmatter as a header line, mermaid diagrams (with the local
+mermaid.min.js from packages.yaml) and the pages that link to them.
+"""
+import glob
+import html
+import http.server
+import json
+import os
+import re
+import socket
+import sys
+import urllib.parse
+
+ROOT = os.path.realpath(os.path.expanduser('~/Software'))
+PORT = int(os.environ.get('ARTIFACTS_PORT', '8765'))
+MERMAID_JS = os.path.expanduser('~/.local/share/artifacts/mermaid.min.js')  # packages.yaml: mermaid-js
+MERMAID_URL = '/.artifacts/mermaid.min.js'  # a hidden path, so it can't hide a file in ~/Software
+UI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'ui')  # the front page and its fonts, in the repo
+KINDS = {'.html': 'html', '.htm': 'html', '.md': 'md', '.pdf': 'pdf', '.png': 'img', '.jpg': 'img', '.jpeg': 'img',
+         '.gif': 'img', '.webp': 'img', '.svg': 'img'}
+KINDS.update(dict.fromkeys(('.py', '.sh', '.zsh', '.bash', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.json', '.yaml', '.yml',
+                            '.toml', '.ini', '.conf', '.go', '.rs', '.rb', '.tf', '.css', '.txt', '.csv', '.log', '.sql',
+                            '.ps1', '.lua', '.c', '.h', '.cpp', '.java', '.svelte', '.vue', '.xml'), 'code'))
+SKIP = {'node_modules', '__pycache__', 'site-packages', 'target', 'vendor'}  # folders of files nobody made by hand
+SKIP_FILES = {'package-lock.json', 'pnpm-lock.yaml', 'composer.lock'}  # and such files
+RECENT = 300  # files /.artifacts/api/recent returns, newest first; ?project=<path> returns up to 3000 of one project's
+HEADS = 150  # of those, the first lines of this many (a card's preview), to keep the reply small; 600 for a project
+MERMAID = re.compile(r'^```mermaid[ \t]*\n(.*?)^```[ \t]*$', re.M | re.S)
+LINK = re.compile(r'\]\(<?([^)\s#>]+)')  # Markdown link targets, without #anchors
+FRONT = ('type', 'status', 'parent', 'repo', 'issue', 'branch', 'updated')  # frontmatter keys shown, in this order
+WIKI_CSS = ('.fm{color:#958aad;font-size:13px;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem}.fm b{font:11px var(--px);'
+            'text-transform:uppercase;letter-spacing:.06em;color:#cfc6e2;margin-right:.3rem}.dim{color:#958aad}'
+            '.back{border-top:1px solid #2b2540;margin-top:2.5rem;padding-top:.8rem;font-size:13px;color:#958aad}'
+            'pre.mermaid{background:none;border:0;text-align:center}')
+# types a browser shows as they are; any other text (scripts, configs, logs) goes out as text/plain, or it downloads
+SHOWN = ('image/', 'audio/', 'video/', 'font/')
+SHOWN_EXACT = {'text/html', 'text/css', 'text/javascript', 'text/plain', 'text/csv', 'text/xml', 'application/pdf',
+               'application/json', 'application/javascript', 'application/wasm', 'application/xml'}
+# the front page's look (SynthWave '84, Departure Mono headings), for rendered Markdown and folder lists
+PAGE = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="theme-color" content="#111018"><title>{title}</title><style>'
+        '@font-face{{font-family:"Departure";src:url(/.artifacts/fonts/departure-mono.woff2) format("woff2");'
+        'font-display:block}}:root{{color-scheme:dark;--px:"Departure",ui-monospace,monospace;'
+        '--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}}'
+        'body{{font:15px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans JP",sans-serif;max-width:46rem;'
+        'margin:0 auto;padding:1.5rem 1.2rem 4rem;color:#f4f1fa;background:#111018;-webkit-font-smoothing:antialiased}}'
+        'a{{color:#ff7edb}}a:hover{{text-shadow:0 0 12px rgba(255,126,219,.45)}}'
+        'h1{{font:22px/1.3 var(--px);margin:.4rem 0 1rem}}h2{{font:11px/1.4 var(--px);text-transform:uppercase;'
+        'letter-spacing:.08em;color:#ff7edb;margin:2.2rem 0 .7rem;padding-bottom:.4rem;border-bottom:1px solid #2b2540}}'
+        'h3{{font-size:15px;margin:1.6rem 0 .4rem}}pre{{overflow-x:auto;padding:1rem;border-radius:6px;background:#171421;border:1px solid #2b2540}}'
+        'code{{font-family:var(--mono);font-size:.87em}}:not(pre)>code{{background:#231f33;padding:.1em .35em;'
+        'border-radius:4px}}table{{border-collapse:collapse;font-size:14px}}th{{font:11px var(--px);'
+        'text-transform:uppercase;letter-spacing:.06em;color:#958aad}}td,th{{border-bottom:1px solid #2b2540;'
+        'padding:.45rem .6rem;text-align:left}}img{{max-width:100%}}li{{margin:.15rem 0}}hr{{border:0;'
+        'border-top:1px solid #2b2540}}blockquote{{margin:0;padding:0 1rem;border-left:2px solid #49375f;color:#cfc6e2}}'
+        '.codehilite{{background:none}}{css}</style><body>{body}')
+
+
+def hidden(rel):
+    return any(p.startswith('.') for p in rel.split('/') if p)
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=ROOT, **kw)
+
+    def send_head(self):
+        url = urllib.parse.urlsplit(self.path)
+        rel = urllib.parse.unquote(url.path)
+        self.raw = url.query == 'raw'
+        if rel == MERMAID_URL:
+            return self.asset(MERMAID_JS, 'text/javascript; charset=utf-8')
+        if rel == '/.artifacts/api/recent':
+            proj = urllib.parse.parse_qs(url.query).get('project', [None])[0]
+            top = os.path.join(ROOT, proj) if proj else ROOT
+            if proj and (hidden(proj) or not inside(top, ROOT) or not os.path.isdir(top)):
+                self.send_error(404)
+                return None
+            return self.json(recent(top, 3000) if proj else dict(recent(), projects=projects()))
+        if rel == '/.artifacts/api/wikis':
+            return self.json(wikis())
+        if rel.startswith('/.artifacts/fonts/') and rel.endswith('.woff2') and '/' not in rel[18:]:
+            return self.asset(os.path.join(UI, 'fonts', rel[18:]), 'font/woff2')
+        if rel == '/' and url.query != 'ls':
+            return self.asset(os.path.join(UI, 'index.html'), 'text/html; charset=utf-8', cache=False)
+        path = self.translate_path(self.path)
+        # no hidden paths, and nothing a symlink takes outside ~/Software
+        if hidden(rel) or not (os.path.realpath(path) + '/').startswith(ROOT + '/'):
+            self.send_error(404)
+            return None
+        if path.endswith('.md') and os.path.isfile(path) and url.query != 'raw':
+            return self.markdown(path)
+        return super().send_head()
+
+    def markdown(self, path):
+        try:
+            import markdown
+            from pygments.formatters import HtmlFormatter
+        except ImportError:  # python3-markdown (packages.yaml) missing: show the source
+            return super().send_head()
+        path = os.path.realpath(path)
+        with open(path, encoding='utf-8', errors='replace') as f:
+            meta, text = frontmatter(f.read())
+        diagrams = []
+
+        def keep(m):  # out of python-markdown's way (it would highlight it as code), back in after
+            diagrams.append(m.group(1))
+            return f'\n\nartifacts-mermaid-{len(diagrams) - 1}\n\n'
+        body = markdown.markdown(MERMAID.sub(keep, text), extensions=['extra', 'codehilite', 'toc', 'sane_lists'])
+        for i, d in enumerate(diagrams):
+            body = body.replace(f'<p>artifacts-mermaid-{i}</p>', f'<pre class="mermaid">{html.escape(d)}</pre>')
+        if diagrams and os.path.isfile(MERMAID_JS):
+            body += (f'<script src="{MERMAID_URL}"></script>'
+                     "<script>mermaid.initialize({startOnLoad:true,theme:'base',themeVariables:{darkMode:true,"
+                     "background:'#111018',primaryColor:'#231f33',primaryTextColor:'#f4f1fa',primaryBorderColor:'#ff7edb',"
+                     "secondaryColor:'#1b1827',tertiaryColor:'#171421',lineColor:'#36f9f6',edgeLabelBackground:'#111018',"
+                     "fontFamily:'system-ui,sans-serif'}})</script>")
+        wiki = wiki_of(path)
+        head = header(meta, wiki)
+        back = backlinks(wiki, path) if wiki else []
+        if back:
+            body += '<p class="back">Linked from ' + ', '.join(
+                f'<a href="{href(b)}">{html.escape(os.path.relpath(b, wiki))}</a>' for b in back)
+        css = HtmlFormatter(style='dracula').get_style_defs('.codehilite') + WIKI_CSS
+        return self.page(meta.get('title') or os.path.basename(path), head + body + '<p><a href="?raw">source</a>', css)
+
+    def asset(self, path, ctype, cache=True):
+        try:
+            f = open(path, 'rb')
+        except OSError:
+            self.send_error(404)
+            return None
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+        self.send_header('Cache-Control', 'max-age=86400' if cache else 'no-cache')
+        self.end_headers()
+        return f
+
+    def json(self, obj):
+        data = json.dumps(obj, separators=(',', ':')).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        return _Bytes(data)
+
+    def list_directory(self, path):
+        rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+        names = sorted((n for n in os.listdir(path) if not n.startswith('.')),
+                       key=lambda n: (not os.path.isdir(os.path.join(path, n)), n.lower()))
+        items = []
+        for n in names:
+            d = '/' if os.path.isdir(os.path.join(path, n)) else ''
+            items.append(f'<li><a href="{urllib.parse.quote(n)}{d}">{html.escape(n)}{d}</a>')
+        title = '~/Software' + ('' if rel == '.' else '/' + rel)
+        up = '' if rel == '.' else '<li><a href="../">../</a>'
+        wiki = wiki_of(path)
+        table = wiki_items(wiki) if wiki and wiki == os.path.realpath(path) else ''
+        return self.page(title, f'<h1>{html.escape(title)}</h1>{table}<ul>{up}{"".join(items)}</ul>', WIKI_CSS)
+
+    def page(self, title, body, css=''):
+        data = PAGE.format(title=html.escape(title), body=body, css=css).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        return _Bytes(data)
+
+    def guess_type(self, path):
+        t = super().guess_type(path)
+        if self.raw and t == 'text/html':  # ?raw: an HTML file's source
+            return 'text/plain; charset=utf-8'
+        if t.startswith(SHOWN) or t in SHOWN_EXACT:
+            return t + '; charset=utf-8' if t.startswith('text/') else t
+        try:
+            with open(path, 'rb') as f:
+                head = f.read(4096)
+            head.decode('utf-8')  # shortcut: a multibyte char cut at 4096 bytes reads as binary (downloads instead)
+        except (OSError, UnicodeDecodeError):
+            return t
+        return t if b'\0' in head else 'text/plain; charset=utf-8'
+
+
+def inside(path, root):
+    return (os.path.realpath(path) + '/').startswith(root + '/')
+
+
+def href(path):  # the URL of a file under ~/Software
+    return '/' + urllib.parse.quote(os.path.relpath(path, ROOT).replace(os.sep, '/'))
+
+
+def frontmatter(text):
+    """({key: value}, the rest) for a page that starts with a --- block of flat key: value lines."""
+    if not text.startswith('---\n') or (end := text.find('\n---\n', 3)) < 0:
+        return {}, text
+    meta = {}
+    for line in text[4:end].splitlines():
+        k, sep, v = line.partition(':')
+        if sep and k and not k[0].isspace():
+            meta[k.strip()] = v.split(' #')[0].strip().strip('"')
+    return meta, text[end + 5:]
+
+
+def wiki_of(path):
+    """The project wiki (a folder under ~/Software with items.tsv at its root) that path is in, or None."""
+    d = os.path.realpath(path)
+    d = d if os.path.isdir(d) else os.path.dirname(d)
+    while d.startswith(ROOT + '/'):
+        if os.path.isfile(os.path.join(d, 'items.tsv')):
+            return d
+        d = os.path.dirname(d)
+    return None
+
+
+def items(wiki):
+    """items.tsv's rows (id, type, title, repo, path), each with page: its <path>/<id>.md when that's in the wiki."""
+    with open(os.path.join(wiki, 'items.tsv'), encoding='utf-8', errors='replace') as f:
+        rows = [line.rstrip('\n').split('\t') for line in f][1:]
+    rows = [dict(zip(('id', 'type', 'title', 'repo', 'path'), r)) for r in rows if len(r) >= 5]
+    for r in rows:
+        page = os.path.join(wiki, r['path'], r['id'] + '.md')
+        r['page'] = page if not hidden(r['path']) and inside(page, wiki) and os.path.isfile(page) else None
+    return rows
+
+
+def repo_link(repo):
+    p = os.path.join(ROOT, repo)
+    if repo in ('', '-') or hidden(repo) or not inside(p, ROOT):
+        return ''
+    if os.path.isdir(p):
+        return f'<a href="{href(p)}/">{html.escape(repo)}</a>'
+    return f'<span class="dim">{html.escape(repo)}, not cloned</span>'
+
+
+def wiki_items(wiki):
+    rows = []
+    for r in items(wiki):
+        title = html.escape(r['title'])
+        title = f'<a href="{href(r["page"])}">{title}</a>' if r['page'] else title
+        d = os.path.dirname(r['page']) if r['page'] else None
+        pages = ' '.join(f'<a href="{href(os.path.join(d, n))}">{n[:-3]}</a>' for n in ('board.md', 'handoff.md', 'notes.md')
+                         if d and os.path.isfile(os.path.join(d, n)))
+        rows.append(f'<tr><td><code>{html.escape(r["id"])}</code><td>{html.escape(r["type"])}<td>{title}'
+                    f'<td>{repo_link(r["repo"])}<td>{pages}<td><code>workon {html.escape(r["id"])}</code>')
+    return ('<h2>Items</h2><table><tr><th>id<th>type<th>title<th>repo<th>pages<th>terminal' + ''.join(rows) +
+            '</table><h2>Files</h2>')
+
+
+def header(meta, wiki):
+    """A page's frontmatter as one line: parent and repo as links, the issue as a link when it's a URL."""
+    parts = []
+    by_id = {r['id']: r for r in items(wiki)} if wiki else {}
+    for k in FRONT:
+        v = meta.get(k, '')
+        if v in ('', '[]'):
+            continue
+        if k == 'parent' and by_id.get(v, {}).get('page'):
+            v = f'<a href="{href(by_id[v]["page"])}">{html.escape(v)}</a>'
+        elif k == 'repo':
+            v = repo_link(v) or html.escape(v)
+        elif k == 'issue' and v.startswith('https://'):
+            v = f'<a href="{html.escape(v)}">{html.escape(v.rsplit("/", 1)[-1])}</a>'
+        else:
+            v = html.escape(v)
+        parts.append(f'<span><b>{k}</b> {v}</span>')
+    return f'<p class="fm">{"".join(parts)}</p>' if parts else ''
+
+
+def backlinks(wiki, path):
+    """The wiki's pages with a relative link to path.
+    shortcut: reads every page on each view; cache by mtime when a wiki grows past a few hundred pages."""
+    found = []
+    for d, dirs, files in os.walk(wiki):
+        dirs[:] = [x for x in dirs if not x.startswith('.')]
+        for n in files:
+            src = os.path.join(d, n)
+            if not n.endswith('.md') or n.startswith('.') or src == path:
+                continue
+            with open(src, encoding='utf-8', errors='replace') as f:
+                targets = LINK.findall(f.read())
+            if any(os.path.normpath(os.path.join(d, urllib.parse.unquote(t))) == path for t in targets if ':' not in t):
+                found.append(src)
+    return sorted(found)
+
+
+def project(rel):
+    """The project a file is in: its ghq repo (host/owner/repo, or git/name), else its top folder under ~/Software."""
+    p = rel.split('/')
+    if len(p) >= 4 and '.' in p[0]:
+        return '/'.join(p[:3])
+    if len(p) >= 3 and p[0] == 'git':
+        return '/'.join(p[:2])
+    return p[0] if len(p) >= 2 else ''
+
+
+def recent(top=ROOT, limit=RECENT):
+    """The newest files under top (~/Software or a project in it) that a browser shows, the first ones with their
+    first lines when they're text.
+    shortcut: walks the whole tree per request (0.1 s for 8,000 files); keep a watcher's index if it gets slow."""
+    found = []
+    for d, dirs, files in os.walk(top):
+        dirs[:] = [x for x in dirs if not x.startswith('.') and x not in SKIP]
+        for n in files:
+            kind = KINDS.get(os.path.splitext(n)[1].lower())
+            if not kind or n.startswith('.') or n in SKIP_FILES:
+                continue
+            path = os.path.join(d, n)
+            try:
+                st = os.stat(path)  # follows links: one out of ~/Software is dropped below
+            except OSError:
+                continue
+            found.append((st.st_mtime, st.st_size, path, kind))
+    files = []
+    for mtime, size, path, kind in sorted(found, reverse=True):
+        if len(files) == limit:
+            break
+        if not inside(path, ROOT):
+            continue
+        rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+        f = {'url': href(path), 'name': os.path.basename(path), 'project': project(rel), 'kind': kind,
+             'mtime': int(mtime * 1000), 'size': size}
+        if kind in ('md', 'code') and len(files) < (HEADS if top == ROOT else 600):
+            with open(path, 'rb') as fh:
+                f['head'] = fh.read(600).decode('utf-8', 'replace')
+        files.append(f)
+    return {'files': files}
+
+
+def projects():
+    """ghq's repos (host/owner/repo, git/name). Links out of ~/Software are left out, as everywhere."""
+    return [os.path.relpath(d, ROOT).replace(os.sep, '/')
+            for d in sorted(glob.glob(os.path.join(ROOT, '*.*', '*', '*')) + glob.glob(os.path.join(ROOT, 'git', '*')))
+            if os.path.isdir(d) and inside(d, ROOT) and not hidden(os.path.relpath(d, ROOT))]
+
+
+def wikis():
+    """Every project wiki under ~/Software, with its items."""
+    out = []
+    for tsv in sorted(set(glob.glob(os.path.join(ROOT, '*', '*', '*', 'items.tsv')) +
+                          glob.glob(os.path.join(ROOT, 'git', '*', 'items.tsv')) +
+                          glob.glob(os.path.join(ROOT, '*', 'items.tsv')))):  # ghq's layouts, and top folders
+        wiki = os.path.dirname(tsv)
+        if not inside(tsv, ROOT):
+            continue
+        rows = []
+        for r in items(wiki):
+            d = os.path.dirname(r['page']) if r['page'] else None
+            repo = os.path.join(ROOT, r['repo'])
+            ok = r['repo'] not in ('', '-') and not hidden(r['repo']) and inside(repo, ROOT)
+            rows.append({'id': r['id'], 'type': r['type'], 'title': r['title'], 'depth': r['path'].count('/items/'),
+                         'repo': r['repo'] if ok else None, 'cloned': ok and os.path.isdir(repo),
+                         'page': href(r['page']) if r['page'] else None,
+                         'pages': {n[:-3]: href(os.path.join(d, n)) for n in ('board.md', 'handoff.md', 'notes.md')
+                                   if d and os.path.isfile(os.path.join(d, n))}})
+        out.append({'name': os.path.basename(wiki), 'path': os.path.relpath(wiki, ROOT), 'url': href(wiki) + '/',
+                    'items': rows})
+    return {'wikis': out}
+
+
+class _Bytes:  # what send_head returns: copyfile() reads it, then it's closed
+    def __init__(self, data):
+        self.data = data
+
+    def read(self, *_):
+        d, self.data = self.data, b''
+        return d
+
+    def close(self):
+        pass
+
+
+def lan_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('192.0.2.1', 9))  # no packet is sent: this only picks the interface of the default route
+        return s.getsockname()[0]
+    except OSError:
+        return '127.0.0.1'
+    finally:
+        s.close()
+
+
+def url(arg):
+    path = os.path.realpath(arg)
+    if not (path + '/').startswith(ROOT + '/'):
+        sys.exit(f'artifacts: {arg} is not under {ROOT}')
+    rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+    rel = '' if rel == '.' else rel + ('/' if os.path.isdir(path) else '')
+    if hidden(rel):
+        sys.exit(f'artifacts: {arg} is hidden (a part of its path starts with "."), so it is not served')
+    return f'http://{lan_ip()}:{PORT}/{urllib.parse.quote(rel)}'
+
+
+def main(argv):
+    if argv[:1] == ['serve']:
+        http.server.ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
+    elif argv[:1] == ['url'] and len(argv) == 2:
+        print(url(argv[1]))
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

@@ -238,6 +238,9 @@ LINKS=(
   linux/ssh/tun                       .local/bin/tun
   linux/ssh/ssh-open                  .local/bin/ssh-open
   linux/ssh/ssh-askpass-op            .local/bin/ssh-askpass-op
+  linux/artifacts/artifacts           .local/bin/artifacts
+  linux/artifacts/artifacts.service   .config/systemd/user/artifacts.service
+  linux/artifacts/claude-rule.md      .claude/rules/dotfiles-artifacts.md
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
@@ -246,7 +249,9 @@ unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
 link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (nothing: it does). Also used by --check
   local d=$1
   if [[ $d == .config/kitty/* ]] && ! have kitty; then echo kitty  # kitty: packages.yaml, on a desktop
-  elif [[ $d == .config/hypr/* || $d == .config/systemd/user/* ]] && ! have Hyprland; then echo hyprland
+  elif [[ $d == .config/hypr/* || $d == .config/systemd/user/*.service.d/* ]] && ! have Hyprland; then echo hyprland
+  elif [[ $d == .local/bin/artifacts || $d == .config/systemd/user/artifacts.service || $d == .claude/rules/dotfiles-artifacts.md ]] &&
+       ! is_wsl; then echo wsl  # the artifacts server: WSL only, where the Hyper-V firewall keeps it to private networks
   elif [[ $d == .config/hyprshell/* && ! -x $HOME/.local/bin/hyprshell ]]; then echo hyprshell  # built only on GTK 4.18+
   elif [[ $d == .config/wayle/* && ! -x $HOME/.local/bin/wayle ]]; then echo wayle  # packages.yaml, under Hyprland
   elif [[ $d == .config/wallust/* ]] && ! have wallust; then echo wallust  # the Hyprland desktop setup's
@@ -309,21 +314,61 @@ patch_windows_terminal() {
   python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
 }
 
-# WSL2 mirrored networking: WSL shares Windows' interfaces, so nmap/tcpdump see the real LAN.
+# WSL2 mirrored networking: WSL shares Windows' interfaces, so nmap/tcpdump see the real LAN. hostAddressLoopback:
+# Windows itself can reach WSL's servers by the PC's LAN address or name too (not just localhost), as other machines do.
 # Takes effect after `wsl --shutdown`.
+WSLCONFIG_OURS=($'[wsl2]\nnetworkingMode=mirrored' $'[wsl2]\nnetworkingMode=mirrored\n\n[experimental]\nhostAddressLoopback=true')
+wslconfig_ours() {  # the file holds only what install.sh wrote (this version's or an older one's)
+  local c; c=$(tr -d '\r' <"$1" 2>/dev/null) || return 1
+  [[ $c == "${WSLCONFIG_OURS[0]}" || $c == "${WSLCONFIG_OURS[1]}" ]]
+}
+wsl_set() {  # wsl_set <file> <section> <key> <value>: set it, adding the section if needed
+  local f=$1 sec=$2 key=$3 val=$4
+  if grep -qiE "^\s*$key\s*=" "$f" 2>/dev/null; then sed -i -E "s/^\s*$key\s*=.*/$key=$val/I" "$f"
+  elif grep -q "^\[$sec\]" "$f" 2>/dev/null; then sed -i "/^\[$sec\]/a $key=$val" "$f"
+  else { [[ -s $f ]] && printf '\n'; printf '[%s]\n%s=%s\n' "$sec" "$key" "$val"; } >> "$f"; fi
+}
 configure_wsl() {
   is_wsl && have cmd.exe || return 0
   local f; f="$(wslpath "$(cd /mnt/c && cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/.wslconfig"
-  grep -qiE '^\s*networkingMode\s*=\s*mirrored' "$f" 2>/dev/null && return 0
-  [[ -f $f ]] && { mkdir -p "$BACKUP"; cp "$f" "$BACKUP/wslconfig"; }
-  if grep -qiE '^\s*networkingMode' "$f" 2>/dev/null; then
-    sed -i -E 's/^\s*networkingMode\s*=.*/networkingMode=mirrored/I' "$f"
-  elif grep -q '^\[wsl2\]' "$f" 2>/dev/null; then
-    sed -i '/^\[wsl2\]/a networkingMode=mirrored' "$f"
-  else
-    printf '[wsl2]\nnetworkingMode=mirrored\n' >> "$f"
+  grep -qiE '^\s*networkingMode\s*=\s*mirrored' "$f" 2>/dev/null &&
+    grep -qiE '^\s*hostAddressLoopback\s*=\s*true' "$f" 2>/dev/null && return 0
+  # the user's own file: keep a copy for --uninstall (one we wrote is just removed)
+  if [[ -f $f ]] && ! wslconfig_ours "$f"; then mkdir -p "$BACKUP"; cp "$f" "$BACKUP/wslconfig"; fi
+  wsl_set "$f" wsl2 networkingMode mirrored
+  wsl_set "$f" experimental hostAddressLoopback true
+  warn "WSL: mirrored networking and hostAddressLoopback set in $f; run 'wsl --shutdown' from Windows to apply"
+}
+
+# artifacts (linux/artifacts): a user service serving ~/Software on port 8765, so files Claude sessions make there
+# open on other machines. On WSL only: windows/artifacts-firewall.ps1 lets it through the Hyper-V firewall, on
+# private networks only, from an elevated PowerShell (a UAC prompt, once).
+ARTIFACTS_FW="Get-NetFirewallHyperVRule -Name dotfiles-artifacts -ErrorAction SilentlyContinue"
+artifacts_fw() {  # artifacts_fw [-Remove]: run windows/artifacts-firewall.ps1 elevated, and wait for it
+  local ps; ps=$(wslpath -w "$DOT/windows/artifacts-firewall.ps1")
+  (cd /mnt/c && powershell.exe -NoProfile -Command "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$ps'${1:+,'$1'}") >/dev/null 2>&1
+}
+configure_artifacts() {
+  [[ -z $(link_skip .config/systemd/user/artifacts.service) ]] && systemctl --user show-environment >/dev/null 2>&1 || return 0
+  systemctl --user daemon-reload
+  systemctl --user enable -q artifacts.service && systemctl --user restart artifacts.service  # restart: a new script
+  log "artifacts: serving ~/Software on port 8765 (artifacts url <file> prints its address)"
+  have powershell.exe || return 0
+  if [[ -z $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
+    log "artifacts: allowing port 8765 through the Hyper-V firewall (private networks; accept the UAC prompt)"
+    artifacts_fw
+    [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]] ||
+      warn "artifacts: no firewall rule (UAC prompt declined?); only this PC can reach it. A re-run asks again"
   fi
-  warn "WSL networking set to mirrored in $f; run 'wsl --shutdown' from Windows to apply"
+}
+uninstall_artifacts() {  # before the links go: systemd needs the unit file to disable it
+  if [[ -L $HOME/.config/systemd/user/artifacts.service ]] && systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user disable -q --now artifacts.service 2>/dev/null || true
+    log "artifacts: service stopped and disabled"
+  fi
+  if is_wsl && have powershell.exe && [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
+    artifacts_fw -Remove && log "artifacts: firewall rule removed"
+  fi
 }
 
 # git: delta as pager via an include, so ~/.gitconfig (identity, credentials) stays per machine
@@ -1115,6 +1160,7 @@ uninstall_packages() {
 
 uninstall_configs() {
   local i dest
+  uninstall_artifacts
   for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
     dest=$HOME/${LINKS[i + 1]}
     if [[ -L $dest && $(readlink "$dest") == "$DOT/"* ]]; then command rm -f "$dest"; log "unlinked ~/${LINKS[i + 1]}"; fi
@@ -1173,7 +1219,7 @@ uninstall_system() {
   f=$profile/.wslconfig b=$(oldest_backup wslconfig)
   if [[ -n $b ]]; then
     cp "$b" "$f"; log "WSL: .wslconfig restored (apply with 'wsl --shutdown')"
-  elif [[ -f $f && $(tr -d '\r' <"$f") == $'[wsl2]\nnetworkingMode=mirrored' ]]; then  # created by install.sh
+  elif [[ -f $f ]] && wslconfig_ours "$f"; then  # created by install.sh
     command rm -f "$f"; log "WSL: .wslconfig removed (apply with 'wsl --shutdown')"
   fi
   retire_yasb
@@ -1281,6 +1327,7 @@ configure_wayle_logo
 configure_vscode
 configure_gnome_input
 configure_cosmic
+configure_artifacts
 [[ -d $BACKUP ]] && log "backups in $BACKUP"
 ssh_hint
 outro

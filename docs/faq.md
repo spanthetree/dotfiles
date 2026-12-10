@@ -66,6 +66,12 @@ A project wiki is a markdown repo of your own, cloned under `~/Software` like an
 - `cs` starts Claude Code with the item's wiki attached (`--add-dir $WORK_WIKI`): `workon EXAMPLE-12 && cs "start $WORK_ITEM"` begins work with the item's notes in reach.
 - `rmproject` and `getproject <repo> <project>` take repos only, never items, so an item can't lead them to a folder.
 - To read a wiki in the terminal: `glow -t` in it browses its pages; `glow $WORK_ITEM_DIR/$WORK_ITEM.md` shows the current item.
+- To read it in a browser, on any machine or phone (WSL): open `artifacts url ~/Software` and pick the wiki under **Wikis**, or open the address `artifacts url <wiki folder>` prints. The wiki's folder lists its items above its files, each linked to its page, its `board`, `handoff` and `notes` pages, and its repo (or "not cloned"). Pages show their frontmatter as one line (type, status, parent, repo, issue), draw ```` ```mermaid ```` diagrams, and end with the pages that link to them. This needs the wiki under `~/Software`.
+
+**What is the artifacts server, and who can see it?**
+Under WSL, `artifacts` (a user service) serves `~/Software` over HTTP on port 8765, so pages, reports and notes that tools or Claude Code sessions write there open on your other machines and phone: `artifacts url <file>` prints a file's address. Its front page lists recent files by project (with sections: docs, proposals, pages, code, images, tests) and your project wikis. Hidden paths (`.env`, `.git`, anything starting with `.`) and symlinks out of `~/Software` are never served.
+- **It has no login.** Anyone who can reach port 8765 can read every other file under `~/Software`. The installer opens the port in Windows' Hyper-V firewall for private networks only, never public ones; a VPN into your network (WireGuard, Tailscale) reaches it too. Don't keep secrets in non-hidden files there.
+- To turn it off: `systemctl --user disable --now artifacts`. `install.cmd --uninstall` removes it and the firewall rule.
 
 **Why wasn't Beeper installed?**
 Before installing it, the installer looks for software that can read the machine's files or record its screen (endpoint security, DLP, screen monitoring, as on many work machines). If it finds some, it names it and asks; no, `--yes` and a run with no terminal all mean it isn't installed. The answer is remembered until what's found changes. See [packages](packages.md).

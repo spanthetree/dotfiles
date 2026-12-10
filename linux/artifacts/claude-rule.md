@@ -1,0 +1,6 @@
+# Viewable files
+
+Files under `~/Software` are served over HTTP by `artifacts` (dotfiles), so the user can open them on any machine
+or phone. Whenever you create or update a file meant to be looked at (HTML, Markdown, images, PDFs, reports, plots),
+run `artifacts url <path>` and give the user the URL it prints, as well as the path. A file path alone doesn't open
+on their other devices. Hidden paths (any part starting with `.`) are not served: write viewable files elsewhere.

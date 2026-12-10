@@ -31,7 +31,7 @@ Output: themed section headers, and a spinner with elapsed time on each step (`â
 
 Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first), and makes this distro the default profile, unless the default is a WSL profile already. Windows Terminal lists a new distro only once it has started after the distro was installed: on a first install, re-run `./install.cmd --no-packages` after opening it
-- sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Apply with `wsl --shutdown`
+- sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Also `hostAddressLoopback=true`, so Windows reaches servers in WSL by the PC's own LAN address or name, not just `localhost`. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget, and starts PowerToys if it isn't running
 - on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking). Then tools with their own certificate list (uv, Node, the AWS CLI, pip) are pointed at the system's, by `linux/tls-env.sh` from zsh
 

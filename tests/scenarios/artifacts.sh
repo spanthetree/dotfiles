@@ -1,0 +1,67 @@
+# shellcheck shell=bash  # sourced by tests/lib.sh
+# artifacts: ~/Software over HTTP with Markdown rendered and hidden paths refused; project wikis; links and --uninstall.
+# No systemd or Windows in the container: the service and firewall steps skip, so the server is started by hand.
+step "install"
+pick python3-markdown mermaid-js
+./install.cmd --no-fx </dev/null
+ok "artifacts linked" test -x ~/.local/bin/artifacts
+ok "unit linked" test -L ~/.config/systemd/user/artifacts.service
+ok "Claude rule linked" test -L ~/.claude/rules/dotfiles-artifacts.md
+ok "mermaid downloaded" test -s ~/.local/share/artifacts/mermaid.min.js
+
+step "serving"
+mkdir -p ~/Software/p/.git ~/Software/p/d
+printf '# Title\n\n```python\nx = 1\n```\n' > ~/Software/p/notes.md
+echo 'print(1)' > ~/Software/p/s.py
+echo '<h1>r</h1>' > ~/Software/p/r.html
+echo SECRET=1 > ~/Software/p/.env
+ln -s /etc/passwd ~/Software/p/leak
+# a project wiki: items.tsv, an item page with frontmatter and a diagram, a page linking to it
+w=~/Software/w; mkdir -p $w/projects/P/items/I ~/Software/github.com/me/r
+printf 'id\ttype\ttitle\trepo\tpath\nP\tproject\tThe project\t-\tprojects/P\nI\ttask\tAn item\tgithub.com/me/r\tprojects/P/items/I\nJ\ttask\tGone\tgithub.com/me/gone\t../../etc\n' > $w/items.tsv
+printf -- '---\nid: I\ntype: task\nstatus: open # comment\nparent: P\nrepo: github.com/me/r\n---\n# I\n\n```mermaid\nflowchart LR\n  a --> b\n```\n' > $w/projects/P/items/I/I.md
+printf '# P\n\n- [I](items/I/I.md)\n' > $w/projects/P/P.md
+echo notes > $w/projects/P/items/I/notes.md
+ARTIFACTS_PORT=18765 artifacts serve 2>/dev/null &
+for _ in $(seq 20); do curl -s -o /dev/null localhost:18765 && break; sleep 0.25; done
+get() { curl -s -o /dev/null -w '%{http_code} %{content_type}' "localhost:18765$1"; }
+ok "Markdown rendered" eval 'curl -s localhost:18765/p/notes.md | grep -q "<h1 id=\"title\">Title</h1>"'
+ok "code highlighted" eval 'curl -s localhost:18765/p/notes.md | grep -q codehilite'
+ok "?raw: the source" test "$(get '/p/notes.md?raw')" = '200 text/plain; charset=utf-8'
+ok "scripts as text" test "$(get /p/s.py)" = '200 text/plain; charset=utf-8'
+ok "hidden file refused" test "$(get /p/.env)" = '404 text/html;charset=utf-8'
+ok "hidden dir refused" test "$(get /p/.git/)" = '404 text/html;charset=utf-8'
+ok "symlink out of ~/Software refused" test "$(get /p/leak)" = '404 text/html;charset=utf-8'
+no "listing hides dotfiles" eval 'curl -s localhost:18765/p/ | grep -q "\.env"'
+page() { curl -s "localhost:18765$1"; }
+ok "wiki lists its items" eval 'page /w/ | grep -q "<a href=\"/w/projects/P/items/I/I.md\">An item</a>"'
+ok "item's repo linked" eval 'page /w/ | grep -q "<a href=\"/github.com/me/r/\">"'
+ok "item's other pages linked" eval 'page /w/ | grep -q "items/I/notes.md\">notes<"'
+ok "uncloned repo marked" eval 'page /w/ | grep -q "github.com/me/gone, not cloned"'
+no "path out of the wiki not linked" eval 'page /w/ | grep -q "etc/J.md"'
+ok "frontmatter as a header" eval 'page /w/projects/P/items/I/I.md | grep -q "<b>status</b> open</span><span><b>parent</b> <a href=\"/w/projects/P/P.md\">P</a>"'
+no "frontmatter not in the body" eval 'page /w/projects/P/items/I/I.md | grep -q "id: I"'
+ok "diagram for mermaid" eval 'page /w/projects/P/items/I/I.md | grep -q "<pre class=\"mermaid\">flowchart LR"'
+ok "mermaid served" test "$(get /.artifacts/mermaid.min.js)" = '200 text/javascript; charset=utf-8'
+ok "backlinks" eval 'page /w/projects/P/items/I/I.md | grep -q "Linked from <a href=\"/w/projects/P/P.md\">"'
+ok "front page" eval 'page / | grep -q "/.artifacts/api/recent"'
+ok "?ls lists ~/Software" eval 'page "/?ls" | grep -q "href=\"p/\""'
+ok "recent files" eval 'page /.artifacts/api/recent | grep -q "\"url\":\"/p/notes.md\",\"name\":\"notes.md\",\"project\":\"p\",\"kind\":\"md\""'
+no "recent: no hidden files" eval 'page /.artifacts/api/recent | grep -q "\.env"'
+no "recent: no link out" eval 'page /.artifacts/api/recent | grep -q "/p/leak"'
+ok "wikis" eval 'page /.artifacts/api/wikis | grep -q "\"id\":\"I\",\"type\":\"task\",\"title\":\"An item\",\"depth\":1,\"repo\":\"github.com/me/r\",\"cloned\":true"'
+ok "projects: ghq repos" eval 'page /.artifacts/api/recent | grep -q "\"projects\":\[\"github.com/me/r\"\]"'
+ok "one project's files" eval 'page "/.artifacts/api/recent?project=p" | grep -q "\"url\":\"/p/notes.md\""'
+ok "no project out of ~/Software" test "$(get '/.artifacts/api/recent?project=../..')" = '404 text/html;charset=utf-8'
+ok "font served" test "$(get /.artifacts/fonts/departure-mono.woff2)" = '200 font/woff2'
+ok "nothing else under /.artifacts" test "$(get /.artifacts/fonts/../index.html)" = '404 text/html;charset=utf-8'
+ok "?raw: HTML source" test "$(get '/p/r.html?raw')" = '200 text/plain; charset=utf-8'
+ok "url" eval '[[ $(artifacts url ~/Software/p/notes.md) =~ ^http://[0-9.]+:8765/p/notes.md$ ]]'
+no "url outside ~/Software" artifacts url /etc/passwd
+kill %1
+
+step "uninstall"
+./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
+no "unlinked" test -e ~/.local/bin/artifacts
+no "rule unlinked" test -e ~/.claude/rules/dotfiles-artifacts.md
+no "mermaid removed" test -e ~/.local/share/artifacts
