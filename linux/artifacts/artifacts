@@ -22,6 +22,7 @@ import re
 import socket
 import stat
 import sys
+import time
 import urllib.parse
 
 ROOT = os.path.realpath(os.path.expanduser('~/Software'))
@@ -73,11 +74,40 @@ def hidden(rel):
     return any(p.startswith('.') for p in rel.split('/') if p)
 
 
+LINKED = (-60.0, {})
+
+
+def linked():
+    """Repos that live out of ~/Software, linked in at a repo's place (git/<name>, host/owner/<name>), such as a
+    game addon that must stay in the game's folder: {its real folder: the link}. Only a link to a git repo counts;
+    any other link out of ~/Software is never served."""
+    global LINKED
+    if time.monotonic() - LINKED[0] > 10:  # asked per file in a listing: look again every 10 s at most
+        links = glob.glob(os.path.join(ROOT, 'git', '*')) + glob.glob(os.path.join(ROOT, '*.*', '*', '*'))
+        LINKED = (time.monotonic(), {os.path.realpath(p): p for p in links
+                                     if os.path.islink(p) and os.path.exists(os.path.join(p, '.git'))})
+    return LINKED[1]
+
+
+def base(path):
+    """Where path is served from: ~/Software, or a linked repo's real folder. None: it isn't served."""
+    p = os.path.realpath(path)
+    if (p + '/').startswith(ROOT + '/'):
+        return ROOT
+    return next((t for t in linked() if (p + '/').startswith(t + '/')), None)
+
+
+def served(path):
+    return base(path) is not None
+
+
 def private(path):
     """Kept from other users (a file without o+r, as chmod 600; a folder without o+x): credentials such as a
     kubeconfig. Never served, listed or linked, whatever is in it."""
-    p = os.path.realpath(path)
-    while (p + '/').startswith(ROOT + '/') and p != ROOT:
+    p, top = os.path.realpath(path), base(path)
+    if top is None:
+        return True
+    while (p + '/').startswith(top + '/') and p != top:
         try:
             m = os.stat(p).st_mode
         except OSError:
@@ -101,7 +131,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rel == '/.artifacts/api/recent':
             proj = urllib.parse.parse_qs(url.query).get('project', [None])[0]
             top = os.path.join(ROOT, proj) if proj else ROOT
-            if proj and (hidden(proj) or not inside(top, ROOT) or not os.path.isdir(top) or private(top)):
+            if proj and (hidden(proj) or not served(top) or not os.path.isdir(top) or private(top)):
                 self.send_error(404)
                 return None
             return self.json(recent(top, 3000) if proj else dict(recent(), projects=projects()))
@@ -112,8 +142,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rel == '/' and url.query != 'ls':
             return self.asset(os.path.join(UI, 'index.html'), 'text/html; charset=utf-8', cache=False)
         path = self.translate_path(self.path)
-        # no hidden or private paths, and nothing a symlink takes outside ~/Software
-        if hidden(rel) or not (os.path.realpath(path) + '/').startswith(ROOT + '/') or private(path):
+        # no hidden or private paths, and nothing a symlink takes outside ~/Software but a linked repo
+        if hidden(rel) or not served(path) or private(path):
             self.send_error(404)
             return None
         if path.endswith('.md') and os.path.isfile(path) and url.query != 'raw':
@@ -255,7 +285,7 @@ def items(wiki):
 
 def repo_link(repo):
     p = os.path.join(ROOT, repo)
-    if repo in ('', '-') or hidden(repo) or not inside(p, ROOT):
+    if repo in ('', '-') or hidden(repo) or not served(p):
         return ''
     if os.path.isdir(p):
         return f'<a href="{href(p)}/">{html.escape(repo)}</a>'
@@ -328,7 +358,8 @@ def recent(top=ROOT, limit=RECENT):
     first lines when they're text.
     shortcut: walks the whole tree per request (0.1 s for 8,000 files); keep a watcher's index if it gets slow."""
     found = []
-    for d, dirs, files in os.walk(top):
+    tops = [top] + (list(linked().values()) if top == ROOT else [])  # os.walk doesn't follow links: the linked repos
+    for d, dirs, files in (w for t in tops for w in os.walk(t)):
         dirs[:] = [x for x in dirs if not x.startswith('.') and x not in SKIP
                    and os.stat(os.path.join(d, x)).st_mode & stat.S_IXOTH]
         for n in files:
@@ -346,7 +377,7 @@ def recent(top=ROOT, limit=RECENT):
     for mtime, size, path, kind in sorted(found, reverse=True):
         if len(files) == limit:
             break
-        if not inside(path, ROOT):
+        if not served(path):
             continue
         rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
         f = {'url': href(path), 'name': os.path.basename(path), 'project': project(rel), 'kind': kind,
@@ -359,10 +390,10 @@ def recent(top=ROOT, limit=RECENT):
 
 
 def projects():
-    """ghq's repos (host/owner/repo, git/name). Links out of ~/Software are left out, as everywhere."""
+    """ghq's repos (host/owner/repo, git/name). Links out of ~/Software are left out, but for linked repos."""
     return [os.path.relpath(d, ROOT).replace(os.sep, '/')
             for d in sorted(glob.glob(os.path.join(ROOT, '*.*', '*', '*')) + glob.glob(os.path.join(ROOT, 'git', '*')))
-            if os.path.isdir(d) and inside(d, ROOT) and not hidden(os.path.relpath(d, ROOT)) and not private(d)]
+            if os.path.isdir(d) and served(d) and not hidden(os.path.relpath(d, ROOT)) and not private(d)]
 
 
 def wikis():
@@ -378,7 +409,7 @@ def wikis():
         for r in items(wiki):
             d = os.path.dirname(r['page']) if r['page'] else None
             repo = os.path.join(ROOT, r['repo'])
-            ok = r['repo'] not in ('', '-') and not hidden(r['repo']) and inside(repo, ROOT)
+            ok = r['repo'] not in ('', '-') and not hidden(r['repo']) and served(repo)
             rows.append({'id': r['id'], 'type': r['type'], 'title': r['title'], 'depth': r['path'].count('/items/'),
                          'repo': r['repo'] if ok else None, 'cloned': ok and os.path.isdir(repo),
                          'page': href(r['page']) if r['page'] else None,
@@ -414,6 +445,9 @@ def lan_ip():
 
 def url(arg):
     path = os.path.realpath(arg)
+    for t, link in linked().items():  # a file in a linked repo: its address through the link
+        if (path + '/').startswith(t + '/'):
+            path = link + path[len(t):]
     if not (path + '/').startswith(ROOT + '/'):
         sys.exit(f'artifacts: {arg} is not under {ROOT}')
     rel = os.path.relpath(path, ROOT).replace(os.sep, '/')

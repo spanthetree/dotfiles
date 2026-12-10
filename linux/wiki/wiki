@@ -17,6 +17,7 @@ tools/gen.py, that regenerates items.tsv after a change, otherwise this script e
 """
 import datetime
 import fnmatch
+import glob
 import json
 import os
 import re
@@ -145,6 +146,9 @@ def repo_of(path):
     if not os.path.exists(p):  # removed already (rmproject): a ghq path, or where one was
         rel = os.path.relpath(p, GHQ) if (p + '/').startswith(GHQ + '/') else path
         return rel.strip('/') if re.fullmatch(r'[^/.][^/]*(/[^/]+)+', rel.strip('/')) else None
+    for t, link in linked().items():  # in a linked repo's real folder (a session's cwd is resolved): via the link
+        if (p + '/').startswith(t + '/'):
+            p = link + p[len(t):]
     d = p if os.path.isdir(p) else os.path.dirname(p)
     while (d + '/').startswith(GHQ + '/'):
         g = os.path.join(d, '.git')
@@ -157,6 +161,13 @@ def repo_of(path):
             return os.path.relpath(d, GHQ)
         d = os.path.dirname(d)
     return None
+
+
+def linked():
+    """Repos that live out of ~/Software, linked in at a repo's place (git/<name>, host/owner/<name>), such as a game
+    addon that must stay in the game's folder: {its real folder: the link}."""
+    links = glob.glob(os.path.join(GHQ, 'git', '*')) + glob.glob(os.path.join(GHQ, '*.*', '*', '*'))
+    return {os.path.realpath(p): p for p in links if os.path.islink(p) and os.path.exists(os.path.join(p, '.git'))}
 
 
 def ghq_repos():

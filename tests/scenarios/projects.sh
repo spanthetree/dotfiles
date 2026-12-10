@@ -191,6 +191,9 @@ ok "wiki of <path>: the item, and what a session should do" eval "PATH=/tmp/wbin
 git -C "$S/git/Legacy" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$S/git/Legacy" worktree add -q --detach .claude/worktrees/rc  # where Remote Control puts a session
 ok "  from a worktree: its main repo's" eval "PATH=/tmp/wbin:\$PATH wiki of '$S/git/Legacy/.claude/worktrees/rc' | grep -q 'tracked as legacy'"
+mkdir -p /tmp/addon && git -C /tmp/addon init -q && ln -s /tmp/addon "$S/git/Addon"  # a repo that lives elsewhere
+PATH=/tmp/wbin:$PATH wiki add "$S/git/Addon" >/dev/null
+ok "  from a linked repo's real folder (a session's cwd): the link's" eval "PATH=/tmp/wbin:\$PATH wiki of /tmp/addon | grep -q 'tracked as addon'"
 command rm -f /tmp/fzf-in; zk 'workon >/dev/null 2>&1'
 ok "workon offers the routed wiki's items, with no PROJECT_WIKIS" grep -q 'newfolder  project  newfolder  (notes2)' /tmp/fzf-in
 

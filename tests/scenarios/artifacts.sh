@@ -23,6 +23,8 @@ echo 'print(1)' > ~/Software/p/s.py
 echo '<h1>r</h1>' > ~/Software/p/r.html
 echo SECRET=1 > ~/Software/p/.env
 ln -s /etc/passwd ~/Software/p/leak
+mkdir -p /tmp/addon/.git /tmp/notrepo ~/Software/git && echo '# A' > /tmp/addon/a.md && echo x > /tmp/notrepo/n.txt
+ln -s /tmp/addon ~/Software/git/addon; ln -s /tmp/notrepo ~/Software/git/notrepo  # a repo kept elsewhere; not a repo
 echo 'token: x' > ~/Software/p/creds.yaml && chmod 600 ~/Software/p/creds.yaml  # as a kubeconfig
 mkdir ~/Software/p/cache && echo a > ~/Software/p/cache/c.txt && chmod 750 ~/Software/p/cache
 # a project wiki: items.tsv, an item page with frontmatter and a diagram, a page linking to it
@@ -41,6 +43,8 @@ ok "scripts as text" test "$(get /p/s.py)" = '200 text/plain; charset=utf-8'
 ok "hidden file refused" test "$(get /p/.env)" = '404 text/html;charset=utf-8'
 ok "hidden dir refused" test "$(get /p/.git/)" = '404 text/html;charset=utf-8'
 ok "symlink out of ~/Software refused" test "$(get /p/leak)" = '404 text/html;charset=utf-8'
+ok "linked repo (git/<name> to a repo elsewhere) served" test "$(get /git/addon/a.md)" = '200 text/html; charset=utf-8'
+ok "  a linked folder that isn't a repo isn't" test "$(get /git/notrepo/n.txt)" = '404 text/html;charset=utf-8'
 ok "private file (chmod 600) refused" test "$(get /p/creds.yaml)" = '404 text/html;charset=utf-8'
 ok "  in a private folder too" test "$(get /p/cache/c.txt)" = '404 text/html;charset=utf-8'
 no "  neither listed" eval 'page /p/ | grep -qE "creds|cache"'
@@ -61,9 +65,10 @@ ok "?ls lists ~/Software" eval 'page "/?ls" | grep -q "href=\"p/\""'
 ok "recent files" eval 'page /.artifacts/api/recent | grep -q "\"url\":\"/p/notes.md\",\"name\":\"notes.md\",\"project\":\"p\",\"kind\":\"md\""'
 no "recent: no hidden files" eval 'page /.artifacts/api/recent | grep -q "\.env"'
 no "recent: no link out" eval 'page /.artifacts/api/recent | grep -q "/p/leak"'
+ok "recent: linked repos' files" eval 'page /.artifacts/api/recent | grep -q "/git/addon/a.md"'
 no "recent: nothing private" eval 'page /.artifacts/api/recent | grep -qE "creds|/cache/"'
 ok "wikis" eval 'page /.artifacts/api/wikis | grep -q "\"id\":\"I\",\"type\":\"task\",\"title\":\"An item\",\"depth\":1,\"repo\":\"github.com/me/r\",\"cloned\":true"'
-ok "projects: ghq repos" eval 'page /.artifacts/api/recent | grep -q "\"projects\":\[\"github.com/me/r\"\]"'
+ok "projects: ghq repos, linked ones too" eval 'page /.artifacts/api/recent | grep -q "\"projects\":\[\"git/addon\",\"github.com/me/r\"\]"'
 ok "one project's files" eval 'page "/.artifacts/api/recent?project=p" | grep -q "\"url\":\"/p/notes.md\""'
 ok "no project out of ~/Software" test "$(get '/.artifacts/api/recent?project=../..')" = '404 text/html;charset=utf-8'
 ok "font served" test "$(get /.artifacts/fonts/departure-mono.woff2)" = '200 font/woff2'
@@ -72,6 +77,7 @@ ok "?raw: HTML source" test "$(get '/p/r.html?raw')" = '200 text/plain; charset=
 ok "url" eval '[[ $(artifacts url ~/Software/p/notes.md) =~ ^http://[0-9.]+:8765/p/notes.md$ ]]'
 no "url outside ~/Software" artifacts url /etc/passwd
 no "url of a private file" artifacts url ~/Software/p/creds.yaml
+ok "url of a file in a linked repo's real folder: through the link" eval 'artifacts url /tmp/addon/a.md | grep -q "/git/addon/a.md$"'
 kill %1
 
 step "uninstall"

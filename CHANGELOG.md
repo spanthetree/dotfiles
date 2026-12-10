@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.9.0] - 2026-12-11
+
+### Added
+
+- Linked repos: a symlink in a repo's place under `~/Software` (`git/<name>`, `host/owner/<name>`) to a git repo kept elsewhere, such as a game addon in the game's folder, is served by `artifacts` (its files, recent list and projects) and tracked by `wiki`, including Claude Code sessions started in its real folder. Other symlinks out of `~/Software` are still never served.
+
 ## [7.8.2] - 2026-12-11
 
 ### Fixed
@@ -486,6 +492,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.9.0]: https://github.com/spanthetree/dotfiles/compare/v7.8.2...v7.9.0
 [7.8.2]: https://github.com/spanthetree/dotfiles/compare/v7.8.1...v7.8.2
 [7.8.1]: https://github.com/spanthetree/dotfiles/compare/v7.8.0...v7.8.1
 [7.8.0]: https://github.com/spanthetree/dotfiles/compare/v7.7.1...v7.8.0
