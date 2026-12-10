@@ -4,9 +4,16 @@
 step "install"
 pick python3-markdown mermaid-js
 ./install.cmd --no-fx </dev/null
-ok "artifacts linked" test -x ~/.local/bin/artifacts
-ok "unit linked" test -L ~/.config/systemd/user/artifacts.service
-ok "Claude rule linked" test -L ~/.claude/rules/dotfiles-artifacts.md
+# WSL only (link_skip). A container on a WSL host still reports WSL, so both ways get run somewhere: here and in CI
+if grep -qi microsoft /proc/version; then
+  ok "artifacts linked" test -x ~/.local/bin/artifacts
+  ok "unit linked" test -L ~/.config/systemd/user/artifacts.service
+  ok "Claude rule linked" test -L ~/.claude/rules/dotfiles-artifacts.md
+else
+  no "not WSL: not linked" test -e ~/.local/bin/artifacts
+  no "  nor the unit" test -e ~/.config/systemd/user/artifacts.service
+  ln -s /d/linux/artifacts/artifacts ~/.local/bin/artifacts  # the server itself is the same anywhere: test it
+fi
 ok "mermaid downloaded" test -s ~/.local/share/artifacts/mermaid.min.js
 
 step "serving"

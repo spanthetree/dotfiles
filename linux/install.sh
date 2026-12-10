@@ -369,6 +369,7 @@ uninstall_artifacts() {  # before the links go: systemd needs the unit file to d
   if is_wsl && have powershell.exe && [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
     artifacts_fw -Remove && log "artifacts: firewall rule removed"
   fi
+  return 0  # off WSL the test above is false: set -e would end the uninstall
 }
 
 # git: delta as pager via an include, so ~/.gitconfig (identity, credentials) stays per machine

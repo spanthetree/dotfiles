@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.7.1] - 2026-12-11
+
+### Fixed
+
+- `install.cmd --uninstall` stopped partway on machines other than WSL: removing the artifacts server failed there.
+- The artifacts test no longer expects the WSL-only links on other machines (CI).
+
 ## [7.7.0] - 2026-12-11
 
 ### Added
@@ -459,6 +466,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.7.1]: https://github.com/spanthetree/dotfiles/compare/v7.7.0...v7.7.1
 [7.7.0]: https://github.com/spanthetree/dotfiles/compare/v7.6.0...v7.7.0
 [7.6.0]: https://github.com/spanthetree/dotfiles/compare/v7.5.1...v7.6.0
 [7.5.1]: https://github.com/spanthetree/dotfiles/compare/v7.5.0...v7.5.1
