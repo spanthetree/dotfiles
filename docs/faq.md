@@ -74,6 +74,14 @@ A project wiki is a markdown repo of your own, cloned under `~/Software` like an
 ~/Software/github.com/<you>/wiki      github.com/<you>/* git/notes
 ~/Software/git.example.com/team/wiki  git.example.com/*
 ```
+To set it up on a machine, new or existing (once per machine):
+1. Update dotfiles: `git -C ~/dotfiles pull`.
+2. Clone each wiki under `~/Software` (`getproject`), if it isn't there yet.
+3. Write `~/.config/dotfiles/wikis`: one line per wiki on this machine, with the repos it takes. Keep work repos out of a personal wiki's patterns: list `git/<name>` repos one by one rather than `git/*` when both kinds live there.
+4. In each wiki with a `tools/gen.py`, make it leave out removed items, where it builds `items.tsv` (once per wiki, not per machine): `rows = sorted((p for p in all_pages if p[0].get('status') != 'removed'), key=...)`. Add `removed` to the statuses its `CLAUDE.md` lists.
+5. Run the installer (`~/dotfiles/install.cmd`; `--no-packages` is enough): it links `wiki`, adds the Claude Code hooks, then `wiki sync` gives every routed repo a project stub. Review the stubs in the wiki and commit them.
+
+Claude Code sessions started before step 5 don't have the hooks; new ones do.
 - A repo you make or clone (`mkproject`, `getproject`, `addproject`) gets a project page in its wiki: a stub with a `<!-- wiki add: not read yet -->` line, which the first Claude Code session on it fills in. `workon` adds repos that got there some other way (`wiki sync`, in the background). Wikis themselves are never added.
 - `rmproject` marks the project `status: removed`: its pages stay, but it leaves `items.tsv`, so `workon` no longer offers it. Making or cloning the repo again brings it back.
 - The installer adds Claude Code hooks to `~/.claude/settings.json` when you have a wiki, and the wikis' folders to its `additionalDirectories`. A session that starts in a tracked repo, or whose prompt names one (a path, an item id, a repo name), is told to do the wiki's `start`, keep the item's pages current, and write its `handoff` at the end. A session that ends with work done but no handoff gets one from a headless `claude -p` run over its transcript (log: `~/.local/state/dotfiles/wiki-backstop.log`).
