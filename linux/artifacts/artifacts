@@ -7,7 +7,8 @@
 The front page (/) shows recent files by project, and the project wikis; /?ls lists ~/Software instead. Markdown
 is rendered (?raw for the source of it or of HTML), text and scripts show as plain text. Hidden paths (.env, .git,
 ...) are never served: the page's own files and JSON are under /.artifacts/, which no file in ~/Software can be.
-Port: $ARTIFACTS_PORT, default 8765.
+Port: $ARTIFACTS_PORT, default 8765. Behind a proxy with its own name (HTTPS on a local domain), put its base address
+in ~/.config/dotfiles/artifacts-url (per machine), such as https://artifacts.home.example: `artifacts url` prints that.
 
 Project wikis (a folder under ~/Software with an items.tsv at its root, see docs/faq.md): the wiki's folder lists its
 items above its files, and its pages show their frontmatter as a header line, mermaid diagrams (with the local
@@ -27,6 +28,7 @@ import urllib.parse
 
 ROOT = os.path.realpath(os.path.expanduser('~/Software'))
 PORT = int(os.environ.get('ARTIFACTS_PORT', '8765'))
+BASE_FILE = os.path.expanduser('~/.config/dotfiles/artifacts-url')  # per machine: the address behind a proxy
 MERMAID_JS = os.path.expanduser('~/.local/share/artifacts/mermaid.min.js')  # packages.yaml: mermaid-js
 MERMAID_URL = '/.artifacts/mermaid.min.js'  # a hidden path, so it can't hide a file in ~/Software
 UI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'ui')  # the front page and its fonts, in the repo
@@ -456,7 +458,11 @@ def url(arg):
         sys.exit(f'artifacts: {arg} is hidden (a part of its path starts with "."), so it is not served')
     if private(path):
         sys.exit(f'artifacts: {arg} is private (others can\'t read it), so it is not served')
-    return f'http://{lan_ip()}:{PORT}/{urllib.parse.quote(rel)}'
+    base = ''
+    if os.path.isfile(BASE_FILE):
+        with open(BASE_FILE, encoding='utf-8') as f:
+            base = f.read().strip().rstrip('/')
+    return f"{base or f'http://{lan_ip()}:{PORT}'}/{urllib.parse.quote(rel)}"
 
 
 def main(argv):

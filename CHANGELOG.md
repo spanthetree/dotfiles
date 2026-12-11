@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [7.10.0] - 2026-12-11
+
+### Added
+
+- `artifacts url` prints the address of a reverse proxy in front of the server (HTTPS on your own domain) when `~/.config/dotfiles/artifacts-url` holds its base address, such as `https://artifacts.home.example`. Per machine; the repo names no domain.
+
 ## [7.9.0] - 2026-12-11
 
 ### Added
@@ -492,6 +498,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[7.10.0]: https://github.com/spanthetree/dotfiles/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/spanthetree/dotfiles/compare/v7.8.2...v7.9.0
 [7.8.2]: https://github.com/spanthetree/dotfiles/compare/v7.8.1...v7.8.2
 [7.8.1]: https://github.com/spanthetree/dotfiles/compare/v7.8.0...v7.8.1

@@ -78,6 +78,9 @@ ok "url" eval '[[ $(artifacts url ~/Software/p/notes.md) =~ ^http://[0-9.]+:8765
 no "url outside ~/Software" artifacts url /etc/passwd
 no "url of a private file" artifacts url ~/Software/p/creds.yaml
 ok "url of a file in a linked repo's real folder: through the link" eval 'artifacts url /tmp/addon/a.md | grep -q "/git/addon/a.md$"'
+mkdir -p ~/.config/dotfiles && echo 'https://artifacts.home.example/' > ~/.config/dotfiles/artifacts-url  # behind a proxy (per machine)
+ok "url: the proxy's address when set" test "$(artifacts url ~/Software/p/notes.md)" = https://artifacts.home.example/p/notes.md
+command rm -f ~/.config/dotfiles/artifacts-url
 kill %1
 
 step "uninstall"
