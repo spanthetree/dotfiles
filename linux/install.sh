@@ -343,8 +343,10 @@ configure_wsl() {
 }
 
 # artifacts (linux/artifacts): a user service serving ~/Software on port 8765, so files Claude sessions make there
-# open on other machines. On WSL only: windows/artifacts-firewall.ps1 lets it through the Hyper-V firewall, on
-# private networks only, from an elevated PowerShell (a UAC prompt, once).
+# open in a browser. Other machines reach it only when ~/.config/dotfiles/artifacts (per machine) has a line
+# firewall=open: then, on WSL, windows/artifacts-firewall.ps1 lets it through the Hyper-V firewall, on private
+# networks only, from an elevated PowerShell (a UAC prompt, once). Without it, a rule left from before is taken out.
+artifacts_open() { grep -qE '^[[:space:]]*firewall[[:space:]]*=[[:space:]]*open[[:space:]]*(#.*)?$' "$HOME/.config/dotfiles/artifacts" 2>/dev/null; }
 ARTIFACTS_FW="Get-NetFirewallHyperVRule -Name dotfiles-artifacts -ErrorAction SilentlyContinue"
 artifacts_fw() {  # artifacts_fw [-Remove]: run windows/artifacts-firewall.ps1 elevated, and wait for it
   local ps; ps=$(wslpath -w "$DOT/windows/artifacts-firewall.ps1")
@@ -354,7 +356,15 @@ configure_artifacts() {
   [[ -z $(link_skip .config/systemd/user/artifacts.service) ]] && systemctl --user show-environment >/dev/null 2>&1 || return 0
   systemctl --user daemon-reload
   systemctl --user enable -q artifacts.service && systemctl --user restart artifacts.service  # restart: a new script
-  log "artifacts: serving ~/Software on port 8765 (artifacts url <file> prints its address)"
+  if ! artifacts_open; then
+    log "artifacts: serving ~/Software on port 8765, firewall closed: this machine only (artifacts url <file> prints its address)"
+    if have powershell.exe && [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
+      log "artifacts: removing the Hyper-V firewall rule, no longer needed (accept the UAC prompt)"
+      artifacts_fw -Remove
+    fi
+    return 0
+  fi
+  log "artifacts: serving ~/Software on port 8765, firewall open on private networks (artifacts url <file> prints its address)"
   have powershell.exe || return 0
   if [[ -z $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
     log "artifacts: allowing port 8765 through the Hyper-V firewall (private networks; accept the UAC prompt)"

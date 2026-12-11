@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.0.0] - 2026-12-11
+
+### Changed
+
+- artifacts: the installer no longer opens its port to other machines everywhere. It opens the Hyper-V firewall (private networks only) only on a machine whose `~/.config/dotfiles/artifacts` has a line `firewall=open`, and takes out a rule left from before on the others, so by default only this PC reaches the server. The server still listens on every interface. `artifacts url` prints `127.0.0.1` while the port is closed, the LAN address once it's open (a proxy's address from `artifacts-url` still comes first).
+
+### Upgrading
+
+- On a machine other devices should still reach: `mkdir -p ~/.config/dotfiles && echo firewall=open >> ~/.config/dotfiles/artifacts` before re-running `install.cmd`, or the re-run removes the firewall rule.
+
 ## [7.10.0] - 2026-12-11
 
 ### Added
@@ -498,6 +508,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.0.0]: https://github.com/spanthetree/dotfiles/compare/v7.10.0...v8.0.0
 [7.10.0]: https://github.com/spanthetree/dotfiles/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/spanthetree/dotfiles/compare/v7.8.2...v7.9.0
 [7.8.2]: https://github.com/spanthetree/dotfiles/compare/v7.8.1...v7.8.2

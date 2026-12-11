@@ -1,6 +1,6 @@
 # Serves ~/Software on port 8765 (linux/artifacts/artifacts). Installed and enabled on WSL by linux/install.sh.
 [Unit]
-Description=Browse ~/Software over HTTP from other machines
+Description=Browse ~/Software over HTTP (other machines too where the installer opened the firewall)
 
 [Service]
 ExecStart=%h/.local/bin/artifacts serve

@@ -60,7 +60,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/artifacts/ui/` | the front page (`index.html`: recent files by project, and the project wikis; plain JS, no build) and its font, Departure Mono (OFL), read in place from the repo |
 | `linux/artifacts/artifacts.service` | `~/.config/systemd/user/artifacts.service`: runs it (enabled by the installer) |
 | `linux/artifacts/claude-rule.md` | `~/.claude/rules/dotfiles-artifacts.md`: tells Claude Code sessions to print that address for viewable files |
-| `windows/artifacts-firewall.ps1` | lets port 8765 through the Hyper-V firewall to WSL, on private networks only (run elevated by the installer) |
+| `windows/artifacts-firewall.ps1` | lets port 8765 through the Hyper-V firewall to WSL, on private networks only (run elevated by the installer, only where `~/.config/dotfiles/artifacts` has `firewall=open`) |
 | `tests/securecrt/` | sample SecureCRT sessions (fake hosts) for `tests/run.sh securecrt` |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
 | `linux/tls-env.sh` | sourced by zshenv and the installer: on a TLS-inspecting network (once the installer added its certificates), points tools with their own certificate list at the system's |

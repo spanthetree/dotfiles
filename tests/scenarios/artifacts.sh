@@ -74,14 +74,17 @@ ok "no project out of ~/Software" test "$(get '/.artifacts/api/recent?project=..
 ok "font served" test "$(get /.artifacts/fonts/departure-mono.woff2)" = '200 font/woff2'
 ok "nothing else under /.artifacts" test "$(get /.artifacts/fonts/../index.html)" = '404 text/html;charset=utf-8'
 ok "?raw: HTML source" test "$(get '/p/r.html?raw')" = '200 text/plain; charset=utf-8'
-ok "url" eval '[[ $(artifacts url ~/Software/p/notes.md) =~ ^http://[0-9.]+:8765/p/notes.md$ ]]'
+ok "url: this machine by default" test "$(artifacts url ~/Software/p/notes.md)" = http://127.0.0.1:8765/p/notes.md
 no "url outside ~/Software" artifacts url /etc/passwd
 no "url of a private file" artifacts url ~/Software/p/creds.yaml
 ok "url of a file in a linked repo's real folder: through the link" eval 'artifacts url /tmp/addon/a.md | grep -q "/git/addon/a.md$"'
 mkdir -p ~/.config/dotfiles && echo 'https://artifacts.home.example/' > ~/.config/dotfiles/artifacts-url  # behind a proxy (per machine)
 ok "url: the proxy's address when set" test "$(artifacts url ~/Software/p/notes.md)" = https://artifacts.home.example/p/notes.md
 command rm -f ~/.config/dotfiles/artifacts-url
-kill %1
+kill %1; wait %1 2>/dev/null || true
+mkdir -p ~/.config/dotfiles && printf 'firewall = open  # other machines too\n' > ~/.config/dotfiles/artifacts
+ok "url with firewall=open: the LAN address" eval '[[ $(artifacts url ~/Software/p/notes.md) =~ ^http://[0-9.]+:8765/p/notes.md$ ]]'
+command rm ~/.config/dotfiles/artifacts
 
 step "uninstall"
 ./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
