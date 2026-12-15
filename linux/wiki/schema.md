@@ -87,12 +87,13 @@ The pattern's three operations, then the ones for tracking work.
 - **query <question>:** read `index.md` first, then the pages it points to; answer with links to the pages used.
   The answer can be a page, a comparison table, a mermaid or animated SVG diagram, or an artifact snapshot. If it's
   worth keeping, file it back as a concept, decision or overview change, add it to the index, and log it, so
-  explorations compound.
+  explorations compound. An artifact snapshot is always filed, like any other artifact (see Rules: artifacts).
 - **lint:** a health check, run periodically or on request. Run `python3 -I tools/gen.py` first (it lists pages
   missing from the index). Then look for:
   - contradictions between pages, and claims a newer source (a newer release, say) has superseded;
   - orphans (no inbound links) and broken links;
-  - artifacts filed in `raw/` whose source page lacks the claude.ai link to the original;
+  - artifacts filed in `raw/` whose source page lacks the claude.ai link to the original, and claude.ai artifact
+    links anywhere in the wiki (the log included) with no raw copy, source page or index line;
   - concepts, entities or systems mentioned on several pages without a page of their own, and missing
     cross-references;
   - items whose status or `updated` is stale against their tracker or the repo, and repos in `ghq list` the wiki
@@ -121,11 +122,24 @@ The pattern's three operations, then the ones for tracking work.
   motion is the point (a flow, a sequence), draw a self-contained animated `.svg` beside the page instead (CSS or SMIL
   animation, its own background and colours, no scripts, `prefers-reduced-motion` respected) and embed it with
   `![what it shows](name.svg)` plus a one-line caption; never inline `<svg>` (GitHub strips it). The wiki's own pages
-  are Markdown, never HTML. A rich page a project produced (a published design spec, say) is filed whole as a raw
-  source under `raw/<project-id>/assets/<date>-<name>/`, with its media beside it, and linked from the project page;
-  other artifacts are snapshots made on request, linked from log.md. Every artifact in the wiki, filed or made, keeps
-  its claude.ai link to the original beside it: on its source page and on any page that links its copy, so a reader
-  can always open the live one. An optional MkDocs site builds to the ignored `site/`.
+  are Markdown, never HTML. An optional MkDocs site builds to the ignored `site/`.
+- **Artifacts:** every claude.ai artifact the wiki holds, received or made (a snapshot made on request too), is
+  filed like any other source, in the same change that publishes or cites it, so it can be found by `rg`, from
+  the index and in the artifacts UI like any other document:
+  1. its HTML as published, byte for byte, under `raw/<project-id>/assets/<date>-<name>/`, with its media beside it
+     (its `<title>` is the name the artifacts UI lists it by);
+  2. a source page, `sources/<date>-<name>.md`, whose `# ` heading names it, that links its raw copy, and whose first
+     claude.ai link is its own: the UI shows it as "open on claude.ai" on both the source page and the raw copy. A
+     page that files several artifacts links their raw copies in the same order as their claude.ai links. It gives
+     the version filed, who it was made for and who it is shared with, and the pages it feeds;
+  3. a line in the index's Sources, with the link;
+  4. the claude.ai link beside every mention of it on other pages (first mention per page), so a reader can always
+     open the live one; the log entry for the publish links the source page too.
+
+  When an artifact is republished, file the new version beside the old one (a new dated folder) or, for a small
+  edit, note the new version on its source page. Never leave an artifact reachable only from the log or the foot of
+  a page. Check it the way the owner looks for it: its name typed in the artifacts UI's filter, with the wiki
+  picked, lists the raw copy and its source page.
 - log.md is append-only, newest at the bottom, one entry per event:
   `## [YYYY-MM-DD] <ingest|sync|query|decision|handoff|lint> | <title>`. The prefix keeps it greppable:
   `grep '^## \[' log.md | tail -5` shows the last five.

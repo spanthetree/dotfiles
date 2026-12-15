@@ -2,6 +2,17 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.2.0] - 2026-12-16
+
+### Added
+
+- artifacts: a project wiki on the front page lists its other pages under its items: concepts, sources, decisions, entities, repos, docs, and the HTML filed in its `raw/` (artifacts, by their `<title>`), grouped. A source page, and the raw copy it links, get an "open on claude.ai" chip for the artifact's live page (the source page's first claude.ai link; several artifacts on one page pair with their raw copies in order).
+- Wiki schema: an **Artifacts** rule. Every claude.ai artifact a wiki holds, received or made (snapshots made on request too), is filed in the change that publishes or cites it: its HTML in `raw/<project-id>/assets/<date>-<name>/`, a source page with its link, version and sharing, an index line, and the link beside each mention. A republished artifact is filed again. `query` files every snapshot; `lint` looks for artifact links with no raw copy, source page or index line. Filing is checked by typing the artifact's name in the front page's filter.
+
+### Changed
+
+- artifacts: the front page's filter matches every word typed, and `-`, `_`, `/` and `.` count as spaces, so `network lab` finds `aws-network-lab`. Before, it matched the text as one substring, and a wiki's filter only searched its items.
+
 ## [8.1.1] - 2026-12-15
 
 ### Fixed
@@ -523,6 +534,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.2.0]: https://github.com/spanthetree/dotfiles/compare/v8.1.1...v8.2.0
 [8.1.1]: https://github.com/spanthetree/dotfiles/compare/v8.1.0...v8.1.1
 [8.1.0]: https://github.com/spanthetree/dotfiles/compare/v8.0.0...v8.1.0
 [8.0.0]: https://github.com/spanthetree/dotfiles/compare/v7.10.0...v8.0.0

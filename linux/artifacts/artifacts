@@ -12,9 +12,10 @@ port in the firewall (WSL: ~/.config/dotfiles/artifacts has a line firewall=open
 Behind a proxy with its own name (HTTPS on a local domain), put its base address in ~/.config/dotfiles/artifacts-url
 (per machine), such as https://artifacts.home.example: `artifacts url` prints that.
 
-Project wikis (a folder under ~/Software with an items.tsv at its root, see docs/faq.md): the wiki's folder lists its
-items above its files, and its pages show their frontmatter as a header line, mermaid diagrams (with the local
-mermaid.min.js from packages.yaml) and the pages that link to them.
+Project wikis (a folder under ~/Software with an items.tsv at its root, see docs/faq.md): the front page's Wikis list
+shows a wiki's items, then its other pages and the artifacts filed in its raw/ (by <title>), all in one filter that
+matches every word typed. The wiki's folder lists its items above its files, and its pages show their frontmatter as
+a header line, mermaid diagrams (with the local mermaid.min.js from packages.yaml) and the pages that link to them.
 """
 import glob
 import html
@@ -443,8 +444,64 @@ def wikis():
                          'pages': {n[:-3]: href(os.path.join(d, n)) for n in ('board.md', 'handoff.md', 'notes.md')
                                    if d and os.path.isfile(os.path.join(d, n))}})
         out.append({'name': os.path.basename(wiki), 'path': os.path.relpath(wiki, ROOT), 'url': href(wiki) + '/',
-                    'items': rows})
+                    'items': rows, 'docs': wiki_docs(wiki)})
     return {'wikis': out}
+
+
+ARTIFACT = re.compile(r'https://claude\.ai/artifact/[A-Za-z0-9]+')
+TITLE = re.compile(r'<title>(.*?)</title>', re.I | re.S)
+
+
+def raw_html(f):
+    """The HTML a source page's link stands for: the file, a folder's index.html, else the folder's .html files."""
+    if os.path.isdir(f):
+        index = os.path.join(f, 'index.html')
+        return [index] if os.path.isfile(index) else sorted(glob.glob(os.path.join(f, '*.html')))
+    return [f] if f.endswith('.html') else []
+
+
+def wiki_docs(wiki):
+    """The wiki's other pages, for the UI's filter: concepts, sources, entities, decisions, docs, and the HTML filed in
+    raw/ (artifacts among them), each with its title, its group and its claude.ai artifact: a source page's own link
+    (its first), and the raw copies it links (paired in order with its links when it files several artifacts).
+    Items' own pages (and their board, handoff, notes) are left out: the item rows carry them."""
+    skip = {r['page'] for r in items(wiki) if r['page']}
+    out, live = [], {}
+    for d, dirs, files in os.walk(wiki):
+        dirs[:] = sorted(x for x in dirs if not x.startswith('.') and x not in SKIP and x != 'site')
+        for n in sorted(files):
+            ext = os.path.splitext(n)[1].lower()
+            path = os.path.join(d, n)
+            rel = os.path.relpath(path, wiki).replace(os.sep, '/')
+            if ext not in ('.md', '.html') or n.startswith('.') or path in skip or private(path):
+                continue
+            if n in ('board.md', 'handoff.md', 'notes.md', 'CLAUDE.md') or (ext == '.html' and not rel.startswith('raw/')):
+                continue
+            with open(path, encoding='utf-8', errors='replace') as f:
+                text = f.read(1 << 18)
+            if ext == '.html':
+                m = TITLE.search(text)
+                title = html.unescape(m.group(1).strip()) if m else n
+            else:
+                meta, body = frontmatter(text)
+                h = re.search(r'^#\s+(.+)$', body, re.M)
+                title = meta.get('title', '').strip('"') or (h.group(1).strip() if h else n[:-3])
+            top = rel.split('/')[0] if '/' in rel else 'wiki'
+            group = 'decisions' if '/decisions/' in rel else 'artifacts' if ext == '.html' else top
+            links = list(dict.fromkeys(ARTIFACT.findall(text))) if group == 'sources' else []
+            own = links[:1]  # a source page gives its own link first
+            if own:  # the raw copies it links get a link too: in order when it files as many artifacts, else its own
+                raws = list(dict.fromkeys(r for target in LINK.findall(text)
+                                          for r in raw_html(os.path.realpath(os.path.join(d, target)))))
+                for i, r in enumerate(raws):
+                    live[r] = [links[i]] if len(raws) == len(links) > 1 else own
+            out.append({'url': href(path), 'path': rel, 'group': group, 'title': title, 'artifacts': own,
+                        'real': os.path.realpath(path)})
+    for o in out:
+        if o['group'] == 'artifacts':
+            o['artifacts'] = live.get(o['real'], [])
+        del o['real']
+    return out
 
 
 class _Bytes:  # what send_head returns: copyfile() reads it, then it's closed

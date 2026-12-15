@@ -33,6 +33,10 @@ printf 'id\ttype\ttitle\trepo\tpath\nP\tproject\tThe project\t-\tprojects/P\nI\t
 printf -- '---\nid: I\ntype: task\nstatus: open # comment\nparent: P\nrepo: github.com/me/r\nissue: https://github.com/me/r/issues/1\n---\n# I\n\n```mermaid\nflowchart LR\n  a --> b\n```\n' > $w/projects/P/items/I/I.md
 printf '# P\n\n- [I](items/I/I.md)\n' > $w/projects/P/P.md
 echo notes > $w/projects/P/items/I/notes.md
+mkdir -p $w/concepts $w/sources $w/raw/P/assets/2026-01-01-page  # the wiki's other pages, and an artifact filed in raw/
+printf '# A concept\n' > $w/concepts/c.md
+printf '# Source: a page\n\n- [raw](../raw/P/assets/2026-01-01-page/) of https://claude.ai/artifact/Own1; also https://claude.ai/artifact/Other2\n' > $w/sources/s.md
+printf '<!DOCTYPE html><title>Lab page</title><h1>x</h1>' > $w/raw/P/assets/2026-01-01-page/index.html
 ARTIFACTS_PORT=18765 artifacts serve 2>/dev/null &
 for _ in $(seq 20); do curl -s -o /dev/null localhost:18765 && break; sleep 0.25; done
 get() { curl -s -o /dev/null -w '%{http_code} %{content_type}' "localhost:18765$1"; }
@@ -72,6 +76,10 @@ no "recent: no link out" eval 'page /.artifacts/api/recent | grep -q "/p/leak"'
 ok "recent: linked repos' files" eval 'page /.artifacts/api/recent | grep -q "/git/addon/a.md"'
 no "recent: nothing private" eval 'page /.artifacts/api/recent | grep -qE "creds|/cache/"'
 ok "wikis" eval 'page /.artifacts/api/wikis | grep -q "\"id\":\"I\",\"type\":\"task\",\"title\":\"An item\",\"depth\":1,\"repo\":\"github.com/me/r\",\"cloned\":true"'
+ok "wikis: the other pages, by title and group" eval 'page /.artifacts/api/wikis | grep -q "\"path\":\"concepts/c.md\",\"group\":\"concepts\",\"title\":\"A concept\""'
+ok "  artifacts filed in raw/, by <title>, with the live link of the source page that files them" eval 'page /.artifacts/api/wikis | grep -q "\"group\":\"artifacts\",\"title\":\"Lab page\",\"artifacts\":\[\"https://claude.ai/artifact/Own1\"\]"'
+ok "  a source page with its own claude.ai link" eval 'page /.artifacts/api/wikis | grep -q "\"title\":\"Source: a page\",\"artifacts\":\[\"https://claude.ai/artifact/Own1\"\]"'
+no "  not the items' own pages" eval 'page /.artifacts/api/wikis | grep -q "\"path\":\"projects/P/items/I/notes.md\""'
 ok "projects: ghq repos, linked ones too" eval 'page /.artifacts/api/recent | grep -q "\"projects\":\[\"git/addon\",\"github.com/me/r\"\]"'
 ok "one project's files" eval 'page "/.artifacts/api/recent?project=p" | grep -q "\"url\":\"/p/notes.md\""'
 ok "no project out of ~/Software" test "$(get '/.artifacts/api/recent?project=../..')" = '404 text/html;charset=utf-8'

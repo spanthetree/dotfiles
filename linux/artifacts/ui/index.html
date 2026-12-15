@@ -212,6 +212,9 @@ const PAGE = 48;  // cards shown before "Show more"
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short = p => p ? p.split('/').pop() : '~/Software';
+// a filter matches when every word of it is in the text; - _ / . count as spaces, so "network lab" finds aws-network-lab
+const words = s => s.toLowerCase().split(/[\s\-_/.]+/).filter(Boolean);
+const matches = (q, text) => { const t = ' ' + words(text).join(' '); return words(q).every(w => t.includes(w)); };
 let now = Date.now();
 const ago = t => { const s=(now-t)/1e3; return s<3600?`${Math.max(1,Math.round(s/60))} min ago`:s<86400?`${Math.round(s/3600)} h ago`:`${Math.round(s/86400)} d ago`; };
 const day = t => { const a=new Date(t), b=new Date(now), diff=Math.round((new Date(b.toDateString())-new Date(a.toDateString()))/864e5);
@@ -256,13 +259,13 @@ function render(animate = 'none'){
     .map(([label,p]) => `<li><button aria-pressed="${!wiki && project===p}" data-p="${esc(p ?? '')}" data-all="${p===null}" title="${esc(p ?? '~/Software')}"><span>${esc(label)}</span></button></li>`).join('');
   $('#wikis-h').hidden = !wikis.length;
   $('#wikis').innerHTML = wikis.map(w => `<li><button aria-pressed="${wiki===w}" data-w="${esc(w.path)}" title="${esc(w.path)}"><span>${esc(w.name)}</span><span class="n">${w.items.length}</span></button></li>`).join('');
-  $('#q').placeholder = wiki ? 'Filter items by id, title or repo' : project !== null ? `Filter ${short(project)} by name or path` : 'Filter by name or path';
+  $('#q').placeholder = wiki ? 'Filter items, pages and artifacts by id, title or path' : project !== null ? `Filter ${short(project)} by name or path` : 'Filter by name or path';
   if(error) return $('#feed').innerHTML = `<p class="empty">${esc(error)}</p>`;
   const anim = (f, i) => animate==='all' || (animate==='new' && !seen.has(f.url + f.mtime)) ? ` enter" style="--i:${i}` : '';
   if(wiki) return renderWiki(q, animate);
   const pool = project === null ? files : byProject[project];
   if(!pool) return $('#feed').innerHTML = '<p class="empty">Loading…</p>';
-  const matching = pool.filter(f => !q || `${f.name} ${f.url}`.toLowerCase().includes(q));
+  const matching = pool.filter(f => !q || matches(q, `${f.name} ${f.url}`));
   const counts = {all: matching.length}; matching.forEach(f => { const k = sectionOf(f); counts[k] = (counts[k]||0) + 1; });
   if(!counts[section]) section = 'all';
   const tabs = `<div class="tabs" role="group" aria-label="Sections">${SECTIONS.filter(([k]) => counts[k]).map(([k,label]) =>
@@ -303,8 +306,9 @@ function unfront(t){
 }
 
 function renderWiki(q, animate){
-  const shown = wiki.items.filter(i => !q || `${i.id} ${i.title} ${i.repo||''}`.toLowerCase().includes(q));
-  if(!shown.length) return $('#feed').innerHTML = `<p class="empty">${wiki.items.length ? `No items match “${esc(q)}”.` : 'This wiki has no items yet.'}</p>`;
+  const shown = wiki.items.filter(i => !q || matches(q, `${i.id} ${i.title} ${i.repo||''}`));
+  const docs = (wiki.docs || []).filter(d => !q || matches(q, `${d.title} ${d.path} ${d.artifacts.join(' ')}`));
+  if(!shown.length && !docs.length) return $('#feed').innerHTML = `<p class="empty">${wiki.items.length ? `Nothing matches “${esc(q)}”.` : 'This wiki has no items yet.'}</p>`;
   $('#feed').innerHTML = `<div class="day"><h2>${esc(wiki.name)} · <a href="${esc(wiki.url)}" data-dir="${esc(wiki.url)}">${esc(wiki.path)}</a></h2>` + shown.map((i, n) => {
     const title = i.page ? `<button class="wtitle" data-page="${esc(i.page)}" data-name="${esc(i.id)}">${esc(i.title)}</button>` : `<span class="wtitle">${esc(i.title)}</span>`;
     const pages = Object.entries(i.pages).map(([k,u]) => `<button class="chip" data-page="${esc(u)}" data-name="${esc(i.id)}: ${k}">${k}</button>`).join('');
@@ -314,7 +318,20 @@ function renderWiki(q, animate){
     return `<div class="witem${animate==='all' ? ' enter' : ''}" style="--i:${n};--d:${i.depth}">
       <span class="id">${esc(i.id)}</span>${title}<span class="type">${esc(i.type)}</span>
       <div class="links">${pages}${repo}<button class="chip" data-cmd="workon ${esc(i.id)}">Copy workon ${esc(i.id)}</button></div></div>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>' + docsHtml(docs, animate);
+}
+
+// the wiki's other pages, by group: artifacts (HTML filed in raw/) and sources first
+const GROUPS = ['artifacts','sources','concepts','decisions','entities','repos','docs','wiki','projects','raw'];
+function docsHtml(docs, animate){
+  const by = {}; docs.forEach(d => (by[d.group] ||= []).push(d));
+  const order = [...GROUPS.filter(g => by[g]), ...Object.keys(by).filter(g => !GROUPS.includes(g)).sort()];
+  return order.map(g => `<div class="day"><h2>${esc(g[0].toUpperCase() + g.slice(1))}<span class="n"> ${by[g].length}</span></h2>` + by[g].map((d, n) => {
+    const live = d.artifacts.map(u => `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">open on claude.ai</a>`).join('');
+    return `<div class="witem${animate==='all' ? ' enter' : ''}" style="--i:${n};--d:0">
+      <span class="id">${esc(g === 'artifacts' ? 'html' : 'md')}</span><button class="wtitle" data-page="${esc(d.url)}" data-name="${esc(d.path)}">${esc(d.title)}</button><span class="type">${esc(g.replace(/s$/, ''))}</span>
+      <div class="links"><span class="chip off" title="${esc(d.path)}">${esc(d.path)}</span>${live}</div></div>`;
+  }).join('') + '</div>').join('');
 }
 
 // ---- viewer ----
