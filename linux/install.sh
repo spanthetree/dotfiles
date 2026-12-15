@@ -243,6 +243,7 @@ LINKS=(
   linux/artifacts/claude-rule.md      .claude/rules/dotfiles-artifacts.md
   linux/wiki/wiki                     .local/bin/wiki
   linux/wiki/claude-rule.md           .claude/rules/dotfiles-wikis.md
+  linux/wiki/schema.md                .config/dotfiles/wiki-schema.md
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0

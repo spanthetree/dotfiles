@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.1.0] - 2026-12-15
+
+### Added
+
+- Project wikis share one schema: `linux/wiki/schema.md`, linked to `~/.config/dotfiles/wiki-schema.md`. It holds what every wiki has in common: the three layers, page kinds, frontmatter (with an optional `phase`), the `ingest`, `query`, `lint`, `sync`, `start` and `handoff` operations, and the rules (generated files, the `items.tsv` contract, diagrams, the log format, item branches and `other_repos`, no secrets, commits only when asked). A wiki's own `CLAUDE.md` now only says what's particular to it, and wins where the two differ.
+- Every artifact in a wiki keeps its claude.ai link to the original, on its source page and wherever it's cited; `lint` checks for it.
+- The Claude rule the installer links (`~/.claude/rules/dotfiles-wikis.md`) points every session at both schema files, and keeps the few rules that matter in any session that touches a wiki.
+
 ## [8.0.0] - 2026-12-11
 
 ### Changed
@@ -508,6 +516,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.1.0]: https://github.com/spanthetree/dotfiles/compare/v8.0.0...v8.1.0
 [8.0.0]: https://github.com/spanthetree/dotfiles/compare/v7.10.0...v8.0.0
 [7.10.0]: https://github.com/spanthetree/dotfiles/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/spanthetree/dotfiles/compare/v7.8.2...v7.9.0

@@ -242,8 +242,10 @@ no "still skipped" git config --global ghq.user
 command rm -f "$STATE/ghq-user-skipped"
 inst octocat >/dev/null
 ok "asked again once the skip file is gone" is "$(git config --global ghq.user)" octocat
+ok "wiki rule and shared schema linked" test -L ~/.claude/rules/dotfiles-wikis.md -a -L ~/.config/dotfiles/wiki-schema.md
 ./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
 no "--uninstall unsets the name it set" git config --global ghq.user
+no "shared schema unlinked" test -e ~/.config/dotfiles/wiki-schema.md
 git config --global ghq.user mine
 ./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
 ok "--uninstall keeps a name set by hand" is "$(git config --global ghq.user)" mine
