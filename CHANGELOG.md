@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.1.1] - 2026-12-15
+
+### Fixed
+
+- artifacts: bare `http(s)://` URLs in Markdown are clickable, as on GitHub (python-markdown only links `<…>`-wrapped ones). Not inside existing links, code or code blocks; trailing punctuation stays outside the link.
+- artifacts: links to other sites in a rendered page (its text and its frontmatter line) open in a new tab. A normal click loaded them inside the front page's viewer pane, and sites such as claude.ai and GitHub refuse to load in another site's frame ("refused to connect"); only Ctrl+click worked.
+
 ## [8.1.0] - 2026-12-15
 
 ### Added
@@ -516,6 +523,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.1.1]: https://github.com/spanthetree/dotfiles/compare/v8.1.0...v8.1.1
 [8.1.0]: https://github.com/spanthetree/dotfiles/compare/v8.0.0...v8.1.0
 [8.0.0]: https://github.com/spanthetree/dotfiles/compare/v7.10.0...v8.0.0
 [7.10.0]: https://github.com/spanthetree/dotfiles/compare/v7.9.0...v7.10.0

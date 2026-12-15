@@ -18,7 +18,7 @@ ok "mermaid downloaded" test -s ~/.local/share/artifacts/mermaid.min.js
 
 step "serving"
 mkdir -p ~/Software/p/.git ~/Software/p/d
-printf '# Title\n\n```python\nx = 1\n```\n' > ~/Software/p/notes.md
+printf '# Title\n\n```python\nx = 1\n```\n\nSee https://example.com/doc. Not `https://example.com/code`. \"From https://example.com/q?p=1\"\n' > ~/Software/p/notes.md
 echo 'print(1)' > ~/Software/p/s.py
 echo '<h1>r</h1>' > ~/Software/p/r.html
 echo SECRET=1 > ~/Software/p/.env
@@ -30,7 +30,7 @@ mkdir ~/Software/p/cache && echo a > ~/Software/p/cache/c.txt && chmod 750 ~/Sof
 # a project wiki: items.tsv, an item page with frontmatter and a diagram, a page linking to it
 w=~/Software/w; mkdir -p $w/projects/P/items/I ~/Software/github.com/me/r
 printf 'id\ttype\ttitle\trepo\tpath\nP\tproject\tThe project\t-\tprojects/P\nI\ttask\tAn item\tgithub.com/me/r\tprojects/P/items/I\nJ\ttask\tGone\tgithub.com/me/gone\t../../etc\n' > $w/items.tsv
-printf -- '---\nid: I\ntype: task\nstatus: open # comment\nparent: P\nrepo: github.com/me/r\n---\n# I\n\n```mermaid\nflowchart LR\n  a --> b\n```\n' > $w/projects/P/items/I/I.md
+printf -- '---\nid: I\ntype: task\nstatus: open # comment\nparent: P\nrepo: github.com/me/r\nissue: https://github.com/me/r/issues/1\n---\n# I\n\n```mermaid\nflowchart LR\n  a --> b\n```\n' > $w/projects/P/items/I/I.md
 printf '# P\n\n- [I](items/I/I.md)\n' > $w/projects/P/P.md
 echo notes > $w/projects/P/items/I/notes.md
 ARTIFACTS_PORT=18765 artifacts serve 2>/dev/null &
@@ -38,6 +38,10 @@ for _ in $(seq 20); do curl -s -o /dev/null localhost:18765 && break; sleep 0.25
 get() { curl -s -o /dev/null -w '%{http_code} %{content_type}' "localhost:18765$1"; }
 ok "Markdown rendered" eval 'curl -s localhost:18765/p/notes.md | grep -q "<h1 id=\"title\">Title</h1>"'
 ok "code highlighted" eval 'curl -s localhost:18765/p/notes.md | grep -q codehilite'
+ok "bare URLs linked" eval 'curl -s localhost:18765/p/notes.md | grep -q "See <a href=\"https://example.com/doc\" target=\"_blank\" rel=\"noopener\">https://example.com/doc</a>\."'
+ok "  quoted, and other sites open in a new tab (the front page frames pages)" eval 'curl -s localhost:18765/p/notes.md | grep -q "href=\"https://example.com/q?p=1\" target=\"_blank\" rel=\"noopener\">https://example.com/q?p=1</a>\\\""'
+ok "  a frontmatter issue link too" eval 'curl -s localhost:18765/w/projects/P/items/I/I.md | grep -q "href=\"https://github.com/me/r/issues/1\" target=\"_blank\""'
+no "  not in code" eval 'curl -s localhost:18765/p/notes.md | grep -q "href=\"https://example.com/code"'
 ok "?raw: the source" test "$(get '/p/notes.md?raw')" = '200 text/plain; charset=utf-8'
 ok "scripts as text" test "$(get /p/s.py)" = '200 text/plain; charset=utf-8'
 ok "hidden file refused" test "$(get /p/.env)" = '404 text/html;charset=utf-8'

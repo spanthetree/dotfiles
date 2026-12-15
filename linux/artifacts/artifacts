@@ -46,6 +46,8 @@ RECENT = 300  # files /.artifacts/api/recent returns, newest first; ?project=<pa
 HEADS = 150  # of those, the first lines of this many (a card's preview), to keep the reply small; 600 for a project
 MERMAID = re.compile(r'^```mermaid[ \t]*\n(.*?)^```[ \t]*$', re.M | re.S)
 LINK = re.compile(r'\]\(<?([^)\s#>]+)')  # Markdown link targets, without #anchors
+BARE_URL = re.compile(r'https?://[^\s<>"\']+?(?=(?:[.,;:!?)\]"\']|&quot;|&#39;|&#x27;)*(?:\s|<|$))')  # minus trailing punctuation
+TAG = re.compile(r'(<[^>]*>)')
 FRONT = ('type', 'status', 'parent', 'repo', 'issue', 'branch', 'updated')  # frontmatter keys shown, in this order
 WIKI_CSS = ('.fm{color:#958aad;font-size:13px;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem}.fm b{font:11px var(--px);'
             'text-transform:uppercase;letter-spacing:.06em;color:#cfc6e2;margin-right:.3rem}.dim{color:#958aad}'
@@ -169,7 +171,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         def keep(m):  # out of python-markdown's way (it would highlight it as code), back in after
             diagrams.append(m.group(1))
             return f'\n\nartifacts-mermaid-{len(diagrams) - 1}\n\n'
-        body = markdown.markdown(MERMAID.sub(keep, text), extensions=['extra', 'codehilite', 'toc', 'sane_lists'])
+        body = linkify(markdown.markdown(MERMAID.sub(keep, text), extensions=['extra', 'codehilite', 'toc', 'sane_lists']))
         for i, d in enumerate(diagrams):
             body = body.replace(f'<p>artifacts-mermaid-{i}</p>', f'<pre class="mermaid">{html.escape(d)}</pre>')
         if diagrams and os.path.isfile(MERMAID_JS):
@@ -185,7 +187,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body += '<p class="back">Linked from ' + ', '.join(
                 f'<a href="{href(b)}">{html.escape(os.path.relpath(b, wiki))}</a>' for b in back)
         css = HtmlFormatter(style='dracula').get_style_defs('.codehilite') + WIKI_CSS
-        return self.page(meta.get('title') or os.path.basename(path), head + body + '<p><a href="?raw">source</a>', css)
+        return self.page(meta.get('title') or os.path.basename(path), new_tab(head + body) + '<p><a href="?raw">source</a>', css)
 
     def asset(self, path, ctype, cache=True):
         try:
@@ -252,6 +254,26 @@ def inside(path, root):
 
 def href(path):  # the URL of a file under ~/Software
     return '/' + urllib.parse.quote(os.path.relpath(path, ROOT).replace(os.sep, '/'))
+
+
+def linkify(body):
+    """Make bare http(s) URLs in rendered Markdown clickable, as GitHub does; not inside links, code or pre."""
+    out, inside = [], 0
+    for part in TAG.split(body):
+        if part.startswith('<'):
+            name = re.match(r'</?\s*([a-zA-Z]+)', part)
+            if name and name.group(1).lower() in ('a', 'code', 'pre'):
+                inside += -1 if part.startswith('</') else 1
+            out.append(part)
+        else:
+            out.append(part if inside > 0 else BARE_URL.sub(lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>', part))
+    return ''.join(out)
+
+
+def new_tab(page):
+    """Links to other sites open a new tab: the front page shows pages in an iframe, and most sites (claude.ai,
+    GitHub) refuse to load in someone else's frame ("refused to connect")."""
+    return re.sub(r'<a href="(https?://[^"]*)"(?! target=)', r'<a href="\1" target="_blank" rel="noopener"', page)
 
 
 def frontmatter(text):
