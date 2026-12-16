@@ -1,6 +1,7 @@
 # Checks on every push and pull request. The same as running locally:
 #   tests/lint.sh   syntax, shellcheck, packages.yaml, Windows Terminal merge, PowerShell parsing
 #   tests/run.sh    the installer scenarios in fresh Ubuntu containers (tests/scenarios)
+#   tests/run.sh agents-live    real skill downloads and MCP startup without accounts
 # plus gitleaks over the whole history, and the Windows installer's helpers on a Windows runner.
 name: checks
 on:
@@ -40,8 +41,14 @@ jobs:
         image: ['ubuntu:24.04', 'ubuntu:26.04']
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: installer scenarios in ${{ matrix.image }}
         run: tests/run.sh -i "${{ matrix.image }}"
+      - name: Live skill and MCP install in ${{ matrix.image }}
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: tests/run.sh -v -i "${{ matrix.image }}" agents-live
 
   windows:
     runs-on: windows-latest

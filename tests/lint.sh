@@ -20,6 +20,17 @@ if command -v zsh >/dev/null; then check "zsh syntax" zsh -n linux/zsh/zshrc lin
 else echo "skip  zsh syntax (no zsh)"; fi
 check "python syntax" /usr/bin/python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' "${py[@]}"
 check "packages.yaml loads" /usr/bin/python3 -I -c 'import yaml; d = yaml.safe_load(open("packages.yaml")); assert d["linux"] and d["windows"]'
+# the repo's catalogs, not this machine's ~/.config/dotfiles copies
+check "agent catalogs" env HOME=/nonexistent /usr/bin/python3 -I -c 'import runpy
+catalog = runpy.run_path("linux/agents/catalog.py")
+packages = runpy.run_path("linux/packages.py")["load"]("linux")
+names = [p["name"] for p in packages]
+assert names.count("dotfiles-agent-skills") == 1
+assert all(names.count(p["name"]) == 1 for p in catalog["packages"])'
+check "MCP package script syntax" /usr/bin/python3 -I -c 'import subprocess, yaml
+for p in yaml.safe_load(open("mcp.yaml"))["linux"]:
+    for key in ("skip_if", "script", "uninstall"):
+        subprocess.run(["bash", "-n", "-c", p[key]], check=True)'
 check "Windows Terminal merge" /usr/bin/python3 -I windows/terminal/test_merge.py
 # packages.yaml: block style only. Windows' parser (powershell-yaml) misreads an inline {...} entry whose quoted
 # value has braces in it (`${VAR:-x}`), so a native Windows install couldn't read the file

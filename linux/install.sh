@@ -241,6 +241,13 @@ LINKS=(
   linux/artifacts/artifacts           .local/bin/artifacts
   linux/artifacts/artifacts.service   .config/systemd/user/artifacts.service
   linux/artifacts/claude-rule.md      .claude/rules/dotfiles-artifacts.md
+  linux/agents/house.md               .agents/rules/house.md
+  linux/agents/agent-mcp              .local/bin/agent-mcp
+  linux/agents/wiki.js                .config/opencode/plugins/agent-wiki.js
+  linux/agents/happier.conf           .config/systemd/user/happier-daemon.default.service.d/90-agent-path.conf
+  linux/artifacts/claude-rule.md      .agents/rules/artifacts.md
+  linux/wiki/claude-rule.md           .agents/rules/wiki.md
+  linux/wiki/wiki                     .local/bin/agent-wiki
   linux/wiki/wiki                     .local/bin/wiki
   linux/wiki/claude-rule.md           .claude/rules/dotfiles-wikis.md
   linux/wiki/schema.md                .config/dotfiles/wiki-schema.md
@@ -252,8 +259,8 @@ unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
 link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (nothing: it does). Also used by --check
   local d=$1
   if [[ $d == .config/kitty/* ]] && ! have kitty; then echo kitty  # kitty: packages.yaml, on a desktop
-  elif [[ $d == .config/hypr/* || $d == .config/systemd/user/*.service.d/* ]] && ! have Hyprland; then echo hyprland
-  elif [[ $d == .local/bin/artifacts || $d == .config/systemd/user/artifacts.service || $d == .claude/rules/dotfiles-artifacts.md ]] &&
+  elif [[ $d == .config/hypr/* || ($d == .config/systemd/user/*.service.d/* && $d != .config/systemd/user/happier-*) ]] && ! have Hyprland; then echo hyprland
+  elif [[ $d == .local/bin/artifacts || $d == .config/systemd/user/artifacts.service || $d == .agents/rules/artifacts.md || $d == .claude/rules/dotfiles-artifacts.md ]] &&
        ! is_wsl; then echo wsl  # the artifacts server: WSL only, where the Hyper-V firewall keeps it to private networks
   elif [[ $d == .config/hyprshell/* && ! -x $HOME/.local/bin/hyprshell ]]; then echo hyprshell  # built only on GTK 4.18+
   elif [[ $d == .config/wayle/* && ! -x $HOME/.local/bin/wayle ]]; then echo wayle  # packages.yaml, under Hyprland
@@ -1260,7 +1267,10 @@ uninstall_system() {
   retire_yasb
 }
 
+agents() { /usr/bin/python3 -I "$DOT/linux/agents/configure.py" "$1"; }
+
 uninstall() {
+  agents remove
   typed "  ✦ dotfiles: uninstall ✦"
   section packages; uninstall_packages
   section configs; uninstall_configs
@@ -1331,7 +1341,7 @@ check() {
     /usr/bin/python3 -I "$DOT/linux/packages.py" linux --check || DRIFT=1
     if is_wsl && have winget.exe; then /usr/bin/python3 -I "$DOT/linux/packages.py" windows --check || DRIFT=1; fi
   else warn "packages: not on apt or no python3-yaml; not checked"; fi
-  section settings; check_git; check_ssh; check_cosmic; check_claude
+  section settings; agents check || DRIFT=1; check_git; check_ssh; check_cosmic; check_claude
   printf '\n'
   if (( DRIFT )); then warn "differs from the repo: a re-run of install.cmd fixes most of it"; return 1; fi
   log "matches the repo"
@@ -1347,9 +1357,11 @@ trust_windows_root  # first: everything after downloads
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs
+agents plan >/dev/null  # reject incompatible config before linking or replacing files
 fix_tmux_env  # after packages: that's where pyenv, rbenv and /usr/local/go are removed
 retire_old_setup
 link_configs
+agents install
 section plugins
 bootstrap_plugins
 section system

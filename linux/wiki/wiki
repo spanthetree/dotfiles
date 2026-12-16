@@ -18,6 +18,7 @@ tools/gen.py, that regenerates items.tsv after a change, otherwise this script e
 import datetime
 import fnmatch
 import glob
+import hashlib
 import json
 import os
 import re
@@ -288,7 +289,7 @@ def find(arg):
     return out
 
 
-def context(hits, why):
+def context(hits, why, background=True):
     """What a session is told about a project's wiki item (and the repo's other open items)."""
     w, r, meta = hits[0]
     folder = os.path.join(w, r['path'])
@@ -306,7 +307,8 @@ def context(hits, why):
              '3. When the work is done or the user wraps up, '
              + (f'do its `handoff {r["id"]}` operation ({handoff}). ' if os.path.isfile(rules) else
                 f'rewrite {handoff}: state, what changed, next step, open questions. ')
-             + 'If the session ends without one, a background session writes it from the transcript.',
+             + ('If the session ends without one, a background session writes it from the transcript.'
+                if background else 'Write the handoff explicitly.'),
              'Don\'t commit or push the wiki unless the user asks.']
     others = [f'{x["id"]} ({x["title"]}, {m.get("status", "?")})' for _, x, m in hits[1:]
               if m.get('status') not in ('done', 'dropped', 'removed')]
@@ -487,7 +489,46 @@ def claude(action):
     return 0
 
 
+def agent(args):
+    """Read-only common interface. No prompt contents, automatic writes or model calls."""
+    hook = args == ['codex']
+    if hook:
+        args = ['start', json.load(sys.stdin)['cwd']]
+    if not ((len(args) == 2 and args[0] == 'start') or (len(args) == 3 and args[0] == 'check')):
+        sys.exit('agent-wiki start PATH_OR_ID | check PATH_OR_ID STARTING_DIGEST')
+    target = args[1]
+    if os.path.isabs(target) and (os.path.realpath(target) + '/').startswith(os.path.realpath(HOME + '/dotfiles') + '/'):
+        target = 'dotfiles'
+    hits = find(target)
+    if not hits:
+        if args[0] == 'check':
+            sys.exit('Wiki item no longer found')
+        return 0
+    root, row, _ = hits[0]
+    path = os.path.realpath(os.path.join(root, row['path'], 'handoff.md'))
+    if not path.startswith(os.path.realpath(root) + '/'):
+        sys.exit('Handoff outside wiki')
+    try:
+        with open(path, 'rb') as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        digest = 'missing'
+    if args[0] == 'check':
+        if not re.fullmatch('missing|[0-9a-f]{64}', args[2]):
+            sys.exit('Expected the original handoff digest')
+        if digest == 'missing' or digest == args[2]:
+            sys.exit('Missing or unchanged handoff')
+        print('Handoff changed. Verify content and authorship:', path)
+    else:
+        text = context(hits, 'the repo is', background=False)
+        text += f"\nStarting handoff digest for {row['id']}: {digest}"
+        reply('SessionStart', text) if hook else print(text)
+    return 0
+
+
 def main(argv):
+    if os.path.basename(sys.argv[0]) == 'agent-wiki':
+        return agent(argv)
     cmd, args = (argv[0], argv[1:]) if argv else ('', [])
     if cmd == 'list' and not args:
         print('\n'.join(w for w, _ in wikis()))

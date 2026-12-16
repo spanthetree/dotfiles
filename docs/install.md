@@ -4,6 +4,8 @@
 
 ## Linux / WSL
 
+The installer also [migrates shared coding-agent settings](agents.md). Close running clients before upgrading. Review the new SessionStart hook in Codex with `/hooks`.
+
 Native Linux or WSL. Installing packages needs Debian/Ubuntu (apt); on other distros only the configs install.
 
 ```sh
@@ -164,6 +166,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |
 | `~/.config/mise/config.toml` | your global Python, Ruby and Go versions (`mise use -g`); the installer sets them only while none is set |
+| `~/.config/dotfiles/packages.yaml`, `Skills.yaml`, `mcp.yaml` | this machine's own Linux package, skill and MCP lists; each replaces the repo's file (an empty file installs none). See [packages](packages.md) |
 | `~/.config/dotfiles/private-patterns` | your own patterns for the pre-commit privacy check: name, email, hostnames, employer, internal domains (one regex per line) |
 | `~/.local/state/dotfiles/private.json` | your answers to "install anyway?" for Beeper on a monitored machine (Windows: `%LOCALAPPDATA%\dotfiles\private.json`); delete to be asked again |
 

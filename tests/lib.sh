@@ -25,11 +25,10 @@ pk() { /usr/bin/python3 -I linux/packages.py linux "$@"; }
 yaml() { { printf 'settings: {autoremove: true, upgrade: false}\n'; cat; } >| packages.yaml; }
 pick() {
   /usr/bin/python3 -I - "$@" <<'PY'
-import sys, yaml
+import runpy, sys, yaml
 want = sys.argv[1:]
-full = yaml.safe_load(open('/repo/packages.yaml'))['linux']
-name = lambda p: p if isinstance(p, str) else p['name']
-found = {name(p): p for p in full if name(p) in want}
+full = runpy.run_path('/repo/linux/packages.py')['load']('linux')
+found = {p['name']: p for p in full if p['name'] in want}
 missing = [n for n in want if n not in found]
 if missing:
     sys.exit(f'pick: not in packages.yaml: {missing}')

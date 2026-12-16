@@ -68,6 +68,9 @@ A project wiki is a markdown repo of your own, cloned under `~/Software` like an
 - To read a wiki in the terminal: `glow -t` in it browses its pages; `glow $WORK_ITEM_DIR/$WORK_ITEM.md` shows the current item.
 - To read it in a browser (WSL; on other machines and phones with `firewall=open`, below): open `artifacts url ~/Software` and pick the wiki under **Wikis**, or open the address `artifacts url <wiki folder>` prints. The wiki's folder lists its items above its files, each linked to its page, its `board`, `handoff` and `notes` pages, and its repo (or "not cloned"). Pages show their frontmatter as one line (type, status, parent, repo, issue), draw ```` ```mermaid ```` diagrams, and end with the pages that link to them. This needs the wiki under `~/Software`.
 
+**How do I use the same wiki from another agent?**
+See [shared coding-agent setup](agents.md) for the common start and handoff commands, Codex and OpenCode adapters, migration and rollback.
+
 **How do wikis keep up with my repos and with Claude Code?**
 `wiki` (`~/.local/bin/wiki`) does it, from routes in `~/.config/dotfiles/wikis` (per machine, never in the repo). One wiki per line: its folder, then the repos it takes, as ghq paths with shell globs. The first wiki that matches a repo gets it, so a work wiki and a personal one can sit side by side:
 ```

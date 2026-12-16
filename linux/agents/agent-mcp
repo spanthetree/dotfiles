@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+"""Use the shared private stdio registry."""
+import json, os, runpy, sys
+from pathlib import Path
+servers = runpy.run_path(str(Path(__file__).resolve().with_name('catalog.py')))['servers']
+if len(sys.argv) != 2 or sys.argv[1] not in servers:
+    sys.exit('Expected a server listed in mcp.yaml')
+entry = json.loads((Path.home()/".agents/mcp.json").read_text())["mcpServers"][sys.argv[1]]
+if set(entry) != {"command", "args"} or not os.path.isabs(entry["command"]):
+    sys.exit("MCP definition changed. Review command, transport and environment.")
+os.execv(entry["command"], [entry["command"], *entry["args"]])

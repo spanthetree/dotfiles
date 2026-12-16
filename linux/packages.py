@@ -110,14 +110,31 @@ def run(label, cmd, interactive=False, **kw):
 def quiet(cmd, **kw): return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw).returncode == 0
 
 
-def doc():
-    with open(os.path.join(DOT, 'packages.yaml')) as f:
-        return yaml.safe_load(f)
+LOCAL = os.path.join(HOME, '.config', 'dotfiles')  # per-machine catalogs that replace the repo's
+
+
+def catalog(name, local=True):
+    """~/.config/dotfiles/<name> when this machine has one (an empty file lists nothing), else the repo's."""
+    path = os.path.join(LOCAL, name)
+    if not (local and os.path.isfile(path)):
+        path = os.path.join(DOT, name)
+    with open(path) as f:
+        return yaml.safe_load(f) or {}
+
+
+def doc(): return catalog('packages.yaml')
 
 
 def load(section):
     key = 'name' if section == 'linux' else 'id'
-    return [{key: i} if isinstance(i, str) else i for i in doc().get(section) or []]
+    entries = []
+    # Windows apps always come from the repo: install.ps1 installs them before WSL (and its home) exists
+    for item in catalog('packages.yaml', section == 'linux').get(section) or []:
+        if section == 'linux' and isinstance(item, dict) and 'include' in item:
+            entries.extend(catalog(item['include']).get('linux') or [])
+        else:
+            entries.append({key: item} if isinstance(item, str) else item)
+    return entries
 
 
 def confirm(what, names, detail=''):
