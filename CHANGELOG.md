@@ -2,13 +2,20 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.3.1] - 2026-12-17
+
+### Fixed
+
+- A `packages.yaml`, `skills.yaml` or `mcp.yaml` that isn't valid YAML (for example a per-machine copy in `~/.config/dotfiles/` with a line lost while trimming it) now stops the installer with one line naming the file, line and column, instead of a parser traceback that didn't say which file.
+- The 8.3.0 notes spelled `skills.yaml` as `skills.yaml`.
+
 ## [8.3.0] - 2026-12-16
 
 ### Added
 
 - Shared coding-agent setup for Claude Code, Codex and OpenCode ([docs/agents.md](docs/agents.md)): one set of house rules in `~/.agents/AGENTS.md`, shared skills in `~/.agents/skills/`, a client-neutral MCP registry (`~/.agents/mcp.json`, launched through `agent-mcp`), and `agent-wiki start|check` for the wiki workflow in any harness (a Codex SessionStart hook and an OpenCode plugin call it). Existing client settings, skills and MCP servers are migrated with backups, and `--uninstall` restores them while keeping later edits.
-- `Skills.yaml` (pinned public skills) and `mcp.yaml` (MCP server packages and launch defaults): add an entry and re-run the installer.
-- Per-machine catalogs: a `packages.yaml`, `Skills.yaml` or `mcp.yaml` in `~/.config/dotfiles/` replaces the repo's file on that machine (Linux/WSL), for example a smaller skill list at work. An empty file installs none of its entries. Windows apps still come from the repo's `packages.yaml`.
+- `skills.yaml` (pinned public skills) and `mcp.yaml` (MCP server packages and launch defaults): add an entry and re-run the installer.
+- Per-machine catalogs: a `packages.yaml`, `skills.yaml` or `mcp.yaml` in `~/.config/dotfiles/` replaces the repo's file on that machine (Linux/WSL), for example a smaller skill list at work. An empty file installs none of its entries. Windows apps still come from the repo's `packages.yaml`.
 - CI runs `tests/run.sh agents-live` on both Ubuntu images: real skill downloads, MCP startup, a rerun and uninstall.
 
 ## [8.2.0] - 2026-12-16
@@ -543,6 +550,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.3.1]: https://github.com/spanthetree/dotfiles/compare/v8.3.0...v8.3.1
 [8.3.0]: https://github.com/spanthetree/dotfiles/compare/v8.2.0...v8.3.0
 [8.2.0]: https://github.com/spanthetree/dotfiles/compare/v8.1.1...v8.2.0
 [8.1.1]: https://github.com/spanthetree/dotfiles/compare/v8.1.0...v8.1.1

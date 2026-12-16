@@ -27,7 +27,13 @@ local = Path.home() / '.config/dotfiles'
 def read(name):
     """The machine's own copy in ~/.config/dotfiles wins (an empty file lists nothing), else the repo's."""
     path = local / name if (local / name).is_file() else root / name
-    return path, yaml.safe_load(path.read_text()) or {}
+    try:
+        return path, yaml.safe_load(path.read_text()) or {}
+    except yaml.YAMLError as e:  # one line naming the file, not a parser traceback
+        mark = getattr(e, 'problem_mark', None)
+        where = f': line {mark.line + 1}, column {mark.column + 1}' if mark else ''
+        shown = str(path).replace(str(Path.home()), '~', 1)
+        raise SystemExit(f'{shown}{where}: {getattr(e, "problem", None) or e}') from None
 
 
 skills_file, doc = read('skills.yaml')

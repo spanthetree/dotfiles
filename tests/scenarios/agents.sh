@@ -230,4 +230,13 @@ Path.home().joinpath('.config/dotfiles/packages.yaml').write_text('linux:\n  - g
 assert [p['name'] for p in load('linux')] == ['git'], 'local includes resolve to the local files'
 PYTHON
 echo '  ok: local packages.yaml and includes'
+cp ~/.config/dotfiles/skills.yaml ~/skills.yaml.good
+printf 'skills:\n    github: a/b\n  - name: x\n' >| ~/.config/dotfiles/skills.yaml
+status=0; broken=$(/usr/bin/python3 -I /repo/linux/agents/catalog.py 2>&1) || status=$?
+ok 'broken catalog fails' test "$status" = 1
+ok 'broken catalog names its file and line' grep -qx '[~]/.config/dotfiles/skills.yaml: line 3, column 3: expected <block end>.*' <<<"$broken"
+status=0; broken=$(/usr/bin/python3 -I -c 'import runpy; runpy.run_path("/repo/linux/packages.py")["load"]("linux")' 2>&1) || status=$?
+ok 'broken include fails' test "$status" = 1
+ok 'broken include names its file and line' grep -qx '[~]/.config/dotfiles/skills.yaml: line 3, column 3: .*' <<<"$broken"
+mv ~/skills.yaml.good ~/.config/dotfiles/skills.yaml
 purge

@@ -119,7 +119,12 @@ def catalog(name, local=True):
     if not (local and os.path.isfile(path)):
         path = os.path.join(DOT, name)
     with open(path) as f:
-        return yaml.safe_load(f) or {}
+        try:
+            return yaml.safe_load(f) or {}
+        except yaml.YAMLError as e:  # one line naming the file, not a parser traceback
+            mark = getattr(e, 'problem_mark', None)
+            where = f': line {mark.line + 1}, column {mark.column + 1}' if mark else ''
+            raise SystemExit(f'{path.replace(HOME, "~", 1)}{where}: {getattr(e, "problem", None) or e}') from None
 
 
 def doc(): return catalog('packages.yaml')
