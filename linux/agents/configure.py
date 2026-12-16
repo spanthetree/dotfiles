@@ -137,10 +137,25 @@ def rollback(path, history):
     update(path, original, current)
 
 
+def skill_rules(name):
+    """A skill's SKILL.md without its frontmatter: a local copy first, then the fetched package."""
+    revs = [s['revision'] for s in CATALOG['skills'] if s['name'] == name]
+    for p in [SHARED / 'skills' / name / 'SKILL.md', *(CACHE / 'agent-skills' / r / name / 'SKILL.md' for r in revs)]:
+        if p.is_file():
+            return re.sub(r'\A---\n.*?\n---\n', '', p.read_text(), flags=re.S).strip()
+    return f'The {name} skill is not installed on this machine. Report it.'
+
+
+# Inlined, not "load the skill": harnesses skip that, and Claude can't invoke i-have-adhd (disable-model-invocation).
+STYLE = [('caveman', 'Always on, from the first reply'), ('i-have-adhd', 'Always on, from the first reply'),
+         ('ponytail', 'On from the moment a coding task begins (writing, fixing, reviewing, choosing dependencies)')]
+
+
 def instructions():
     shared = SHARED / 'AGENTS.md'
     start, end = START, END
-    block = start + '\n' + (SOURCE / 'house.md').read_text() + end
+    style = ''.join(f'\n## {when}: {name}\n\n{skill_rules(name)}\n' for name, when in STYLE)
+    block = start + '\n' + (SOURCE / 'house.md').read_text() + style + end
     for path in [shared, CODEX / 'AGENTS.md', OC / 'AGENTS.md', CLAUDE / 'CLAUDE.md']:
         if path != shared and path.is_symlink() and path.resolve() == shared:
             continue

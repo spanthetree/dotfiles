@@ -39,6 +39,9 @@ from pathlib import Path
 h = Path.home()
 for path in ('.claude/CLAUDE.md', '.config/opencode/AGENTS.md', '.codex/AGENTS.md'):
     assert (h/path).samefile(h/'.agents/AGENTS.md')
+rules = (h/'.agents/AGENTS.md').read_text()
+for name in ('caveman', 'i-have-adhd', 'ponytail'):
+    assert f': {name}\n' in rules and 'Report it.' not in rules, name
 skills = {entry['name'] for entry in yaml.safe_load(Path('skills.yaml').read_text())['skills']}
 assert {p.name for p in (h/'.agents/skills').iterdir()} == skills
 for p in (h/'.agents/skills').iterdir():

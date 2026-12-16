@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.3.2] - 2026-12-17
+
+### Fixed
+
+- codex: installs the release's whole package (`codex-package-*.tar.gz`) into `~/.local/share/codex`, linked from `~/.local/bin/codex`. Since 0.178 the bare binary installed before stopped with "this CLI has no complete local package". Machines with the bare binary get the package on the next install, and codex then updates itself.
+- The caveman, i-have-adhd and ponytail rules are now inlined in the shared house rules (`~/.agents/AGENTS.md`, linked from Claude Code, Codex and OpenCode) instead of asking each agent to load the skills. Agents skipped the load, and Claude Code can't invoke i-have-adhd at all, since its `disable-model-invocation` hides it from the model. caveman and i-have-adhd apply from the first reply, ponytail once a coding task begins. A missing skill shows as a line asking the agent to report it.
+
 ## [8.3.1] - 2026-12-17
 
 ### Fixed
@@ -550,6 +557,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.3.2]: https://github.com/spanthetree/dotfiles/compare/v8.3.1...v8.3.2
 [8.3.1]: https://github.com/spanthetree/dotfiles/compare/v8.3.0...v8.3.1
 [8.3.0]: https://github.com/spanthetree/dotfiles/compare/v8.2.0...v8.3.0
 [8.2.0]: https://github.com/spanthetree/dotfiles/compare/v8.1.1...v8.2.0

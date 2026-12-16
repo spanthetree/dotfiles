@@ -717,10 +717,16 @@ linux:
     script: curl -fsSL https://claude.ai/install.sh | bash >/dev/null
     uninstall: rm -rf ~/.local/bin/claude ~/.local/share/claude
 
-  - name: codex                # OpenAI Codex CLI
-    github: openai/codex
-    asset: codex-{m}-unknown-linux-musl.tar.gz
-    file: codex-{m}-unknown-linux-musl
+  # OpenAI Codex CLI. The whole package (bin/, codex-package.json, resources), not the bare binary: since 0.178
+  # the bare one stops with "this CLI has no complete local package". Codex updates itself afterwards.
+  - name: codex
+    script: |
+      d=~/.local/share/codex && rm -rf "$d" && mkdir -p "$d" &&
+      curl -fsSL "https://github.com/openai/codex/releases/latest/download/codex-package-$(uname -m)-unknown-linux-musl.tar.gz" |
+        tar xz -C "$d" &&
+      ln -sf "$d/bin/codex" ~/.local/bin/codex
+    skip_if: test -f ~/.local/share/codex/codex-package.json
+    uninstall: rm -rf ~/.local/bin/codex ~/.local/share/codex
 
   - name: opencode             # OpenCode
     script: curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path >/dev/null

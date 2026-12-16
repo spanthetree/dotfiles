@@ -1,9 +1,10 @@
 # Shared agent policy
 
 Apply these rules in every harness. Read the rules under ~/.agents/rules/ before the first reply.
-Load caveman and i-have-adhd at session start. Load ponytail when a coding task begins, including
-reviews and dependency choices. Keep them active until the user opts out. Use the skill tool or
-read ~/.agents/skills/<name>/SKILL.md. If a skill is missing, report it. Never automatically
+The caveman and i-have-adhd rules at the end of this file apply to every reply from the first one.
+The ponytail rules apply as soon as a coding task begins, including reviews and dependency choices.
+They are already loaded here: don't wait for a skill call. Keep them active until the user opts
+out with the phrase each one names. Never automatically
 invoke craft-anything or reverse-engineer-anything (rea), including their MCP tools.
 Use them only when explicitly requested. In shared instructions, references to Claude or a
 session apply to the current agent.

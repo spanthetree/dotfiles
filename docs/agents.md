@@ -31,7 +31,7 @@ billing and model selection before using a migrated profile.
 
 | Location | Purpose |
 | --- | --- |
-| `~/.agents/AGENTS.md` | Shared [house rules](../linux/agents/house.md). Fresh client instruction files link here. Existing local text stays with a managed block appended. |
+| `~/.agents/AGENTS.md` | Shared [house rules](../linux/agents/house.md), with the caveman, i-have-adhd and ponytail rules inlined from their skills. Fresh client instruction files link here. Existing local text stays with a managed block appended. |
 | `~/.agents/rules/` | Wiki guidance and the shared policy, plus artifact guidance on WSL. |
 | `~/.agents/skills/` | Local skills take priority. Dotfiles fetches public defaults at pinned Git revisions. Claude gets links. Codex and OpenCode discover the shared directory. |
 | `~/.agents/mcp.json` | Machine-local stdio definitions for REA and Craft Anything. Clients call `~/.local/bin/agent-mcp NAME`. Only use commands and arguments without secrets here. |
