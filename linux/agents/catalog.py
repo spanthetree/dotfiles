@@ -30,13 +30,13 @@ def read(name):
     return path, yaml.safe_load(path.read_text()) or {}
 
 
-skills_file, doc = read('Skills.yaml')
+skills_file, doc = read('skills.yaml')
 skills = doc.get('skills') or []
-checked_names(skills, 'Skills.yaml')
+checked_names(skills, 'skills.yaml')
 for skill in skills:
     if not (re.fullmatch(r'[\w.-]+/[\w.-]+', skill['github'])
             and re.fullmatch('[0-9a-f]{40}', skill['revision']) and relative(skill['path'])):
-        raise ValueError(f"Skills.yaml: invalid source for {skill['name']}")
+        raise ValueError(f"skills.yaml: invalid source for {skill['name']}")
 
 packages = read('mcp.yaml')[1].get('linux') or []
 checked_names(packages, 'mcp.yaml')

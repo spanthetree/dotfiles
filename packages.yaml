@@ -5,7 +5,7 @@
 # A plain string is a package name: apt package (linux) or winget id (windows).
 # A map adds options. Linux keys (all optional except name):
 #   include: read the Linux package list from another YAML file in this repo at this position
-# Per machine: a packages.yaml, Skills.yaml or mcp.yaml in ~/.config/dotfiles replaces this repo's file on that
+# Per machine: a packages.yaml, skills.yaml or mcp.yaml in ~/.config/dotfiles replaces this repo's file on that
 # machine (Linux/WSL only; the windows: list always comes from here). An empty file there installs none of them.
 #   repo:    extra apt source, refreshed every run (keys rotate):
 #            {name, key: <gpg key url>, url: <deb url>, suite: <default: distro codename>, components: <default: main>}
@@ -704,8 +704,8 @@ linux:
     update: *joplin-cli
     uninstall: rm -rf ~/.local/share/joplin-cli ~/.local/bin/joplin   # notes stay in ~/.config/joplin
 
-  - name: dotfiles-agent-skills  # stages the skills Skills.yaml lists, for linux/agents/configure.py
-    skip_if: test -f ~/.local/share/dotfiles/agent-skills/Skills.yaml
+  - name: dotfiles-agent-skills  # stages the skills skills.yaml lists, for linux/agents/configure.py
+    skip_if: test -f ~/.local/share/dotfiles/agent-skills/skills.yaml
     script: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
     update: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
     uninstall: rm -rf ~/.local/share/dotfiles/agent-skills

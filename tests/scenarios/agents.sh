@@ -13,7 +13,7 @@ setup() {
   /usr/bin/python3 -I - <<'PYTHON'
 from pathlib import Path
 import yaml
-for entry in yaml.safe_load(Path('Skills.yaml').read_text())['skills']:
+for entry in yaml.safe_load(Path('skills.yaml').read_text())['skills']:
     path = Path.home()/'.local/share/dotfiles/agent-skills'/entry['revision']/entry['name']
     path.mkdir(parents=True, exist_ok=True)
     (path/'SKILL.md').write_text(entry['name'] + '\n')
@@ -39,7 +39,7 @@ from pathlib import Path
 h = Path.home()
 for path in ('.claude/CLAUDE.md', '.config/opencode/AGENTS.md', '.codex/AGENTS.md'):
     assert (h/path).samefile(h/'.agents/AGENTS.md')
-skills = {entry['name'] for entry in yaml.safe_load(Path('Skills.yaml').read_text())['skills']}
+skills = {entry['name'] for entry in yaml.safe_load(Path('skills.yaml').read_text())['skills']}
 assert {p.name for p in (h/'.agents/skills').iterdir()} == skills
 for p in (h/'.agents/skills').iterdir():
     assert p.samefile(h/'.claude/skills'/p.name)
@@ -181,7 +181,7 @@ step 'new YAML entries reach the installer, adapters, permission rules and launc
 /usr/bin/python3 -I - <<'PYTHON'
 from pathlib import Path
 import yaml
-p = Path('Skills.yaml')
+p = Path('skills.yaml')
 doc = yaml.safe_load(p.read_text())
 doc['skills'].append(dict(name='example-skill', github='example/repo', revision='1'*40, path='skill'))
 p.write_text(yaml.safe_dump(doc))
@@ -211,8 +211,8 @@ step 'per-machine catalogs in ~/.config/dotfiles replace the repo files; an empt
 setup local
 mkdir -p ~/.config/dotfiles
 /usr/bin/python3 -I -c 'import yaml; from pathlib import Path
-skills = [s for s in yaml.safe_load(open("Skills.yaml"))["skills"] if s["name"] == "caveman"]
-Path.home().joinpath(".config/dotfiles/Skills.yaml").write_text(yaml.safe_dump({"skills": skills}))'
+skills = [s for s in yaml.safe_load(open("skills.yaml"))["skills"] if s["name"] == "caveman"]
+Path.home().joinpath(".config/dotfiles/skills.yaml").write_text(yaml.safe_dump({"skills": skills}))'
 : >| ~/.config/dotfiles/mcp.yaml
 run_install
 ok 'listed skill' test -f ~/.agents/skills/caveman/SKILL.md
@@ -226,7 +226,7 @@ from pathlib import Path
 load = runpy.run_path('/repo/linux/packages.py')['load']
 assert load('linux') == [], 'empty local packages.yaml lists nothing'
 assert load('windows'), 'Windows apps still come from the repo'
-Path.home().joinpath('.config/dotfiles/packages.yaml').write_text('linux:\n  - git\n  - include: Skills.yaml\n  - include: mcp.yaml\n')
+Path.home().joinpath('.config/dotfiles/packages.yaml').write_text('linux:\n  - git\n  - include: skills.yaml\n  - include: mcp.yaml\n')
 assert [p['name'] for p in load('linux')] == ['git'], 'local includes resolve to the local files'
 PYTHON
 echo '  ok: local packages.yaml and includes'

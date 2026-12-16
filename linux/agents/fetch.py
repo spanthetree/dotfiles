@@ -41,4 +41,4 @@ def fetch(skill):
 
 with ThreadPoolExecutor(4) as pool:
     list(pool.map(fetch, catalog['skills']))
-shutil.copyfile(catalog['skills_file'], root / 'Skills.yaml')
+shutil.copyfile(catalog['skills_file'], root / 'skills.yaml')

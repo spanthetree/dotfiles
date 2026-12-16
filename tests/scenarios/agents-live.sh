@@ -6,7 +6,7 @@ apt-get install -y -qq zsh libatomic1 >/dev/null
 yaml <<'EOF'
 linux:
   - name: dotfiles-agent-skills
-    skip_if: test -f ~/.local/share/dotfiles/agent-skills/Skills.yaml
+    skip_if: test -f ~/.local/share/dotfiles/agent-skills/skills.yaml
     script: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
     update: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
     uninstall: rm -rf ~/.local/share/dotfiles/agent-skills
@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 home = Path.home()
-skills = yaml.safe_load(Path('Skills.yaml').read_text())['skills']
+skills = yaml.safe_load(Path('skills.yaml').read_text())['skills']
 for entry in skills:
     skill = home/'.agents/skills'/entry['name']/'SKILL.md'
     assert skill.is_file() and skill.stat().st_size, skill

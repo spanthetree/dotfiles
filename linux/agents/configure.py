@@ -179,7 +179,7 @@ def skills():
         package = CACHE / 'agent-skills' / rev / name
         if (package / 'SKILL.md').is_file():
             sources.setdefault(name, [package])
-        elif (CACHE / 'agent-skills/Skills.yaml').is_file() and name not in sources:
+        elif (CACHE / 'agent-skills/skills.yaml').is_file() and name not in sources:
             raise ValueError(f'Missing skill package: {name}. Re-run with packages enabled.')
     for name, paths in sources.items():
         shared = SHARED / 'skills' / name
