@@ -4,6 +4,28 @@ yaml <<'EOF'
 linux:
   - git
 EOF
+# The repo ships no MCP servers: two fixture servers, run by the stub tools setup makes.
+cat >| mcp.yaml <<'EOF'
+linux:
+  - name: dotfiles-rea
+    server:
+      name: rea
+      command: rea/bin/node
+      args:
+        - ./rea/bin/rea
+        - mcp
+    script: 'true'
+    uninstall: 'true'
+  - name: dotfiles-craft-anything
+    server:
+      name: craft-anything
+      command: craft-anything/bin/craft-anything-cli
+      fallback: craft-anything-cli
+      args:
+        - mcp
+    script: 'true'
+    uninstall: 'true'
+EOF
 setup() {
   export HOME="/tmp/home-$1"
   export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
@@ -219,7 +241,7 @@ Path.home().joinpath(".config/dotfiles/skills.yaml").write_text(yaml.safe_dump({
 : >| ~/.config/dotfiles/mcp.yaml
 run_install
 ok 'listed skill' test -f ~/.agents/skills/caveman/SKILL.md
-no 'unlisted skill' test -e ~/.agents/skills/accessibility
+no 'unlisted skill' test -e ~/.agents/skills/grilling
 no 'no MCP servers' grep -Fq '[mcp_servers.rea]' ~/.codex/config.toml
 ok 'clean with local catalogs' check
 : >| ~/.config/dotfiles/packages.yaml

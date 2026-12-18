@@ -26,7 +26,7 @@ for entry in skills:
     skill = home/'.agents/skills'/entry['name']/'SKILL.md'
     assert skill.is_file() and skill.stat().st_size, skill
 print(len(skills), 'skills installed')
-servers = yaml.safe_load(Path('mcp.yaml').read_text())['linux']
+servers = (yaml.safe_load(Path('mcp.yaml').read_text())['linux'] or [])
 for entry in servers:
     name = entry['server']['name']
     signal.alarm(60)
@@ -54,7 +54,7 @@ no 'MCP registry removed' test -e ~/.agents/mcp.json
 from pathlib import Path
 import yaml
 
-for entry in yaml.safe_load(Path('mcp.yaml').read_text())['linux']:
+for entry in (yaml.safe_load(Path('mcp.yaml').read_text())['linux'] or []):
     command = Path.home()/'.local/share/dotfiles'/entry['server']['command']
     assert not command.exists() and not command.is_symlink(), command
 PYTHON

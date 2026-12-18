@@ -3,8 +3,8 @@
 Run `~/dotfiles/install.cmd` in Linux or WSL, then `~/dotfiles/install.cmd --check`.
 Use Python 3.11 or newer with PyYAML as the system Python. Windows setup uses its WSL distribution.
 Close clients during migration so they don't rewrite their settings at the same time.
-A normal package install gets the CLIs, [17 pinned skills](../skills.yaml)
-and [two local stdio MCP servers](../mcp.yaml). `--no-packages` only uses skills and tools already present.
+A normal package install gets the CLIs and [12 pinned skills](../skills.yaml).
+[mcp.yaml](../mcp.yaml) lists no MCP servers by default. `--no-packages` only uses skills and tools already present.
 
 Start fresh sessions. Review the user SessionStart hook with `/hooks` in Codex.
 The installer never grants hook trust, signs in, purchases credits or pairs a device.
@@ -34,7 +34,7 @@ billing and model selection before using a migrated profile.
 | `~/.agents/AGENTS.md` | Shared [house rules](../linux/agents/house.md), with the caveman, i-have-adhd and ponytail rules inlined from their skills. Fresh client instruction files link here. Existing local text stays with a managed block appended. |
 | `~/.agents/rules/` | Wiki guidance and the shared policy, plus artifact guidance on WSL. |
 | `~/.agents/skills/` | Local skills take priority. Dotfiles fetches public defaults at pinned Git revisions. Claude gets links. Codex and OpenCode discover the shared directory. |
-| `~/.agents/mcp.json` | Machine-local stdio definitions for REA and Craft Anything. Clients call `~/.local/bin/agent-mcp NAME`. Only use commands and arguments without secrets here. |
+| `~/.agents/mcp.json` | Machine-local stdio definitions for the servers in `mcp.yaml`. Clients call `~/.local/bin/agent-mcp NAME`. Only use commands and arguments without secrets here. |
 | `~/.agents/memory/` | Optional read-only notes for this account. Only create `MEMORY.md` here for notes intended for every agent in this home. |
 | `~/.config/dotfiles/skills.yaml`, `mcp.yaml` | Optional per-machine catalogs that replace the repo's. Empty means none. |
 | `~/.config/dotfiles/wikis` | [Local wiki routing](faq.md#what-are-project-wikis-workon-with-a-ticket). Use the project wiki for durable handoffs. |

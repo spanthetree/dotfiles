@@ -28,7 +28,7 @@ names = [p["name"] for p in packages]
 assert names.count("dotfiles-agent-skills") == 1
 assert all(names.count(p["name"]) == 1 for p in catalog["packages"])'
 check "MCP package script syntax" /usr/bin/python3 -I -c 'import subprocess, yaml
-for p in yaml.safe_load(open("mcp.yaml"))["linux"]:
+for p in yaml.safe_load(open("mcp.yaml"))["linux"] or []:
     for key in ("skip_if", "script", "uninstall"):
         subprocess.run(["bash", "-n", "-c", p[key]], check=True)'
 check "Windows Terminal merge" /usr/bin/python3 -I windows/terminal/test_merge.py

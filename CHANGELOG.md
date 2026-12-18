@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [Unreleased]
+
+### Changed
+
+- The default catalogs are now a smaller baseline. `skills.yaml` drops accessibility, agent-reach, craft-anything, lavish and no-mistakes (12 skills remain). `mcp.yaml` lists no MCP servers: the REA and Craft Anything packages are gone, along with REA's npm lockfile in `linux/agents/rea/`. To keep any of them on a machine, list them in a per-machine `~/.config/dotfiles/skills.yaml` or `mcp.yaml`. Each one's recipe is in git history (v8.3.2).
+
 ## [8.3.2] - 2026-12-17
 
 ### Fixed
