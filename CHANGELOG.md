@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Fixed
 
 - A `packages.yaml`, `skills.yaml` or `mcp.yaml` that isn't valid YAML (for example a per-machine copy in `~/.config/dotfiles/` with a line lost while trimming it) now stops the installer with one line naming the file, line and column, instead of a parser traceback that didn't say which file.
-- The 8.3.0 notes spelled `skills.yaml` as `skills.yaml`.
+- The 8.3.0 notes used the old name `Skills.yaml`.
 
 ## [8.3.0] - 2026-12-16
 
