@@ -74,6 +74,12 @@ no "frontmatter not in the body" eval 'page /w/projects/P/items/I/I.md | grep -q
 ok "diagram for mermaid" eval 'page /w/projects/P/items/I/I.md | grep -q "<pre class=\"mermaid\">flowchart LR"'
 ok "mermaid served" test "$(get /.artifacts/mermaid.min.js)" = '200 text/javascript; charset=utf-8'
 ok "backlinks" eval 'page /w/projects/P/items/I/I.md | grep -q "Linked from <a href=\"/w/projects/P/P.md\">"'
+csp() { curl -sI "localhost:18765$1" | grep -qi '^content-security-policy: sandbox allow-scripts'; }
+ok "files from ~/Software sandboxed (no origin: their scripts can't read the API)" csp /p/r.html
+ok "  rendered Markdown too" csp /p/notes.md
+no "  not the front page" csp /
+ok "font loads in a sandboxed page" eval 'curl -sI localhost:18765/.artifacts/fonts/departure-mono.woff2 | grep -qi "^access-control-allow-origin: \*"'
+ok "loopback only without firewall=open" grep -q ' 0100007F:494D 00000000:0000 0A ' /proc/net/tcp  # 127.0.0.1:18765, listening
 ok "front page" eval 'page / | grep -q "/.artifacts/api/recent"'
 ok "?ls lists ~/Software" eval 'page "/?ls" | grep -q "href=\"p/\""'
 ok "recent files" eval 'page /.artifacts/api/recent | grep -q "\"url\":\"/p/notes.md\",\"name\":\"notes.md\",\"project\":\"p\",\"kind\":\"md\""'

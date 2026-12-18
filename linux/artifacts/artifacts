@@ -7,8 +7,10 @@
 The front page (/) shows recent files by project, and the project wikis; /?ls lists ~/Software instead. Markdown
 is rendered (?raw for the source of it or of HTML), text and scripts show as plain text. Hidden paths (.env, .git,
 ...) are never served: the page's own files and JSON are under /.artifacts/, which no file in ~/Software can be.
-Port: $ARTIFACTS_PORT, default 8765, on every interface. Other machines reach it only where the installer opened the
-port in the firewall (WSL: ~/.config/dotfiles/artifacts has a line firewall=open); elsewhere url gives 127.0.0.1.
+Port: $ARTIFACTS_PORT, default 8765, on 127.0.0.1 only. With a line firewall=open in ~/.config/dotfiles/artifacts it
+listens on every interface (and on WSL the installer opens the port in the Hyper-V firewall, private networks only).
+Everything served from ~/Software runs sandboxed (Content-Security-Policy: sandbox): a page in a cloned repo can run
+its scripts, but can't read other files or the API with them.
 Behind a proxy with its own name (HTTPS on a local domain), put its base address in ~/.config/dotfiles/artifacts-url
 (per machine), such as https://artifacts.home.example: `artifacts url` prints that.
 
@@ -143,10 +145,19 @@ def private(path):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    sandbox = False  # until send_head: a malformed request is answered before it
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
+    def end_headers(self):
+        # Chrome won't show a PDF in a sandboxed document; a PDF's own scripts can't reach the page's origin anyway
+        if self.sandbox and not urllib.parse.urlsplit(self.path).path.lower().endswith('.pdf'):
+            self.send_header('Content-Security-Policy', 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox')
+        super().end_headers()
+
     def send_head(self):
+        self.sandbox = False  # the front page, its fonts and the API: the origin's own
         url = urllib.parse.urlsplit(self.path)
         rel = urllib.parse.unquote(url.path)
         self.raw = url.query == 'raw'
@@ -162,9 +173,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if rel == '/.artifacts/api/wikis':
             return self.json(wikis())
         if rel.startswith('/.artifacts/fonts/') and rel.endswith('.woff2') and '/' not in rel[18:]:
-            return self.asset(os.path.join(UI, 'fonts', rel[18:]), 'font/woff2')
+            return self.asset(os.path.join(UI, 'fonts', rel[18:]), 'font/woff2', cors=True)
         if rel == '/' and url.query != 'ls':
             return self.asset(os.path.join(UI, 'index.html'), 'text/html; charset=utf-8', cache=False)
+        self.sandbox = True  # files from ~/Software, and pages made from them: never the origin's own
         path = self.translate_path(self.path)
         # no hidden or private paths, and nothing a symlink takes outside ~/Software but a linked repo
         if hidden(rel) or not served(path) or private(path):
@@ -207,7 +219,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         css = HtmlFormatter(style='dracula').get_style_defs('.codehilite') + WIKI_CSS
         return self.page(meta.get('title') or os.path.basename(path), new_tab(head + body) + '<p><a href="?raw">source</a>', css)
 
-    def asset(self, path, ctype, cache=True):
+    def asset(self, path, ctype, cache=True, cors=False):
         try:
             f = open(path, 'rb')
         except OSError:
@@ -217,6 +229,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
         self.send_header('Cache-Control', 'max-age=86400' if cache else 'no-cache')
+        if cors:  # a sandboxed page has no origin: its fonts load cross-origin
+            self.send_header('Access-Control-Allow-Origin', '*')
         self.end_headers()
         return f
 
@@ -624,7 +638,7 @@ def url(arg):
 
 def main(argv):
     if argv[:1] == ['serve']:
-        http.server.ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
+        http.server.ThreadingHTTPServer(('0.0.0.0' if opened() else '127.0.0.1', PORT), Handler).serve_forever()
     elif argv[:1] == ['url'] and len(argv) == 2:
         print(url(argv[1]))
     else:

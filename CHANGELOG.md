@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.7.1] - 2026-12-19
+
+### Security
+
+- artifacts: files served from `~/Software`, and the pages rendered from them, run sandboxed (`Content-Security-Policy: sandbox`). Before, an HTML file or a README with raw HTML in any cloned repo could run scripts on the server's own origin and read every other served file and the API. The front page is unchanged.
+- artifacts: the server listens on `127.0.0.1` only, unless `~/.config/dotfiles/artifacts` has `firewall=open`. Before, it listened on every interface and relied on the Hyper-V firewall alone.
+
 ## [8.7.0] - 2026-12-19
 
 ### Added
@@ -587,6 +594,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.7.1]: https://github.com/spanthetree/dotfiles/compare/v8.7.0...v8.7.1
 [8.7.0]: https://github.com/spanthetree/dotfiles/compare/v8.6.0...v8.7.0
 [8.6.0]: https://github.com/spanthetree/dotfiles/compare/v8.5.0...v8.6.0
 [8.5.0]: https://github.com/spanthetree/dotfiles/compare/v8.4.0...v8.5.0
