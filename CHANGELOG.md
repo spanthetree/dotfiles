@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.5.0] - 2026-12-18
+
+### Added
+
+- artifacts: rendered Markdown is easier to read. The frontmatter's status is a coloured chip, `- [ ]` / `- [x]` items are checkboxes with an "n of m done" bar under the title, `> [!NOTE]` (or TIP, IMPORTANT, WARNING, CAUTION) and `> **Warning:**` quotes are callouts, pages with three or more headings get a Contents list (beside the page on wide screens), and wide tables scroll on their own.
+- artifacts: a project wiki's items show as a tree, projects with their items under them (foldable, with how many are done), filtered by status, type and last update and sorted by update, status or name. Open and in-progress items show at first. The wiki's other pages are in a second tab, filtered by kind. The wikis API gives each item's `status`, `updated` and `parent`, and each page's `mtime`.
+- artifacts: the view and its filters are kept in the address (`#wiki=…&status=open&type=task`, `#project=…&section=docs`), so a filtered view can be bookmarked.
+
+### Changed
+
+- artifacts: the front page lists files as rows grouped by day instead of cards, with a preview of the one under the pointer on wide screens. The wiki's generated `board.md` and `items.tsv` are hidden unless you ask (Hide generated).
+
 ## [8.4.0] - 2026-12-18
 
 ### Changed
@@ -563,6 +575,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.5.0]: https://github.com/spanthetree/dotfiles/compare/v8.4.0...v8.5.0
 [8.4.0]: https://github.com/spanthetree/dotfiles/compare/v8.3.2...v8.4.0
 [8.3.2]: https://github.com/spanthetree/dotfiles/compare/v8.3.1...v8.3.2
 [8.3.1]: https://github.com/spanthetree/dotfiles/compare/v8.3.0...v8.3.1

@@ -19,6 +19,7 @@ ok "mermaid downloaded" test -s ~/.local/share/artifacts/mermaid.min.js
 step "serving"
 mkdir -p ~/Software/p/.git ~/Software/p/d
 printf '# Title\n\n```python\nx = 1\n```\n\nSee https://example.com/doc. Not `https://example.com/code`. \"From https://example.com/q?p=1\"\n' > ~/Software/p/notes.md
+printf -- '# D\n\n- [x] one\n- [ ] two\n\n> [!WARNING]\n> careful\n\n## A\n\n## B\n\n### C\n\n| x |\n|---|\n| 1 |\n' > ~/Software/p/dress.md
 echo 'print(1)' > ~/Software/p/s.py
 echo '<h1>r</h1>' > ~/Software/p/r.html
 echo SECRET=1 > ~/Software/p/.env
@@ -63,7 +64,12 @@ ok "item's repo linked" eval 'page /w/ | grep -q "<a href=\"/github.com/me/r/\">
 ok "item's other pages linked" eval 'page /w/ | grep -q "items/I/notes.md\">notes<"'
 ok "uncloned repo marked" eval 'page /w/ | grep -q "github.com/me/gone, not cloned"'
 no "path out of the wiki not linked" eval 'page /w/ | grep -q "etc/J.md"'
-ok "frontmatter as a header" eval 'page /w/projects/P/items/I/I.md | grep -q "<b>status</b> open</span><span><b>parent</b> <a href=\"/w/projects/P/P.md\">P</a>"'
+ok "frontmatter as a header" eval 'page /w/projects/P/items/I/I.md | grep -q "<b>status</b> <span class=\"chip open\">open</span></span><span><b>parent</b> <a href=\"/w/projects/P/P.md\">P</a>"'
+ok "tasks as checkboxes" eval 'page /p/dress.md | grep -q "<li class=\"task\"><input type=\"checkbox\" disabled checked> one"'
+ok "  with progress under the title" eval 'page /p/dress.md | grep -q "</h1><div class=\"progress\"><span>1 of 2 done</span><i style=\"--p:50%\">"'
+ok "callouts" eval 'page /p/dress.md | grep -q "<blockquote class=\"callout warning\"><p><strong>Warning</strong> careful"'
+ok "contents of h2/h3" eval 'page /p/dress.md | grep -q "<nav class=\"toc\"><b>Contents</b><a href=\"#a\" class=\"l2\">A</a><a href=\"#b\" class=\"l2\">B</a><a href=\"#c\" class=\"l3\">C</a></nav>"'
+ok "tables scroll" eval 'page /p/dress.md | grep -q "<div class=\"scroll\"><table>"'
 no "frontmatter not in the body" eval 'page /w/projects/P/items/I/I.md | grep -q "id: I"'
 ok "diagram for mermaid" eval 'page /w/projects/P/items/I/I.md | grep -q "<pre class=\"mermaid\">flowchart LR"'
 ok "mermaid served" test "$(get /.artifacts/mermaid.min.js)" = '200 text/javascript; charset=utf-8'
@@ -76,6 +82,7 @@ no "recent: no link out" eval 'page /.artifacts/api/recent | grep -q "/p/leak"'
 ok "recent: linked repos' files" eval 'page /.artifacts/api/recent | grep -q "/git/addon/a.md"'
 no "recent: nothing private" eval 'page /.artifacts/api/recent | grep -qE "creds|/cache/"'
 ok "wikis" eval 'page /.artifacts/api/wikis | grep -q "\"id\":\"I\",\"type\":\"task\",\"title\":\"An item\",\"depth\":1,\"repo\":\"github.com/me/r\",\"cloned\":true"'
+ok "  with their status, updated date and parent, for the filters" eval 'page /.artifacts/api/wikis | grep -q "\"status\":\"open\",\"updated\":\"\",\"parent\":\"P\""'
 ok "wikis: the other pages, by title and group" eval 'page /.artifacts/api/wikis | grep -q "\"path\":\"concepts/c.md\",\"group\":\"concepts\",\"title\":\"A concept\""'
 ok "  artifacts filed in raw/, by <title>, with the live link of the source page that files them" eval 'page /.artifacts/api/wikis | grep -q "\"group\":\"artifacts\",\"title\":\"Lab page\",\"artifacts\":\[\"https://claude.ai/artifact/Own1\"\]"'
 ok "  a source page with its own claude.ai link" eval 'page /.artifacts/api/wikis | grep -q "\"title\":\"Source: a page\",\"artifacts\":\[\"https://claude.ai/artifact/Own1\"\]"'
