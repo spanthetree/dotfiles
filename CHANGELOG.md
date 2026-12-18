@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.6.0] - 2026-12-19
+
+### Added
+
+- `plugins.yaml`: agent plugins by client, with the same per-machine override as the other catalogs (`~/.config/dotfiles/plugins.yaml`; empty means none). Its `claude:` list is declared and enabled in `~/.claude/settings.json`, and Claude Code installs each one on its next start. A plugin set to `false` there stays off, and uninstall takes the entries out again. The default list has OpenAI's Codex plugin (`codex@openai-codex` from `openai/codex-plugin-cc`): Claude Code hands reviews and tasks to the local Codex CLI with its ChatGPT login.
+
 ## [8.5.0] - 2026-12-18
 
 ### Added
@@ -575,6 +581,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.6.0]: https://github.com/spanthetree/dotfiles/compare/v8.5.0...v8.6.0
 [8.5.0]: https://github.com/spanthetree/dotfiles/compare/v8.4.0...v8.5.0
 [8.4.0]: https://github.com/spanthetree/dotfiles/compare/v8.3.2...v8.4.0
 [8.3.2]: https://github.com/spanthetree/dotfiles/compare/v8.3.1...v8.3.2

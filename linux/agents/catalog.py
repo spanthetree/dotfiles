@@ -1,4 +1,4 @@
-"""Read the shared skill sources and MCP adapter defaults without user settings."""
+"""Read the shared skill sources, MCP adapter defaults and agent plugins without user settings."""
 from pathlib import Path
 import re
 
@@ -52,3 +52,9 @@ for name, server in servers.items():
     if not (relative(server['command']) and isinstance(server['args'], list)
             and all(isinstance(v, str) and (not v.startswith('./') or relative(v)) for v in server['args'])):
         raise ValueError(f'mcp.yaml: invalid command or arguments for {name}')
+
+claude_plugins = read('plugins.yaml')[1].get('claude') or []
+for plugin in claude_plugins:
+    if not (re.fullmatch(r'[a-z0-9][\w-]*@[a-z0-9][\w-]*', plugin['name'])
+            and re.fullmatch(r'[\w.-]+/[\w.-]+', plugin['github'])):
+        raise ValueError(f"plugins.yaml: invalid claude plugin {plugin['name']}")

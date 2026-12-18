@@ -5,7 +5,7 @@
 # A plain string is a package name: apt package (linux) or winget id (windows).
 # A map adds options. Linux keys (all optional except name):
 #   include: read the Linux package list from another YAML file in this repo at this position
-# Per machine: a packages.yaml, skills.yaml or mcp.yaml in ~/.config/dotfiles replaces this repo's file on that
+# Per machine: a packages.yaml, skills.yaml, mcp.yaml or plugins.yaml in ~/.config/dotfiles replaces this repo's file on that
 # machine (Linux/WSL only; the windows: list always comes from here). An empty file there installs none of them.
 #   repo:    extra apt source, refreshed every run (keys rotate):
 #            {name, key: <gpg key url>, url: <deb url>, suite: <default: distro codename>, components: <default: main>}

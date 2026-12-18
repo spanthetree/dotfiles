@@ -21,7 +21,9 @@ billing and model selection before using a migrated profile.
   server name, command and arguments. Commands are relative to `~/.local/share/dotfiles/`.
   An optional fallback resolves a command on PATH. Arguments starting with `./` resolve
   under the same local directory. Keep credentials and private paths out of both catalogs.
-- For one machine only, put your own `skills.yaml` or `mcp.yaml` in `~/.config/dotfiles/`.
+- Edit [plugins.yaml](../plugins.yaml) to add a plugin, under its client (`claude:` for now). A Claude
+  Code entry is `<plugin>@<marketplace>` and the marketplace's GitHub repository.
+- For one machine only, put your own `skills.yaml`, `mcp.yaml` or `plugins.yaml` in `~/.config/dotfiles/`.
   It replaces the repo's file there, so it lists everything that machine gets. An empty file
   means no skills, or no MCP servers. See [packages](packages.md).
 - Rerun the installer and check the result. The catalogs use the same package tracking
@@ -36,13 +38,14 @@ billing and model selection before using a migrated profile.
 | `~/.agents/skills/` | Local skills take priority. Dotfiles fetches public defaults at pinned Git revisions. Claude gets links. Codex and OpenCode discover the shared directory. |
 | `~/.agents/mcp.json` | Machine-local stdio definitions for the servers in `mcp.yaml`. Clients call `~/.local/bin/agent-mcp NAME`. Only use commands and arguments without secrets here. |
 | `~/.agents/memory/` | Optional read-only notes for this account. Only create `MEMORY.md` here for notes intended for every agent in this home. |
-| `~/.config/dotfiles/skills.yaml`, `mcp.yaml` | Optional per-machine catalogs that replace the repo's. Empty means none. |
+| `~/.config/dotfiles/skills.yaml`, `mcp.yaml`, `plugins.yaml` | Optional per-machine catalogs that replace the repo's. Empty means none. |
 | `~/.config/dotfiles/wikis` | [Local wiki routing](faq.md#what-are-project-wikis-workon-with-a-ticket). Use the project wiki for durable handoffs. |
+| `~/.claude/settings.json` | Declares and enables the Claude Code plugins in [plugins.yaml](../plugins.yaml), by default OpenAI's [Codex plugin](https://github.com/openai/codex-plugin-cc): Claude Code hands reviews and tasks to the local Codex CLI with its ChatGPT login, against Codex's plan limits. Claude Code installs them on its next start. A plugin set to `false` there stays off. |
 | `~/.config/systemd/user/happier-daemon.default.service.d/` | PATH for the optional default service. Install and pair Happier separately. Named instances need their own settings. |
 
 Use a separate OS account or machine for work. A model instruction cannot isolate files.
 Never copy a home, agent journal or sign-in from another machine. This installer leaves native
-memory, auth files, synced Claude skills and unrelated MCP entries in place. Agent plugins,
+memory, auth files, synced Claude skills and unrelated MCP entries in place. Other agent plugins,
 approval UIs and automatic memory remain client-specific.
 
 ## Migration and rollback

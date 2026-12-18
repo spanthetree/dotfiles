@@ -311,6 +311,14 @@ def adapters(servers):
     path = OC / 'opencode.jsonc'
     merge(path if path.exists() or not (OC / 'opencode.json').exists() else OC / 'opencode.json', opencode)
 
+    def claude(d):
+        # plugins.yaml: declare each plugin's marketplace and enable it; setdefault keeps a local `false`
+        for plugin in CATALOG['claude_plugins']:
+            d.setdefault('extraKnownMarketplaces', {}).setdefault(
+                plugin['name'].split('@')[1], {'source': {'source': 'github', 'repo': plugin['github']}})
+            d.setdefault('enabledPlugins', {}).setdefault(plugin['name'], True)
+    merge(CLAUDE / 'settings.json', claude)
+
 
 def install():
     instructions()
