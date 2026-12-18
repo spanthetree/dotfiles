@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [8.7.0] - 2026-12-19
+
+### Added
+
+- artifacts: the front page's Projects and Wikis lists fold into their headings, folded at first. A folded heading shows the project or wiki picked from it.
+
 ## [8.6.0] - 2026-12-19
 
 ### Added
@@ -581,6 +587,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.7.0]: https://github.com/spanthetree/dotfiles/compare/v8.6.0...v8.7.0
 [8.6.0]: https://github.com/spanthetree/dotfiles/compare/v8.5.0...v8.6.0
 [8.5.0]: https://github.com/spanthetree/dotfiles/compare/v8.4.0...v8.5.0
 [8.4.0]: https://github.com/spanthetree/dotfiles/compare/v8.3.2...v8.4.0
