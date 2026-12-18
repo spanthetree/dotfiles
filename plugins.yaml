@@ -1,7 +1,0 @@
-# Agent plugins, by client. Never put credentials here.
-# claude: `<plugin>@<marketplace>` from a GitHub marketplace repo. Declared and enabled in ~/.claude/settings.json;
-# Claude Code installs it on its next start. A plugin set to false there stays off.
-claude:
-  # OpenAI's Codex plugin: Claude Code hands reviews and tasks to the local Codex CLI (its ChatGPT login)
-  - name: codex@openai-codex
-    github: openai/codex-plugin-cc

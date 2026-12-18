@@ -390,10 +390,15 @@ RETIRED = {('go', 'sudo rm -rf /usr/local/go'): 'go (/usr/local/go)'}
 # old installs an entry replaced, and that one: offered for uninstall only once the replacement is installed, with a
 # question of their own (they hold your own versions, virtualenvs, gems); no keeps them for good, no longer managed
 REPLACED_BY = {'pyenv': 'python', 'rbenv': 'ruby', 'go (/usr/local/go)': 'go'}
+# entries whose work moved to a repo of its own (dotfiles 9.0.0), which manages it from then on: their records are
+# dropped quietly, so nothing is uninstalled or asked about (that repo's install.sh moved or reuses what they made)
+MOVED_OUT = {'mermaid-js', 'dotfiles-agent-skills', 'python3-markdown'}
 
 
 def migrate(record):
-    """Rewrite an older record in place for today's packages.yaml (MOVED_TOOLS, RETIRED)."""
+    """Rewrite an older record in place for today's packages.yaml (MOVED_TOOLS, RETIRED, MOVED_OUT)."""
+    for n in MOVED_OUT & set(record):
+        del record[n]
     for n in list(record):
         for old, new in MOVED_TOOLS.items():
             if n.startswith(old):

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/run.sh [-i image]... [-v] [scenario]...: installer tests, each scenario in a fresh container (needs docker).
-#   default images: ubuntu:24.04 ubuntu:26.04; default scenarios: every scenario except agents-live; -v: full output
+#   default images: ubuntu:24.04 ubuntu:26.04; default scenarios: all of them; -v: full output
 # Exit 1 if any fails. CI runs it too (.github/workflows/checks.yml). Scenarios: see tests/lib.sh for the helpers.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -15,7 +15,7 @@ while (($#)); do
 done
 ((${#images[@]})) || images=(ubuntu:24.04 ubuntu:26.04)
 if ((${#names[@]} == 0)); then
-  for f in tests/scenarios/*.sh; do [[ $f == */agents-live.sh ]] && continue; names+=("$(basename "$f" .sh)"); done
+  for f in tests/scenarios/*.sh; do names+=("$(basename "$f" .sh)"); done
 fi
 failed=()
 for img in "${images[@]}"; do

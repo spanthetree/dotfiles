@@ -5,8 +5,8 @@
 # A plain string is a package name: apt package (linux) or winget id (windows).
 # A map adds options. Linux keys (all optional except name):
 #   include: read the Linux package list from another YAML file in this repo at this position
-# Per machine: a packages.yaml, skills.yaml, mcp.yaml or plugins.yaml in ~/.config/dotfiles replaces this repo's file on that
-# machine (Linux/WSL only; the windows: list always comes from here). An empty file there installs none of them.
+# Per machine: a packages.yaml in ~/.config/dotfiles replaces this repo's file on that machine (Linux/WSL only; the
+# windows: list always comes from here). An empty file there installs none of them.
 #   repo:    extra apt source, refreshed every run (keys rotate):
 #            {name, key: <gpg key url>, url: <deb url>, suite: <default: distro codename>, components: <default: main>}
 #   github:  owner/repo; installs a binary from the latest release into ~/.local/bin, and updates it on later runs
@@ -221,14 +221,6 @@ linux:
   # --- Python
   - python3                    # the system Python (the installer's)
   - python3-yaml               # PyYAML for it (packages.py reads this file)
-  - python3-markdown           # Markdown for it (linux/artifacts renders .md files)
-  - name: mermaid-js           # mermaid diagrams in the Markdown linux/artifacts renders: a local copy, pages load no CDN
-    skip_if: test -s ~/.local/share/artifacts/mermaid.min.js
-    script: |
-      mkdir -p ~/.local/share/artifacts && cd ~/.local/share/artifacts &&
-        curl -fsSL -o mermaid.min.js.part https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js &&
-        mv mermaid.min.js.part mermaid.min.js
-    uninstall: rm -rf ~/.local/share/artifacts
   - build-essential            # compilers, make
   - libssl-dev                 # OpenSSL headers
   - zlib1g-dev                 # zlib headers
@@ -704,15 +696,6 @@ linux:
     update: *joplin-cli
     uninstall: rm -rf ~/.local/share/joplin-cli ~/.local/bin/joplin   # notes stay in ~/.config/joplin
 
-  - name: dotfiles-agent-skills  # stages the skills skills.yaml lists, for linux/agents/configure.py
-    skip_if: test -f ~/.local/share/dotfiles/agent-skills/skills.yaml
-    script: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
-    update: /usr/bin/python3 -I "$DOT/linux/agents/fetch.py"
-    uninstall: rm -rf ~/.local/share/dotfiles/agent-skills
-
-  # Additional Linux/WSL package lists, installed and removed by the same package manager.
-  - include: mcp.yaml
-
   - name: claude               # Claude Code
     script: curl -fsSL https://claude.ai/install.sh | bash >/dev/null
     uninstall: rm -rf ~/.local/bin/claude ~/.local/share/claude
@@ -728,9 +711,24 @@ linux:
     skip_if: test -f ~/.local/share/codex/codex-package.json
     uninstall: rm -rf ~/.local/bin/codex ~/.local/share/codex
 
+  # Two repos of their own, kept as git checkouts (ghq's layout when ghq is here) and installed by their install.sh:
+  # project wikis and the artifacts server here, the agent setup for the three CLIs after OpenCode. A run pulls them
+  # only when clean and behind (linux/repo-setup). Forks: change owner/repo here, or remove the entries.
+  - name: project-wiki         # https://github.com/spanthetree/project-wiki
+    skip_if: '"$DOT/linux/repo-setup" installed spanthetree/project-wiki'
+    script: '"$DOT/linux/repo-setup" install spanthetree/project-wiki'
+    update: '"$DOT/linux/repo-setup" install spanthetree/project-wiki'
+    uninstall: '"$DOT/linux/repo-setup" uninstall spanthetree/project-wiki'
+
   - name: opencode             # OpenCode
     script: curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path >/dev/null
     uninstall: rm -rf ~/.opencode
+
+  - name: agents-dotfiles      # https://github.com/spanthetree/agents-dotfiles: rules, skills, MCP, plugins for all three
+    skip_if: '"$DOT/linux/repo-setup" installed spanthetree/agents-dotfiles'
+    script: '"$DOT/linux/repo-setup" install spanthetree/agents-dotfiles'
+    update: '"$DOT/linux/repo-setup" install spanthetree/agents-dotfiles'
+    uninstall: '"$DOT/linux/repo-setup" uninstall spanthetree/agents-dotfiles'
 
   # ================================================================================================================
   # Linux desktop (not WSL)

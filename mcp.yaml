@@ -1,3 +1,0 @@
-# Public stdio defaults and their Linux/WSL package recipes. Never put credentials here.
-# Relative executables live under ~/.local/share/dotfiles. Prefix file arguments with ./.
-linux:

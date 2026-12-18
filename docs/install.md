@@ -4,7 +4,7 @@
 
 ## Linux / WSL
 
-The installer also [migrates shared coding-agent settings](agents.md). Close running clients before upgrading. Review the new SessionStart hook in Codex with `/hooks`.
+The installer also installs [project-wiki](https://github.com/spanthetree/project-wiki) and [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) (project wikis, the artifacts server, and one agent setup for Claude Code, Codex and OpenCode) from their own repos: see the [FAQ](faq.md#where-did-the-wiki-artifacts-and-agent-setup-go-900). Close running agent clients before upgrading. Review the new SessionStart hook in Codex with `/hooks`.
 
 Native Linux or WSL. Installing packages needs Debian/Ubuntu (apt); on other distros only the configs install.
 
@@ -166,7 +166,8 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |
 | `~/.config/mise/config.toml` | your global Python, Ruby and Go versions (`mise use -g`); the installer sets them only while none is set |
-| `~/.config/dotfiles/packages.yaml`, `skills.yaml`, `mcp.yaml`, `plugins.yaml` | this machine's own Linux package, skill, MCP and agent plugin lists; each replaces the repo's file (an empty file installs none). See [packages](packages.md) |
+| `~/.config/dotfiles/packages.yaml` | this machine's own Linux package list; replaces the repo's file (an empty file installs none). See [packages](packages.md) |
+| `~/.config/project-wiki/`, `~/.config/agents-dotfiles/` | wiki routes and artifacts settings; per-machine skill, MCP and plugin lists. See those repos' install docs |
 | `~/.config/dotfiles/private-patterns` | your own patterns for the pre-commit privacy check: name, email, hostnames, employer, internal domains (one regex per line) |
 | `~/.local/state/dotfiles/private.json` | your answers to "install anyway?" for Beeper on a monitored machine (Windows: `%LOCALAPPDATA%\dotfiles\private.json`); delete to be asked again |
 

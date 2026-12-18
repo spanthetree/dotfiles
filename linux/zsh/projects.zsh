@@ -12,7 +12,7 @@
 #   rmproject [-f] <name>  delete a project's folder, after you confirm; -f even with work not on a remote
 #   lsproject, cdproject   list projects; cd to the current repo's root
 #   migrate-venv           give the current project its own .venv, from its old venv's packages
-# Project wikis: ~/.config/dotfiles/wikis (per machine: each wiki's folder and the repos it takes, see linux/wiki/wiki)
+# Project wikis: ~/.config/project-wiki/wikis (per machine: each wiki's folder and the repos it takes; the wiki command)
 # and/or PROJECT_WIKIS (colon-separated, e.g. in ~/.zshrc.local) list wiki repos. mkproject, getproject and addproject
 # add the repo to the wiki its path routes it to, rmproject marks it removed there, and workon syncs in the
 # background. Each wiki has an items.tsv it generates: a header, then id, type, title, repo (ghq path or -) and
@@ -22,9 +22,9 @@
 export GHQ_ROOT=$HOME/Software
 export WORKON_HOME=$HOME/Software/.virtualenvs
 
-_wiki() { (( $+commands[wiki] )) && wiki "$@"; return 0; }  # linux/wiki/wiki: never fails the command it follows
+_wiki() { (( $+commands[wiki] )) && wiki "$@"; return 0; }  # project-wiki's wiki command: never fails the command it follows
 
-_wikis() {  # the wikis: wiki list (~/.config/dotfiles/wikis, then $PROJECT_WIKIS), or $PROJECT_WIKIS without it
+_wikis() {  # the wikis: wiki list (~/.config/project-wiki/wikis, then $PROJECT_WIKIS), or $PROJECT_WIKIS without it
   if (( $+commands[wiki] )); then wiki list; else print -rl -- ${(s.:.)PROJECT_WIKIS}; fi
 }
 

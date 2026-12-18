@@ -52,7 +52,7 @@ Old virtualenvwrapper venvs in `~/Software/.virtualenvs` keep working: `workon` 
 
 **What are project wikis (workon with a ticket)?**
 A project wiki is a markdown repo of your own, cloned under `~/Software` like any other. It catalogs projects and work items (tickets such as `EXAMPLE-12`, or slugs for work without one), and each item can name the repo its work happens in. Then `workon EXAMPLE-12` takes you to that work.
-- List your wikis in `~/.config/dotfiles/wikis`, one per line with the repos it takes (see below), or in `PROJECT_WIKIS`, colon-separated, in `~/.zshrc.local`: `export PROJECT_WIKIS=$GHQ_ROOT/github.com/<you>/wiki`. The repo sets neither. With no wiki, `workon` only knows repos.
+- List your wikis in `~/.config/project-wiki/wikis`, one per line with the repos it takes ([project-wiki](https://github.com/spanthetree/project-wiki/blob/main/docs/wiki.md#setting-up-a-machine)), or in `PROJECT_WIKIS`, colon-separated, in `~/.zshrc.local`: `export PROJECT_WIKIS=$GHQ_ROOT/github.com/<you>/wiki`. The repo sets neither. With no wiki, `workon` only knows repos.
 - Each wiki has an `items.tsv` at its root, which the wiki generates (with its `tools/gen.py`, when it has one). A header, then one tab-separated row per item, `-` for an empty field; `path` is the item's folder in the wiki:
   ```
   id	type	title	repo	path
@@ -66,40 +66,22 @@ A project wiki is a markdown repo of your own, cloned under `~/Software` like an
 - `cs` starts Claude Code with the item's wiki attached (`--add-dir $WORK_WIKI`): `workon EXAMPLE-12 && cs "start $WORK_ITEM"` begins work with the item's notes in reach.
 - `rmproject` and `getproject <repo> <project>` take repos only, never items, so an item can't lead them to a folder.
 - To read a wiki in the terminal: `glow -t` in it browses its pages; `glow $WORK_ITEM_DIR/$WORK_ITEM.md` shows the current item.
-- To read it in a browser (WSL; on other machines and phones with `firewall=open`, below): open `artifacts url ~/Software` and pick the wiki under **Wikis**, or open the address `artifacts url <wiki folder>` prints. The wiki's folder lists its items above its files, each linked to its page, its `board`, `handoff` and `notes` pages, and its repo (or "not cloned"). Pages show their frontmatter as one line (type, status as a coloured chip, parent, repo, issue), draw ```` ```mermaid ```` diagrams, and end with the pages that link to them. Any Markdown page also gets: `- [ ]` / `- [x]` items as checkboxes with an "n of m done" bar under the title, `> [!NOTE]` (or TIP, IMPORTANT, WARNING, CAUTION) and `> **Warning:**` quotes as coloured callouts, a Contents list of its headings when it has three or more (beside the page on wide screens), and wide tables that scroll on their own. This needs the wiki under `~/Software`.
+- To read it in a browser: `artifacts url <wiki folder>` ([project-wiki's artifacts server](https://github.com/spanthetree/project-wiki/blob/main/docs/artifacts.md)) lists its items above its files and renders its pages.
 
-**How do I use the same wiki from another agent?**
-See [shared coding-agent setup](agents.md) for the common start and handoff commands, Codex and OpenCode adapters, migration and rollback.
+**How do I use the same wiki from another agent? How do wikis keep up with my repos and with Claude Code? What is the artifacts server?**
+These live in repos of their own since 9.0.0, which the installer clones and installs (see below):
+[project-wiki](https://github.com/spanthetree/project-wiki) has the `wiki` command, the Claude Code hooks, `agent-wiki`
+and the artifacts server ([wikis](https://github.com/spanthetree/project-wiki/blob/main/docs/wiki.md),
+[artifacts](https://github.com/spanthetree/project-wiki/blob/main/docs/artifacts.md)), and
+[agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) the shared rules, skills, MCP servers and plugins for
+Claude Code, Codex and OpenCode ([agents](https://github.com/spanthetree/agents-dotfiles/blob/main/docs/agents.md)).
+`mkproject`, `getproject`, `addproject` and `rmproject` call `wiki` when it's installed.
 
-**How do wikis keep up with my repos and with Claude Code?**
-`wiki` (`~/.local/bin/wiki`) does it, from routes in `~/.config/dotfiles/wikis` (per machine, never in the repo). One wiki per line: its folder, then the repos it takes, as ghq paths with shell globs. The first wiki that matches a repo gets it, so a work wiki and a personal one can sit side by side:
-```
-~/Software/github.com/<you>/wiki      github.com/<you>/* git/notes
-~/Software/git.example.com/team/wiki  git.example.com/*
-```
-To set it up on a machine, new or existing (once per machine):
-1. Update dotfiles: `git -C ~/dotfiles pull`.
-2. Clone each wiki under `~/Software` (`getproject`), if it isn't there yet.
-3. Write `~/.config/dotfiles/wikis`: one line per wiki on this machine, with the repos it takes. Keep work repos out of a personal wiki's patterns: list `git/<name>` repos one by one rather than `git/*` when both kinds live there.
-4. In each wiki with a `tools/gen.py`, make it leave out removed items, where it builds `items.tsv` (once per wiki, not per machine): `rows = sorted((p for p in all_pages if p[0].get('status') != 'removed'), key=...)`. Add `removed` to the statuses its `CLAUDE.md` lists.
-5. Run the installer (`~/dotfiles/install.cmd`; `--no-packages` is enough): it links `wiki`, adds the Claude Code hooks, then `wiki sync` gives every routed repo a project stub. Review the stubs in the wiki and commit them.
-
-Claude Code sessions started before step 5 don't have the hooks; new ones do.
-- A repo you make or clone (`mkproject`, `getproject`, `addproject`) gets a project page in its wiki: a stub with a `<!-- wiki add: not read yet -->` line, which the first Claude Code session on it fills in. `workon` adds repos that got there some other way (`wiki sync`, in the background). Wikis themselves are never added.
-- `rmproject` marks the project `status: removed`: its pages stay, but it leaves `items.tsv`, so `workon` no longer offers it. Making or cloning the repo again brings it back.
-- The installer adds Claude Code hooks to `~/.claude/settings.json` when you have a wiki, and the wikis' folders to its `additionalDirectories`. A session that starts in a tracked repo, or whose prompt names one (a path, an item id, a repo name), is told to do the wiki's `start`, keep the item's pages current, and write its `handoff` at the end. A session that ends with work done but no handoff gets one from a headless `claude -p` run over its transcript (log: `~/.local/state/dotfiles/wiki-backstop.log`).
-- `wiki of <path>` prints what a session should do for a repo; `wiki list` shows the wikis.
-- Every wiki shares one schema, `linux/wiki/schema.md` (linked to `~/.config/dotfiles/wiki-schema.md`): its layers, page kinds, frontmatter, operations (`ingest`, `query`, `lint`, `sync`, `start`, `handoff`) and rules. A wiki's `CLAUDE.md` says only what's its own (id format, item types, its tracker and `sync`) and wins where they differ. The Claude rule the installer links (`~/.claude/rules/dotfiles-wikis.md`) points every session at both.
-- Changes land in the wiki's working tree. Nothing commits or pushes a wiki for you.
-- A wiki with `tools/gen.py` must leave `status: removed` items out of `items.tsv`. Without one, `wiki` edits `items.tsv` itself.
-- `install.cmd --uninstall` takes the hooks out again, and so does the installer once you have no wiki.
-
-**What is the artifacts server, and who can see it?**
-Under WSL, `artifacts` (a user service) serves `~/Software` over HTTP on port 8765, so pages, reports and notes that tools or Claude Code sessions write there open in a browser: `artifacts url <file>` prints a file's address. Its front page lists recent files by project as rows, newest first, with a preview of the one under the pointer on wide screens (filters: docs, proposals, pages, code, images, tests; the wiki's generated `board.md` files are hidden unless you ask), and your project wikis (the project and wiki lists fold into their headings, folded at first): each wiki's items as a tree of projects and their items, filtered by status, type and last update (open and in-progress shown at first), and its other pages in a second tab. The filters are kept in the address (`#wiki=…&status=open&type=task`), so a filtered view can be bookmarked. Hidden paths (`.env`, `.git`, anything starting with `.`), private ones (a file others can't read, such as a `chmod 600` kubeconfig, or anything in a folder they can't enter) and symlinks out of `~/Software` are never served. To serve it over HTTPS on your own domain, put a reverse proxy in front of port 8765 and write its base address (`https://artifacts.<your domain>`) to `~/.config/dotfiles/artifacts-url` on that machine: `artifacts url` then prints that. The one exception is a linked repo: a symlink in a repo's place (`git/<name>`, `host/owner/<name>`) to a git repo kept elsewhere, such as a game addon that has to live in the game's folder. It is served like any repo, with the same rules inside it, and `wiki` tracks it too.
-- **This machine only, by default.** It listens on `127.0.0.1` only, and Windows' Hyper-V firewall keeps other machines out; its browsers reach it at `127.0.0.1` (WSL forwards localhost), the address `artifacts url` prints. To open it to your other machines and phone, put a line `firewall=open` in `~/.config/dotfiles/artifacts` (per machine, never in the repo) and re-run the installer: it opens the port in the Hyper-V firewall for private networks only, never public ones, and the server listens on every interface, and `artifacts url` prints the LAN address. Take the line out and re-run to close it again (the rule is removed).
-- **It has no login.** With the port open, anyone who can reach port 8765 can read every other file under `~/Software`, and a VPN into your network (WireGuard, Tailscale) reaches it too. Don't keep secrets in non-hidden files there.
-- **Pages run sandboxed.** Everything served from `~/Software` (HTML files, rendered Markdown, listings) gets `Content-Security-Policy: sandbox`, so a page in a repo you cloned can run its own scripts but can't read your other files or the front page's API with them.
-- To turn it off: `systemctl --user disable --now artifacts`. `install.cmd --uninstall` removes it and the firewall rule.
+**Where did the wiki, artifacts and agent setup go (9.0.0)?**
+To [project-wiki](https://github.com/spanthetree/project-wiki) and [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles), two entries in `packages.yaml`. Each is installed by its own `install.sh` and also installs on its own, without dotfiles.
+- **The checkout** is a git clone you can work in: `~/Software/github.com/spanthetree/<repo>` (ghq's layout) when ghq is installed, else `~/.local/share/<repo>/repo`. A run pulls it only when it's on its branch, clean and behind; otherwise it says why and leaves it alone (`linux/repo-setup`). `--uninstall` keeps a ghq checkout, as a project of yours.
+- **Machines from 8.x move over on the next run, with nothing to do by hand:** the old links go, per-machine files move from `~/.config/dotfiles/` to `~/.config/project-wiki/` and `~/.config/agents-dotfiles/` (rollback history and fetched skills too, so `--uninstall` still undoes 8.x's changes), and each wiki's `CLAUDE.md` is pointed at the schema's new place (left uncommitted in the wiki).
+- **Forks:** the entries install `spanthetree/project-wiki` and `spanthetree/agents-dotfiles`. To install your own forks, change `owner/repo` in those two entries (or in a per-machine `~/.config/dotfiles/packages.yaml`), or remove the entries to go without them.
 
 **Why wasn't Beeper installed?**
 Before installing it, the installer looks for software that can read the machine's files or record its screen (endpoint security, DLP, screen monitoring, as on many work machines). If it finds some, it names it and asks; no, `--yes` and a run with no terminal all mean it isn't installed. The answer is remembered until what's found changes. See [packages](packages.md).

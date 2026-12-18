@@ -54,14 +54,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/ssh/securecrt2ssh.py` | run by `install.cmd --sshconfig <file>`: turns a SecureCRT session tree or XML export into `~/.ssh/config.d/securecrt.conf`, included at the top of `~/.ssh/config`. See [install: SSH](install.md#securecrt-sessions) |
 | `linux/ssh/ssh-askpass-op` | `~/.local/bin/ssh-askpass-op`: answers ssh's password prompts from 1Password for the users you list. See [install: passwords from 1Password](install.md#passwords-from-1password) |
 | `linux/ssh/ssh-open` | `~/.local/bin/ssh-open`: fzf picker for `~/.ssh/config` hosts and SecureCRT's telnet/serial ones; opens each in a new byobu window |
-| `linux/wiki/wiki` | `~/.local/bin/wiki`: keeps project wikis in step with the repos (routes in `~/.config/dotfiles/wikis`) and with Claude Code (its hooks) ([faq](faq.md)) |
-| `linux/wiki/claude-rule.md` | `~/.claude/rules/dotfiles-wikis.md`: tells Claude Code sessions to follow the wiki for a repo no hook caught, and points them at the shared schema |
-| `linux/wiki/schema.md` | `~/.config/dotfiles/wiki-schema.md`: the schema every project wiki shares (layers, page kinds, frontmatter, operations, rules); each wiki's `CLAUDE.md` adds what's its own |
-| `linux/artifacts/artifacts` | `~/.local/bin/artifacts` (WSL): serves `~/Software` on port 8765, Markdown rendered, project wikis with their items; `artifacts url <file>` prints a file's address |
-| `linux/artifacts/ui/` | the front page (`index.html`: recent files by project, and the project wikis; plain JS, no build) and its font, Departure Mono (OFL), read in place from the repo |
-| `linux/artifacts/artifacts.service` | `~/.config/systemd/user/artifacts.service`: runs it (enabled by the installer) |
-| `linux/artifacts/claude-rule.md` | `~/.claude/rules/dotfiles-artifacts.md`: tells Claude Code sessions to print that address for viewable files |
-| `windows/artifacts-firewall.ps1` | lets port 8765 through the Hyper-V firewall to WSL, on private networks only (run elevated by the installer, only where `~/.config/dotfiles/artifacts` has `firewall=open`) |
+| `linux/repo-setup` | installs a repo with its own `install.sh` as a git checkout, for `packages.yaml`'s `project-wiki` and `agents-dotfiles` (clone, fast-forward only when clean, `--check`, `--uninstall`) |
 | `tests/securecrt/` | sample SecureCRT sessions (fake hosts) for `tests/run.sh securecrt` |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
 | `linux/tls-env.sh` | sourced by zshenv and the installer: on a TLS-inspecting network (once the installer added its certificates), points tools with their own certificate list at the system's |

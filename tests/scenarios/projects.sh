@@ -165,18 +165,18 @@ $WK/$E/items/EXAMPLE-13-guide"
 ok "cs without an item: plain claude" is "$(zw 'cs hi')" "claude hi"
 ok "cs after workon <item>: the wiki attached" is "$(zw 'workon EXAMPLE-13 2>/dev/null; cs hi')" "claude --add-dir $WK hi"
 
-step "wiki: repos kept in step with the wiki their path routes them to; Claude Code's hooks"
+step "wiki (project-wiki's command): mkproject, addproject, rmproject and workon keep wikis in step with repos"
 WK2=$S/github.com/tester/notes2
-mkdir -p "$WK2" /tmp/wbin ~/.config/dotfiles && git -C "$WK2" init -q
+mkdir -p "$WK2" /tmp/wbin ~/.config/project-wiki && git -C "$WK2" init -q
 printf 'id\ttype\ttitle\trepo\tpath\n' >| "$WK2/items.tsv"; printf '# Log\n' >| "$WK2/log.md"
-printf '# for tests\n%s  github.com/tester/new*  git/*\n' "$WK2" >| ~/.config/dotfiles/wikis
-ln -sf /d/linux/wiki/wiki /tmp/wbin/wiki
+printf '# for tests\n%s  github.com/tester/new*  git/*\n' "$WK2" >| ~/.config/project-wiki/wikis
+git clone -q --depth 1 https://github.com/spanthetree/project-wiki /tmp/project-wiki
+ln -sf /tmp/project-wiki/wiki/wiki /tmp/wbin/wiki
 zk() { PATH=/tmp/wbin:/tmp/stub:$PATH z "$1"; }  # zk <zsh code>: z with the wiki command
 row() { awk -F'\t' -v r="$1" '$4 == r {print $1}' "$WK2/items.tsv"; }  # row <repo>: its item's id
 
 zk 'mkproject newone >/dev/null 2>&1'
 ok "mkproject: a routed repo gets a project stub" is "$(row github.com/tester/newone)" newone
-ok "  page, handoff and a log entry" eval "grep -q 'not read yet' '$WK2/projects/newone/newone.md' && test -f '$WK2/projects/newone/handoff.md' && grep -q 'sync | newone added' '$WK2/log.md'"
 zk 'mkproject other >/dev/null 2>&1'
 ok "  a repo no route takes: left out" is "$(row github.com/tester/other)" ""
 mkdir -p /tmp/newfolder && git -C /tmp/newfolder init -q
@@ -185,40 +185,9 @@ ok "addproject: git/<name> too" is "$(row git/newfolder)" newfolder
 echo y | zk 'rmproject -f newone >/dev/null 2>&1'
 ok "rmproject: out of items.tsv" is "$(row github.com/tester/newone)" ""
 ok "  its page kept, marked removed" grep -q '^status: removed' "$WK2/projects/newone/newone.md"
-ok "sync: a repo cloned some other way joins" eval "PATH=/tmp/wbin:\$PATH wiki sync >/dev/null && [[ \$(row git/Legacy) == legacy ]]"
-no "  the wiki itself never does" eval "grep -q notes2 '$WK2/items.tsv'"
-ok "wiki of <path>: the item, and what a session should do" eval "PATH=/tmp/wbin:\$PATH wiki of '$S/git/Legacy' | grep -q 'tracked as legacy'"
-git -C "$S/git/Legacy" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-git -C "$S/git/Legacy" worktree add -q --detach .claude/worktrees/rc  # where Remote Control puts a session
-ok "  from a worktree: its main repo's" eval "PATH=/tmp/wbin:\$PATH wiki of '$S/git/Legacy/.claude/worktrees/rc' | grep -q 'tracked as legacy'"
-mkdir -p /tmp/addon && git -C /tmp/addon init -q && ln -s /tmp/addon "$S/git/Addon"  # a repo that lives elsewhere
-PATH=/tmp/wbin:$PATH wiki add "$S/git/Addon" >/dev/null
-ok "  from a linked repo's real folder (a session's cwd): the link's" eval "PATH=/tmp/wbin:\$PATH wiki of /tmp/addon | grep -q 'tracked as addon'"
 command rm -f /tmp/fzf-in; zk 'workon >/dev/null 2>&1'
 ok "workon offers the routed wiki's items, with no PROJECT_WIKIS" grep -q 'newfolder  project  newfolder  (notes2)' /tmp/fzf-in
-
-H() { PATH=/tmp/wbin:/tmp/stub:$PATH wiki hook "$1"; }
-printf '{"type":"assistant","message":{"content":[{"type":"tool_use"}]}}\n' >| /tmp/tr.jsonl
-printf '# Rules\n' >| "$WK2/CLAUDE.md"  # a wiki with operations: start <id>, handoff <id>
-out=$(printf '{"session_id":"t1","cwd":"%s","transcript_path":"/tmp/tr.jsonl"}' "$S/git/Legacy" | H session-start)
-ok "SessionStart in a tracked repo: start, then handoff" eval 'grep -q "start legacy" <<<"$out" && grep -q "handoff legacy" <<<"$out"'
-out=$(printf '{"session_id":"t1","prompt":"also fix newfolder please"}' | H prompt)
-ok "a prompt naming another repo: its item too" grep -q 'tracked as newfolder' <<<"$out"
-ok "  once a session" is "$(printf '{"session_id":"t1","prompt":"newfolder again"}' | H prompt)" ""
-touch "$WK2/projects/legacy/handoff.md"
-printf '{"session_id":"t1","transcript_path":"/tmp/tr.jsonl"}' | H session-end; sleep 1
-ok "SessionEnd: a headless handoff for the item without one" grep -q 'claude -p .*wiki item newfolder' ~/.local/state/dotfiles/wiki-backstop.log
-no "  none for the one that had it" grep -q 'wiki item legacy' ~/.local/state/dotfiles/wiki-backstop.log
-mkdir -p ~/.claude && printf '{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}\n' >| ~/.claude/settings.json
-PATH=/tmp/wbin:$PATH wiki claude install
-ok "claude install: our three hooks, theirs kept, the wiki's folder allowed" /usr/bin/python3 -c "
-import json; d = json.load(open('$HOME/.claude/settings.json'))
-assert sorted(d['hooks']) == ['SessionEnd', 'SessionStart', 'Stop', 'UserPromptSubmit'] and d['theme'] == 'dark'
-assert d['permissions']['additionalDirectories'] == ['$WK2']"
-ok "  check passes" env PATH=/tmp/wbin:$PATH wiki claude check
-PATH=/tmp/wbin:$PATH wiki claude remove
-ok "claude remove: only ours out" is "$(cat ~/.claude/settings.json | tr -d ' \n')" '{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}'
-command rm -rf ~/.config/dotfiles/wikis ~/.claude
+command rm -rf ~/.config/project-wiki /tmp/project-wiki
 
 step "installer: asks for ghq.user once when it isn't set, reports it when it is"
 inst() { script -qec "./install.cmd --no-packages --no-fx" /dev/null <<<"$1" | tr -d '\r'; }
@@ -242,10 +211,8 @@ no "still skipped" git config --global ghq.user
 command rm -f "$STATE/ghq-user-skipped"
 inst octocat >/dev/null
 ok "asked again once the skip file is gone" is "$(git config --global ghq.user)" octocat
-ok "wiki rule and shared schema linked" test -L ~/.claude/rules/dotfiles-wikis.md -a -L ~/.config/dotfiles/wiki-schema.md
 ./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
 no "--uninstall unsets the name it set" git config --global ghq.user
-no "shared schema unlinked" test -e ~/.config/dotfiles/wiki-schema.md
 git config --global ghq.user mine
 ./install.cmd --uninstall --yes --no-fx </dev/null >/dev/null
 ok "--uninstall keeps a name set by hand" is "$(git config --global ghq.user)" mine

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# repo-setup install|installed|check|uninstall <owner/repo>: a repo with its own install.sh, kept as a git checkout
+# (packages.yaml: project-wiki, agents-dotfiles). Forks: change owner/repo in packages.yaml.
+#   install    clone it when missing, else fast-forward it (only when on its branch, clean, and behind), then run
+#              its install.sh. Never touches local changes or commits: it says why it didn't pull instead.
+#   installed  exit 0 when the checkout and its install are there (packages.yaml's skip_if)
+#   check      its install.sh --check
+#   uninstall  its install.sh --uninstall; then the checkout goes only if it's the fallback one and has nothing of
+#              yours (no changes, nothing unpushed). A ghq checkout is a project: it stays.
+# Where: $GHQ_ROOT/github.com/<owner/repo> (GHQ_ROOT defaults to ~/Software, as in projects.zsh) when ghq is
+# installed or the checkout is already there; otherwise ~/.local/share/<repo>/repo.
+set -euo pipefail
+action=${1:-} slug=${2:-}
+[[ $action =~ ^(install|installed|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+  { sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+name=${slug#*/}
+ghq_dir=${GHQ_ROOT:-$HOME/Software}/github.com/$slug
+fallback=$HOME/.local/share/$name/repo
+if [[ -d $ghq_dir/.git ]] || { command -v ghq >/dev/null && [[ ! -d $fallback/.git ]]; }; then dir=$ghq_dir; else dir=$fallback; fi
+say() { printf '  %s: %s\n' "$name" "$*"; }
+
+update() {  # fast-forward only, and only a clean checkout on its upstream branch
+  local branch
+  branch=$(git -C "$dir" symbolic-ref -q --short HEAD) || { say "not pulled: detached HEAD"; return 0; }
+  git -C "$dir" rev-parse -q --verify '@{upstream}' >/dev/null || { say "not pulled: $branch has no upstream"; return 0; }
+  [[ -z $(git -C "$dir" status --porcelain) ]] || { say "not pulled: local changes in $dir"; return 0; }
+  git -C "$dir" fetch -q || { say "not pulled: fetch failed"; return 0; }
+  if git -C "$dir" merge-base --is-ancestor HEAD '@{upstream}'; then
+    [[ $(git -C "$dir" rev-parse HEAD) == $(git -C "$dir" rev-parse '@{upstream}') ]] || {
+      git -C "$dir" merge -q --ff-only '@{upstream}' && say "updated to $(git -C "$dir" describe --tags --always)"; }
+  else
+    say "not pulled: $branch has commits that aren't on its upstream"
+  fi
+}
+
+case $action in
+  installed) [[ -x $dir/install.sh ]] && "$dir/install.sh" --check >/dev/null 2>&1 ;;
+  check) [[ -x $dir/install.sh ]] || { say "not cloned ($dir)"; exit 1; }; "$dir/install.sh" --check ;;
+  install)
+    if [[ -d $dir/.git ]]; then update
+    else
+      mkdir -p "$(dirname "$dir")"
+      git clone -q "https://github.com/$slug.git" "$dir" || { say "clone failed"; exit 1; }
+      say "cloned into $dir"
+    fi
+    "$dir/install.sh" </dev/null ;;
+  uninstall)
+    [[ -x $dir/install.sh ]] || exit 0
+    "$dir/install.sh" --uninstall </dev/null
+    if [[ $dir == "$fallback" && -z $(git -C "$dir" status --porcelain) && -z $(git -C "$dir" log --branches --not --remotes --oneline) ]]; then
+      command rm -rf "$dir" && rmdir "$(dirname "$dir")" 2>/dev/null || true
+    else
+      say "checkout kept: $dir"
+    fi ;;
+esac

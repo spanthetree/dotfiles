@@ -183,7 +183,20 @@ retire_old_setup() {
   # Old pathogen vim repo; vim-plug manages ~/.vim/plugged now
   if [[ -d $HOME/.vim/bundle && -d $HOME/.vim/.git ]]; then backup "$HOME/.vim"; fi
   retire_terminator
+  retire_split
   return 0
+}
+# dotfiles 9.0.0 moved project wikis, artifacts and the agent setup to repos of their own (packages.yaml:
+# project-wiki, agents-dotfiles), whose install.sh links these again from their checkout. Any still pointing into
+# this repo would dangle: remove them. Runs after packages, so the new links are already in place.
+SPLIT_LINKS=(.local/bin/artifacts .config/systemd/user/artifacts.service .claude/rules/dotfiles-artifacts.md
+  .agents/rules/house.md .local/bin/agent-mcp .config/opencode/plugins/agent-wiki.js
+  .config/systemd/user/happier-daemon.default.service.d/90-agent-path.conf .agents/rules/artifacts.md
+  .agents/rules/wiki.md .local/bin/agent-wiki .local/bin/wiki .claude/rules/dotfiles-wikis.md
+  .config/dotfiles/wiki-schema.md)
+retire_split() {
+  local f
+  for f in "${SPLIT_LINKS[@]}"; do unlink_ours "$HOME/$f"; done
 }
 # Terminator support was dropped (kitty and Windows Terminal remain): its config link into this repo would dangle.
 # Remove it and put back the config it replaced, if there was one.
@@ -238,19 +251,6 @@ LINKS=(
   linux/ssh/tun                       .local/bin/tun
   linux/ssh/ssh-open                  .local/bin/ssh-open
   linux/ssh/ssh-askpass-op            .local/bin/ssh-askpass-op
-  linux/artifacts/artifacts           .local/bin/artifacts
-  linux/artifacts/artifacts.service   .config/systemd/user/artifacts.service
-  linux/artifacts/claude-rule.md      .claude/rules/dotfiles-artifacts.md
-  linux/agents/house.md               .agents/rules/house.md
-  linux/agents/agent-mcp              .local/bin/agent-mcp
-  linux/agents/wiki.js                .config/opencode/plugins/agent-wiki.js
-  linux/agents/happier.conf           .config/systemd/user/happier-daemon.default.service.d/90-agent-path.conf
-  linux/artifacts/claude-rule.md      .agents/rules/artifacts.md
-  linux/wiki/claude-rule.md           .agents/rules/wiki.md
-  linux/wiki/wiki                     .local/bin/agent-wiki
-  linux/wiki/wiki                     .local/bin/wiki
-  linux/wiki/claude-rule.md           .claude/rules/dotfiles-wikis.md
-  linux/wiki/schema.md                .config/dotfiles/wiki-schema.md
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
   [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
@@ -260,8 +260,6 @@ link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (
   local d=$1
   if [[ $d == .config/kitty/* ]] && ! have kitty; then echo kitty  # kitty: packages.yaml, on a desktop
   elif [[ $d == .config/hypr/* || ($d == .config/systemd/user/*.service.d/* && $d != .config/systemd/user/happier-*) ]] && ! have Hyprland; then echo hyprland
-  elif [[ $d == .local/bin/artifacts || $d == .config/systemd/user/artifacts.service || $d == .agents/rules/artifacts.md || $d == .claude/rules/dotfiles-artifacts.md ]] &&
-       ! is_wsl; then echo wsl  # the artifacts server: WSL only, where the Hyper-V firewall keeps it to private networks
   elif [[ $d == .config/hyprshell/* && ! -x $HOME/.local/bin/hyprshell ]]; then echo hyprshell  # built only on GTK 4.18+
   elif [[ $d == .config/wayle/* && ! -x $HOME/.local/bin/wayle ]]; then echo wayle  # packages.yaml, under Hyprland
   elif [[ $d == .config/wallust/* ]] && ! have wallust; then echo wallust  # the Hyprland desktop setup's
@@ -350,67 +348,6 @@ configure_wsl() {
   warn "WSL: mirrored networking and hostAddressLoopback set in $f; run 'wsl --shutdown' from Windows to apply"
 }
 
-# artifacts (linux/artifacts): a user service serving ~/Software on port 8765, so files Claude sessions make there
-# open in a browser. Other machines reach it only when ~/.config/dotfiles/artifacts (per machine) has a line
-# firewall=open: then, on WSL, windows/artifacts-firewall.ps1 lets it through the Hyper-V firewall, on private
-# networks only, from an elevated PowerShell (a UAC prompt, once). Without it, a rule left from before is taken out.
-artifacts_open() { grep -qE '^[[:space:]]*firewall[[:space:]]*=[[:space:]]*open[[:space:]]*(#.*)?$' "$HOME/.config/dotfiles/artifacts" 2>/dev/null; }
-ARTIFACTS_FW="Get-NetFirewallHyperVRule -Name dotfiles-artifacts -ErrorAction SilentlyContinue"
-artifacts_fw() {  # artifacts_fw [-Remove]: run windows/artifacts-firewall.ps1 elevated, and wait for it
-  local ps; ps=$(wslpath -w "$DOT/windows/artifacts-firewall.ps1")
-  (cd /mnt/c && powershell.exe -NoProfile -Command "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$ps'${1:+,'$1'}") >/dev/null 2>&1
-}
-configure_artifacts() {
-  [[ -z $(link_skip .config/systemd/user/artifacts.service) ]] && systemctl --user show-environment >/dev/null 2>&1 || return 0
-  systemctl --user daemon-reload
-  systemctl --user enable -q artifacts.service && systemctl --user restart artifacts.service  # restart: a new script
-  if ! artifacts_open; then
-    log "artifacts: serving ~/Software on port 8765, firewall closed: this machine only (artifacts url <file> prints its address)"
-    if have powershell.exe && [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
-      log "artifacts: removing the Hyper-V firewall rule, no longer needed (accept the UAC prompt)"
-      artifacts_fw -Remove
-    fi
-    return 0
-  fi
-  log "artifacts: serving ~/Software on port 8765, firewall open on private networks (artifacts url <file> prints its address)"
-  have powershell.exe || return 0
-  if [[ -z $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
-    log "artifacts: allowing port 8765 through the Hyper-V firewall (private networks; accept the UAC prompt)"
-    artifacts_fw
-    [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]] ||
-      warn "artifacts: no firewall rule (UAC prompt declined?); only this PC can reach it. A re-run asks again"
-  fi
-}
-# Project wikis (linux/wiki/wiki): Claude Code's hooks and the wikis' folders in ~/.claude/settings.json, on machines
-# with a wiki (~/.config/dotfiles/wikis or PROJECT_WIKIS); then the repos the routes take that no wiki has yet.
-configure_claude() {
-  local wiki=$HOME/.local/bin/wiki
-  [[ -x $wiki ]] || return 0
-  if [[ -z $("$wiki" list) ]]; then "$wiki" claude remove; return 0; fi
-  if ! "$wiki" claude check >/dev/null; then
-    [[ -f $HOME/.claude/settings.json ]] && { mkdir -p "$BACKUP/.claude"; cp "$HOME/.claude/settings.json" "$BACKUP/.claude/"; }
-    "$wiki" claude install
-    log "Claude Code: project wiki hooks (start, prompt, end) and the wikis' folders in ~/.claude/settings.json"
-  fi
-  "$wiki" sync
-}
-uninstall_claude() {  # before the links go: it's the wiki command that takes its hooks out
-  [[ -x $HOME/.local/bin/wiki ]] || return 0
-  local had; had=$(grep -c '/.local/bin/wiki hook ' "$HOME/.claude/settings.json" 2>/dev/null || true)
-  "$HOME/.local/bin/wiki" claude remove
-  [[ ${had:-0} -gt 0 ]] && log "Claude Code: project wiki hooks removed from ~/.claude/settings.json"
-  return 0
-}
-uninstall_artifacts() {  # before the links go: systemd needs the unit file to disable it
-  if [[ -L $HOME/.config/systemd/user/artifacts.service ]] && systemctl --user show-environment >/dev/null 2>&1; then
-    systemctl --user disable -q --now artifacts.service 2>/dev/null || true
-    log "artifacts: service stopped and disabled"
-  fi
-  if is_wsl && have powershell.exe && [[ -n $(cd /mnt/c && powershell.exe -NoProfile -Command "$ARTIFACTS_FW" 2>/dev/null) ]]; then
-    artifacts_fw -Remove && log "artifacts: firewall rule removed"
-  fi
-  return 0  # off WSL the test above is false: set -e would end the uninstall
-}
 
 # git: delta as pager via an include, so ~/.gitconfig (identity, credentials) stays per machine
 win_env() {  # win_env <name>: a Windows environment variable, empty if unset
@@ -1201,8 +1138,7 @@ uninstall_packages() {
 
 uninstall_configs() {
   local i dest
-  uninstall_artifacts
-  uninstall_claude
+  retire_split  # a machine uninstalled before it ran 9.0.0's installer
   for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
     dest=$HOME/${LINKS[i + 1]}
     if [[ -L $dest && $(readlink "$dest") == "$DOT/"* ]]; then command rm -f "$dest"; log "unlinked ~/${LINKS[i + 1]}"; fi
@@ -1267,10 +1203,7 @@ uninstall_system() {
   retire_yasb
 }
 
-agents() { /usr/bin/python3 -I "$DOT/linux/agents/configure.py" "$1"; }
-
 uninstall() {
-  agents remove
   typed "  ✦ dotfiles: uninstall ✦"
   section packages; uninstall_packages
   section configs; uninstall_configs
@@ -1330,10 +1263,6 @@ check_git() {
     drift "git: the delta pager include is missing from ~/.gitconfig"
   fi
 }
-check_claude() {
-  [[ -x $HOME/.local/bin/wiki && -n $("$HOME/.local/bin/wiki" list) ]] || return 0
-  "$HOME/.local/bin/wiki" claude check || DRIFT=1
-}
 check() {
   section links; check_links
   section packages
@@ -1341,7 +1270,7 @@ check() {
     /usr/bin/python3 -I "$DOT/linux/packages.py" linux --check || DRIFT=1
     if is_wsl && have winget.exe; then /usr/bin/python3 -I "$DOT/linux/packages.py" windows --check || DRIFT=1; fi
   else warn "packages: not on apt or no python3-yaml; not checked"; fi
-  section settings; agents check || DRIFT=1; check_git; check_ssh; check_cosmic; check_claude
+  section settings; check_git; check_ssh; check_cosmic
   printf '\n'
   if (( DRIFT )); then warn "differs from the repo: a re-run of install.cmd fixes most of it"; return 1; fi
   log "matches the repo"
@@ -1357,11 +1286,9 @@ trust_windows_root  # first: everything after downloads
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs
-agents plan >/dev/null  # reject incompatible config before linking or replacing files
 fix_tmux_env  # after packages: that's where pyenv, rbenv and /usr/local/go are removed
 retire_old_setup
 link_configs
-agents install
 section plugins
 bootstrap_plugins
 section system
@@ -1378,8 +1305,6 @@ configure_wayle_logo
 configure_vscode
 configure_gnome_input
 configure_cosmic
-configure_artifacts
-configure_claude
 [[ -d $BACKUP ]] && log "backups in $BACKUP"
 ssh_hint
 outro

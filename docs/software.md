@@ -72,7 +72,8 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | delta | git pager with highlighting | https://github.com/dandavison/delta |
 | difftastic (`difft`) | structural diff | https://github.com/Wilfred/difftastic |
 | glow | markdown in the terminal (`glow -t` browses a folder, such as a project wiki) | https://github.com/charmbracelet/glow |
-| mermaid | diagrams in the Markdown `artifacts` serves (a local copy in `~/.local/share/artifacts`) | https://github.com/mermaid-js/mermaid |
+| project-wiki | project wikis kept in step with repos and agents; `artifacts`, `~/Software` in the browser | https://github.com/spanthetree/project-wiki |
+| agents-dotfiles | one agent setup for Claude Code, Codex and OpenCode: rules, pinned skills, MCP, plugins | https://github.com/spanthetree/agents-dotfiles |
 | lazygit | git TUI | https://github.com/jesseduffield/lazygit |
 | shellcheck | shell script linter | https://www.shellcheck.net |
 | d2 | diagrams from text | https://d2lang.com |

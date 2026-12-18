@@ -2,6 +2,38 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [9.0.0] - 2026-12-19
+
+Major: the project wikis, the artifacts server and the agent setup moved to repos of their own. Existing machines move
+over on their next `install.cmd`, with nothing to do by hand.
+
+### Changed
+
+- [project-wiki](https://github.com/spanthetree/project-wiki) (`wiki`, `agent-wiki`, the Claude Code hooks, `artifacts`)
+  and [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) (shared rules, skills, MCP servers and plugins
+  for Claude Code, Codex and OpenCode) are now two `packages.yaml` entries. Each is a git checkout, in ghq's layout
+  (`~/Software/github.com/spanthetree/<repo>`) when ghq is installed, else `~/.local/share/<repo>/repo`, installed by
+  its own `install.sh`; both also install without dotfiles. New `linux/repo-setup` clones them, and on later runs
+  fast-forwards a checkout only when it's on its branch, clean and behind; otherwise it says why and leaves it.
+  `--uninstall` keeps a ghq checkout. Forks: change `owner/repo` in those entries, or remove them.
+- On an 8.x machine the next run removes the old links into this repo, and those repos' installers move
+  `~/.config/dotfiles/{wikis,artifacts,artifacts-url}` to `~/.config/project-wiki/`, the per-machine skill, MCP and
+  plugin lists, the agent rollback history and the fetched skills to agents-dotfiles' folders (so `--uninstall` still
+  undoes 8.x's changes), and point each wiki's `CLAUDE.md` at the schema's new place (left uncommitted in the wiki).
+  The `mermaid-js`, `dotfiles-agent-skills` and `python3-markdown` entries leave quietly: no uninstall question.
+- The artifacts server now runs on plain Linux too (project-wiki), listening on loopback unless `firewall=open`.
+
+### Removed
+
+- `linux/wiki`, `linux/artifacts`, `linux/agents`, `windows/artifacts-firewall.ps1`, `skills.yaml`, `mcp.yaml`,
+  `plugins.yaml`, `docs/agents.md`, and their test scenarios (now in those repos). The `agents-live` CI job moved to
+  agents-dotfiles.
+
+### Added
+
+- `tests/scenarios/split.sh`: an 8.x machine moving over, both checkout places, pulls that never touch local work,
+  `--check` and `--uninstall`.
+
 ## [8.7.1] - 2026-12-19
 
 ### Security
@@ -594,6 +626,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[9.0.0]: https://github.com/spanthetree/dotfiles/compare/v8.7.1...v9.0.0
 [8.7.1]: https://github.com/spanthetree/dotfiles/compare/v8.7.0...v8.7.1
 [8.7.0]: https://github.com/spanthetree/dotfiles/compare/v8.6.0...v8.7.0
 [8.6.0]: https://github.com/spanthetree/dotfiles/compare/v8.5.0...v8.6.0
