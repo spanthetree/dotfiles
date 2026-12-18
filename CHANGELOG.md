@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
-## [Unreleased]
+## [8.4.0] - 2026-12-18
 
 ### Changed
 
@@ -563,6 +563,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[8.4.0]: https://github.com/spanthetree/dotfiles/compare/v8.3.2...v8.4.0
 [8.3.2]: https://github.com/spanthetree/dotfiles/compare/v8.3.1...v8.3.2
 [8.3.1]: https://github.com/spanthetree/dotfiles/compare/v8.3.0...v8.3.1
 [8.3.0]: https://github.com/spanthetree/dotfiles/compare/v8.2.0...v8.3.0
