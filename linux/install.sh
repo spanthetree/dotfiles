@@ -18,7 +18,9 @@
 #                             kept for later runs)
 set -euo pipefail
 
-DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # the repo
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"  # the repo, wherever its clone is
+# The path links are made through: ~/dotfiles when it leads here, so they're the same whichever path this runs from
+DOT=$REPO; [[ $HOME/dotfiles -ef $REPO ]] && DOT=$HOME/dotfiles
 BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 PACKAGES=1
 UNINSTALL=0
@@ -108,11 +110,47 @@ backup() {
   log "backed up ~/$rel -> $BACKUP/$rel"
 }
 
+# ours <path>: a link into this repo, by either of its paths (it may dangle)
+ours() { [[ -L $1 && ($(readlink "$1") == "$DOT/"* || $(readlink "$1") == "$REPO/"*) ]]; }
+
+# The repo's place among the projects: $GHQ_ROOT/<host>/<owner>/<repo>, from its origin (so a fork gets its own).
+# Prints nothing without a remote like that, or for a clone kept somewhere else under $GHQ_ROOT.
+project_path() {
+  local root=${GHQ_ROOT:-$HOME/Software} s
+  have git && s=$(git -C "$REPO" remote get-url origin 2>/dev/null) || return 0
+  s=${s#*://}; s=${s#*@}; s=${s%/}; s=${s%.git}; s=${s/://}
+  [[ $s =~ ^[A-Za-z0-9.-]+(/[A-Za-z0-9_.-]+){2,}$ && $s != *..* ]] || return 0
+  [[ $root/$s -ef $REPO || $REPO != "$root"/* ]] || return 0
+  printf '%s' "$root/$s"
+}
+# ~/dotfiles and the ghq path both lead to this clone, whichever one it is in; the other gets a link. Never moves or
+# replaces a clone: when something else is there, it says so.
+link_repo() {
+  local d=$HOME/dotfiles
+  if [[ ! -e $d ]]; then ln -sfn "$REPO" "$d"; log "linked ~/dotfiles -> $REPO"; fi
+  if [[ $d -ef $REPO ]]; then DOT=$d; else warn "$d isn't this repo ($REPO): left as it is"; fi
+}
+link_project() {  # after packages: ghq comes from there
+  have ghq || return 0
+  local p; p=$(project_path)
+  [[ -n $p && ! $p -ef $REPO ]] || return 0
+  if [[ -e $p ]]; then warn "ghq: $p isn't this repo ($REPO), so workon opens that one: left as it is"; return 0; fi
+  mkdir -p "$(dirname "$p")"; ln -sfn "$REPO" "$p"
+  log "ghq: linked $p -> $REPO (workon $(basename "$p"))"
+}
+unlink_repo() {
+  local l
+  for l in "$HOME/dotfiles" "$(project_path)"; do
+    [[ -L $l && $l -ef $REPO ]] || continue
+    command rm -f "$l"; log "unlinked ${l/#$HOME/\~}"
+  done
+}
+
 # link <path in repo> <destination>
 link() {
   local src="$DOT/$1" dest="$2"
   [[ -L $dest && $(readlink "$dest") == "$src" ]] && return 0
-  if [[ -L $dest && $(readlink "$dest") == "$DOT/"* ]]; then command rm -f "$dest"  # ours, from an older layout
+  if ours "$dest"; then command rm -f "$dest"  # from an older layout, or through the repo's other path
   elif [[ -e $dest || -L $dest ]]; then backup "$dest"; fi
   mkdir -p "$(dirname "$dest")"
   ln -s "$src" "$dest"
@@ -202,7 +240,7 @@ retire_split() {
 # Remove it and put back the config it replaced, if there was one.
 retire_terminator() {
   local t="$HOME/.config/terminator/config"
-  [[ -L $t && $(readlink "$t") == "$DOT/"* ]] || return 0
+  ours "$t" || return 0
   command rm -f "$t"
   restore .config/terminator/config
   rmdir "$HOME/.config/terminator" 2>/dev/null || true
@@ -253,7 +291,7 @@ LINKS=(
   linux/ssh/ssh-askpass-op            .local/bin/ssh-askpass-op
 )
 unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
-  [[ -L $1 && $(readlink "$1") == "$DOT/"* ]] || return 0
+  ours "$1" || return 0
   command rm -f "$1"; log "unlinked ${1/#$HOME/\~}"
 }
 link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (nothing: it does). Also used by --check
@@ -438,6 +476,9 @@ configure_git() {
   configure_git_hooks
   have delta && have git || return 0
   git config --global --fixed-value --unset-all include.path "$DOT/git/delta.gitconfig" 2>/dev/null || true  # pre-3.0 path
+  if [[ $DOT != "$REPO" ]]; then  # added when it ran from the repo's other path
+    git config --global --fixed-value --unset-all include.path "$REPO/linux/git/delta.gitconfig" 2>/dev/null || true
+  fi
   git config --global --get-all include.path 2>/dev/null | grep -qxF "$DOT/linux/git/delta.gitconfig" && return 0
   git config --global --add include.path "$DOT/linux/git/delta.gitconfig"
   log "git: delta pager"
@@ -1052,7 +1093,7 @@ configure_cosmic() {
     f=$COSMIC_CFG/${COSMIC_KEYS[i]} s=$COSMIC_STATE/${COSMIC_KEYS[i]}
     v=$(cosmic_value "${COSMIC_KEYS[i + 1]}")
     [[ -n $v ]] || continue  # empty: not set on this machine
-    [[ -L $f && $(readlink "$f") == "$DOT/"* ]] && command rm -f "$f"  # linked by older versions
+    ours "$f" && command rm -f "$f"  # linked by older versions
     if [[ -f $f && $(<"$f") == "$v" ]]; then
       mkdir -p "$(dirname "$s")"; printf '%s' "$v" >| "$s"; continue
     fi
@@ -1141,7 +1182,7 @@ uninstall_configs() {
   retire_split  # a machine uninstalled before it ran 9.0.0's installer
   for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
     dest=$HOME/${LINKS[i + 1]}
-    if [[ -L $dest && $(readlink "$dest") == "$DOT/"* ]]; then command rm -f "$dest"; log "unlinked ~/${LINKS[i + 1]}"; fi
+    unlink_ours "$dest"
   done
   command rm -rf "$HOME/.antidote" "$HOME/.zsh_plugins.zsh" "$HOME/.tmux/plugins/tmux-resurrect" \
     "$HOME/.tmux/plugins/tmux-continuum" "$HOME/.vim/plugged" "$HOME/.vim/autoload/plug.vim"
@@ -1162,10 +1203,11 @@ uninstall_system() {
     git -C "$DOT" config --local --unset core.hooksPath
     log "git: this repo's pre-commit hook turned off"
   fi
-  if have git && git config --global --get-all include.path 2>/dev/null | grep -qxF "$DOT/linux/git/delta.gitconfig"; then
-    git config --global --fixed-value --unset-all include.path "$DOT/linux/git/delta.gitconfig"
+  local inc
+  for inc in "$DOT" "$REPO"; do
+    have git && git config --global --fixed-value --unset-all include.path "$inc/linux/git/delta.gitconfig" 2>/dev/null || continue
     log "git: delta pager include removed"
-  fi
+  done
   local kc; for kc in "${KITTY_CONFS[@]}"; do
     if unkitty "$kc" "$KITTY_INCLUDE" "$KITTY_OLD_INCLUDE" "$KITTY_HYPR_INCLUDE"; then log "kitty: include removed from ${kc/#$HOME/\~}"; fi
   done
@@ -1208,10 +1250,11 @@ uninstall() {
   section packages; uninstall_packages
   section configs; uninstall_configs
   section system; uninstall_system
+  unlink_repo  # last: everything above goes through it
   printf '\n'
   log "done. Backups stay in ~/.dotfiles-backup; saved byobu tabs in ~/.local/share/tmux/resurrect"
   if [[ $(getent passwd "$(id -un)" | cut -d: -f7) == */zsh ]]; then log "default shell is still zsh; to change it: chsh -s /bin/bash"; fi
-  log "to finish: rm -rf $DOT$(is_wsl && printf ' (and %%USERPROFILE%%\\dotfiles on Windows)')"
+  log "to finish: rm -rf $REPO$(is_wsl && printf ' (and %%USERPROFILE%%\\dotfiles on Windows)')"
 }
 
 # ---------------------------------------------------------------- check
@@ -1263,8 +1306,14 @@ check_git() {
     drift "git: the delta pager include is missing from ~/.gitconfig"
   fi
 }
+check_repo() {
+  [[ $HOME/dotfiles -ef $REPO ]] || drift "links: ~/dotfiles doesn't lead to this repo ($REPO)"
+  have ghq || return 0
+  local p; p=$(project_path)
+  [[ -z $p || $p -ef $REPO ]] || drift "ghq: $p doesn't lead to this repo ($REPO), so workon doesn't open it"
+}
 check() {
-  section links; check_links
+  section links; check_repo; check_links
   section packages
   if have apt-get && /usr/bin/python3 -c 'import yaml' 2>/dev/null; then
     /usr/bin/python3 -I "$DOT/linux/packages.py" linux --check || DRIFT=1
@@ -1283,9 +1332,11 @@ if [[ -n $SSHCONFIG ]]; then section ssh; ssh_from_securecrt "$SSHCONFIG"; exit 
 intro
 trust_windows_root  # first: everything after downloads
 . "$DOT/linux/tls-env.sh"  # trusted on an earlier run: tools with their own certificate list use the system's
+link_repo  # before anything links into the repo
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
 section configs
+link_project
 fix_tmux_env  # after packages: that's where pyenv, rbenv and /usr/local/go are removed
 retire_old_setup
 link_configs

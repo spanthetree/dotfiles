@@ -9,8 +9,8 @@ linux:
 EOF
 echo '# mine' >| ~/.zshrc   # a file of the user's: backed up, then restored by --uninstall
 ./install.cmd --no-fx </dev/null
-ok "~/.zshrc linked" test "$(readlink ~/.zshrc)" = /d/linux/zsh/zshrc
-ok "byobu bin linked" test "$(readlink ~/.config/byobu/bin)" = /d/linux/byobu/bin
+ok "~/.zshrc linked" test "$(readlink ~/.zshrc)" = ~/dotfiles/linux/zsh/zshrc
+ok "byobu bin linked" test "$(readlink ~/.config/byobu/bin)" = ~/dotfiles/linux/byobu/bin
 ok "the user's .zshrc backed up" eval 'grep -qx "# mine" ~/.dotfiles-backup/*/.zshrc'
 ok "pre-commit hook on" test "$(git -C /d config --local core.hooksPath)" = .githooks
 no "no desktop links without COSMIC" test -e ~/.config/autostart/dotfiles-pivot.desktop

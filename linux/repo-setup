@@ -8,15 +8,18 @@
 #   uninstall  its install.sh --uninstall; then the checkout goes only if it's the fallback one and has nothing of
 #              yours (no changes, nothing unpushed). A ghq checkout is a project: it stays.
 # Where: $GHQ_ROOT/github.com/<owner/repo> (GHQ_ROOT defaults to ~/Software, as in projects.zsh) when ghq is
-# installed or the checkout is already there; otherwise ~/.local/share/<repo>/repo.
+# installed or the checkout is already there; otherwise ~/.local/share/<repo>/repo. A checkout made there before ghq
+# was installed stays there, linked from the ghq path, so it's a project (ghq list, workon) all the same.
 set -euo pipefail
 action=${1:-} slug=${2:-}
 [[ $action =~ ^(install|installed|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
-  { sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+  { sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 name=${slug#*/}
 ghq_dir=${GHQ_ROOT:-$HOME/Software}/github.com/$slug
 fallback=$HOME/.local/share/$name/repo
-if [[ -d $ghq_dir/.git ]] || { command -v ghq >/dev/null && [[ ! -d $fallback/.git ]]; }; then dir=$ghq_dir; else dir=$fallback; fi
+if [[ -d $fallback/.git && ( ! -e $ghq_dir || $ghq_dir -ef $fallback ) ]]; then dir=$fallback
+elif [[ -d $ghq_dir/.git ]] || command -v ghq >/dev/null; then dir=$ghq_dir
+else dir=$fallback; fi
 say() { printf '  %s: %s\n' "$name" "$*"; }
 
 update() {  # fast-forward only, and only a clean checkout on its upstream branch
@@ -43,11 +46,15 @@ case $action in
       git clone -q "https://github.com/$slug.git" "$dir" || { say "clone failed"; exit 1; }
       say "cloned into $dir"
     fi
+    if [[ $dir == "$fallback" && ! -e $ghq_dir ]] && command -v ghq >/dev/null; then
+      mkdir -p "$(dirname "$ghq_dir")"; ln -sfn "$dir" "$ghq_dir"; say "linked from $ghq_dir"
+    fi
     "$dir/install.sh" </dev/null ;;
   uninstall)
     [[ -x $dir/install.sh ]] || exit 0
     "$dir/install.sh" --uninstall </dev/null
     if [[ $dir == "$fallback" && -z $(git -C "$dir" status --porcelain) && -z $(git -C "$dir" log --branches --not --remotes --oneline) ]]; then
+      if [[ -L $ghq_dir && $ghq_dir -ef $dir ]]; then command rm -f "$ghq_dir"; fi
       command rm -rf "$dir" && rmdir "$(dirname "$dir")" 2>/dev/null || true
     else
       say "checkout kept: $dir"

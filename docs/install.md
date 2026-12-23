@@ -9,10 +9,13 @@ The installer also installs [project-wiki](https://github.com/spanthetree/projec
 Native Linux or WSL. Installing packages needs Debian/Ubuntu (apt); on other distros only the configs install.
 
 ```sh
-gh repo clone spanthetree/dotfiles ~/dotfiles
-~/dotfiles/install.cmd               # installs tools (Debian/Ubuntu) and links configs
-~/dotfiles/install.cmd --no-packages # configs only
+gh repo clone spanthetree/dotfiles ~/Software/github.com/spanthetree/dotfiles
+cd ~/Software/github.com/spanthetree/dotfiles
+./install.cmd               # installs tools (Debian/Ubuntu) and links configs
+./install.cmd --no-packages # configs only
 ```
+
+That is ghq's layout, so `workon dotfiles` opens the repo like any other project. The installer links `~/dotfiles` to it, and the configs and the commands below go through that link. A clone in `~/dotfiles` or anywhere else works too: it stays where it is, and the ghq path becomes the link.
 
 Configs are symlinked, so editing `~/.zshrc` etc. edits this repo. Anything already in the way is moved to `~/.dotfiles-backup/<timestamp>/`, never deleted. Re-running is safe.
 
@@ -85,7 +88,7 @@ It asks for admin, then:
 1. Installs the `windows:` apps from `packages.yaml` with winget: Windows Terminal, VS Code, Git, Claude Desktop, OpenCode Desktop, PowerToys, Sysinternals, Everything, Wireshark, Nmap and JetBrainsMono Nerd Font. Wireshark/Nmap may show the Npcap setup window: click through it. Starts PowerToys if it isn't running (`Alt-Space` launcher), so it also starts at every sign-in.
 2. Clones this repo to `%USERPROFILE%\dotfiles`. Adds a "Wallpapers" Start-menu shortcut (`Ctrl-Alt-W`) for `windows\wallpapers.ps1`, which searches Wallhaven and sets the wallpaper you click.
 3. Asks which Debian/Ubuntu distro to install (a re-run uses the one installed already: the one with `~/dotfiles`, or the only Debian/Ubuntu one; `-Distro <name>` picks another), enables WSL2 (reboots once if needed and resumes after sign-in), and installs the distro. Create your Linux user, then type `exit`. If the distro can't verify github.com because the network re-signs HTTPS, it offers to copy the root certificate Windows trusts into it first.
-4. Inside WSL, clones this repo to `~/dotfiles` and runs `install.cmd`.
+4. Inside WSL, clones this repo to `~/Software/github.com/spanthetree/dotfiles`, links `~/dotfiles` to it (an existing `~/dotfiles` is used as it is), and runs `install.cmd`.
 
 With the repo already cloned on Windows, `install.cmd` from it does the same.
 

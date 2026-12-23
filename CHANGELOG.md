@@ -2,6 +2,17 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [Unreleased]
+
+### Added
+
+- This repo is a ghq project, so `workon dotfiles` opens it. New machines clone it to `~/Software/github.com/spanthetree/dotfiles`, with `~/dotfiles` a link to it. On existing machines the clone stays where it is and the next run links the other path to it; a different clone already at either path is left alone, with a warning. `--check` reports it, `--uninstall` removes the links.
+- project-wiki and agents-dotfiles checkouts made in `~/.local/share` before ghq was installed are linked into ghq's tree on the next run, so `workon` finds them too.
+
+### Fixed
+
+- `install.cmd` run through another path to the repo (a symlinked `~/dotfiles`) no longer reports every link as wrong in `--check`, nor backs up and remakes them.
+
 ## [9.0.0] - 2026-12-19
 
 Major: the project wikis, the artifacts server and the agent setup moved to repos of their own. Existing machines move

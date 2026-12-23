@@ -43,8 +43,17 @@ step "uninstall"
 no "links gone" eval 'test -e ~/.local/bin/wiki -o -e ~/.local/bin/agent-mcp'
 no "fallback checkouts removed (nothing of yours in them)" eval 'test -e $PW -o -e $AD'
 
-step "with ghq: a checkout in its layout, kept on uninstall"
+step "ghq installed later: the fallback checkout becomes a project, linked"
+linux/repo-setup install spanthetree/project-wiki >/dev/null
 printf '#!/bin/sh\n' > ~/.local/bin/ghq && chmod +x ~/.local/bin/ghq
+GP=~/Software/github.com/spanthetree/project-wiki
+linux/repo-setup install spanthetree/project-wiki >/dev/null
+ok "linked from the ghq path" test "$(readlink $GP)" = $PW
+ok "  still installed from the same checkout" test "$(readlink ~/.local/bin/wiki)" = $PW/wiki/wiki
+linux/repo-setup uninstall spanthetree/project-wiki >/dev/null
+no "  link and checkout gone on uninstall" eval 'test -L $GP -o -e $PW'
+
+step "with ghq: a checkout in its layout, kept on uninstall"
 linux/repo-setup install spanthetree/project-wiki >/dev/null
 ok "cloned as a ghq project" test -d ~/Software/github.com/spanthetree/project-wiki/.git
 linux/repo-setup uninstall spanthetree/project-wiki >/dev/null

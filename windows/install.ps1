@@ -31,6 +31,7 @@ if ($Rest -contains '--check') {   # the check is Linux-side: run it there (it a
 
 $ErrorActionPreference = 'Stop'
 $RepoUrl   = 'https://github.com/spanthetree/dotfiles.git'
+$WslClone  = '~/Software/' + ($RepoUrl -replace '^https://|\.git$')   # ghq's layout; ~/dotfiles links to it
 $WinClone  = Join-Path $env:USERPROFILE 'dotfiles'
 $RunOnce   = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $env:WSL_UTF8 = '1'   # wsl.exe prints UTF-16 otherwise
@@ -413,7 +414,8 @@ function Main {
   # 7. Inside WSL: clone (or update) and run the Linux installer (asks for your sudo password)
   Log "running install.cmd in $Distro"
   $bash = 'set -e; command -v git >/dev/null && command -v curl >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq git curl; }; ' +
-          "if [ -d ~/dotfiles ]; then git -C ~/dotfiles pull --ff-only; else git clone $RepoUrl ~/dotfiles; fi; ~/dotfiles/install.cmd"
+          "[ -e ~/dotfiles ] || { [ -d $WslClone/.git ] || git clone $RepoUrl $WslClone; ln -sfn $WslClone ~/dotfiles; }; " +
+          'git -C ~/dotfiles pull --ff-only; ~/dotfiles/install.cmd'
   wsl -d $Distro --cd ~ -e bash -lc $bash
   if ($LASTEXITCODE -ne 0) { throw "install.cmd failed in $Distro (exit $LASTEXITCODE); fix and re-run" }
 

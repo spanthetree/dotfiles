@@ -3,8 +3,8 @@
 </p>
 
 ```sh
-gh repo clone spanthetree/dotfiles ~/dotfiles
-~/dotfiles/install.cmd                # Linux or WSL; on Windows: install.cmd
+gh repo clone spanthetree/dotfiles ~/Software/github.com/spanthetree/dotfiles
+~/Software/github.com/spanthetree/dotfiles/install.cmd   # Linux or WSL; on Windows: install.cmd
 ```
 
 SynthWave '84 dotfiles for WSL, Linux and Windows, from one installer: zsh, byobu, Starship and vim in the terminal, the CLI tools in [`packages.yaml`](packages.yaml), Windows Terminal on Windows. On a Linux desktop also kitty and Japanese input, plus two opt-in desktops with the same keys and look: Hyprland (`--hyprland`) and COSMIC (`--cosmic`). `--uninstall` undoes all of it.
