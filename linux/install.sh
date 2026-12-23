@@ -1246,6 +1246,7 @@ uninstall_system() {
 }
 
 uninstall() {
+  sudo_session  # before the header, so the password prompt doesn't land under it
   typed "  ✦ dotfiles: uninstall ✦"
   section packages; uninstall_packages
   section configs; uninstall_configs
@@ -1329,6 +1330,7 @@ if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
 ((${#SSHOPTS[@]})) && [[ -z $SSHCONFIG ]] && { echo "--domain and --user go with --sshconfig <file>" >&2; exit 2; }
 if [[ -n $SSHCONFIG ]]; then section ssh; ssh_from_securecrt "$SSHCONFIG"; exit $?; fi
+if [[ $PACKAGES -eq 1 ]]; then sudo_session; fi  # before the header, so the password prompt doesn't land under it
 intro
 trust_windows_root  # first: everything after downloads
 . "$DOT/linux/tls-env.sh"  # trusted on an earlier run: tools with their own certificate list use the system's
