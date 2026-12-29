@@ -28,6 +28,7 @@ Update a machine: `git -C ~/dotfiles pull && ~/dotfiles/install.cmd`
 | `--yes` | uninstall removed packages without asking |
 | `--cosmic` | also install the [COSMIC](https://system76.com/cosmic) desktop, picked at the login screen next to GNOME and Hyprland (see [COSMIC](#cosmic)). Remembered on this machine; `--no-cosmic` drops it and offers to uninstall it |
 | `--hyprland` | also install the Hyprland desktop setup (Ubuntu 26.04+; see [Hyprland](#hyprland)), picked at the login screen. Remembered on this machine; `--no-hyprland` drops it and offers to uninstall it. On a machine where it's already installed: `--hyprland --adopt` once |
+| `--env <owner/repo>` | this machine's private wiki repo, cloned and used by the agents (see [One wiki per machine](#one-wiki-per-machine---env)). Remembered on this machine; `--no-env` forgets it and keeps the clone |
 | `--uninstall` | remove it all (below) |
 | `--no-fx` | plain output with each step's full output (also `NO_FX=1`; the default when output isn't a terminal) |
 | `--check` | change nothing: list what differs from the repo (missing or replaced links, packages a run would install or uninstall, COSMIC settings changed in Settings, the repo's commit hook); exits 1 if anything does. Linux and WSL (from WSL it also checks the Windows apps) |
@@ -47,6 +48,29 @@ On a Linux desktop (not WSL) it also:
 - adds this repo's layer to Hyprland wherever Hyprland is installed (below), however it got there
 
 On every system it adds three lines at the end of `~/.ssh/config` that include the repo's shared SSH defaults (see [SSH](#ssh) below), points git's pager at delta via `include.path` to `linux/git/delta.gitconfig`, and turns on this repo's privacy check before commits (`core.hooksPath` in the clone; see [development](development.md#privacy-check-before-commits)). Python, Ruby and Go versions come from mise (`mise use -g python@3.13` changes the global one; `.python-version`, `.ruby-version` and `mise.toml` set one per project).
+
+## One wiki per machine: --env
+
+`./install.cmd --env <owner/repo>` (or `<host>/<owner>/<repo>`) sets up the whole machine and its private [project wiki](https://github.com/spanthetree/project-wiki). On Windows, run it inside WSL. After the packages, it:
+
+1. asks you to sign in to GitHub with `gh`, only when git can't read the repo yet. git then uses that sign-in for https; a credential helper you set up yourself is left alone
+2. clones the repo to its ghq path, `~/Software/<host>/<owner>/<repo>`, or fast-forwards a clean clone that's already there
+3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki's `agents/` folder: rules, skills and MCP servers added to the shared ones)
+
+Files you wrote there yourself are backed up first. The choice is kept in `~/.config/dotfiles/env`, so later runs need no flag. If the sign-in or the clone fails, the rest of the machine is still set up, and the next run tries again.
+
+The wiki repo needs `items.tsv` at its root. A `routes` file next to it lists the repos that belong in it, as ghq paths, one per line:
+
+```text
+github.com/me/*
+git/some-local-repo
+```
+
+Without a `routes` file, the patterns this machine already has for that wiki stay; on a new machine there are none.
+
+If another wiki is on the machine, the installer offers to delete its checkout, after showing any git-ignored files that would go with it. It only asks when the remote has everything: a checkout with uncommitted files, unpushed commits, stashes or extra worktrees is kept, and the installer says why. It asks when you pass `--env` or the wiki changes. Without a terminal, or if you just press Enter, it stays.
+
+`--no-env` (and `--uninstall`) forgets the wiki and puts your earlier files back. The clone and the `gh` sign-in stay.
 
 ## Hyprland
 
@@ -171,6 +195,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.config/mise/config.toml` | your global Python, Ruby and Go versions (`mise use -g`); the installer sets them only while none is set |
 | `~/.config/dotfiles/packages.yaml` | this machine's own Linux package list; replaces the repo's file (an empty file installs none). See [packages](packages.md) |
 | `~/.config/project-wiki/`, `~/.config/agents-dotfiles/` | wiki routes and artifacts settings; per-machine skill, MCP and plugin lists. See those repos' install docs |
+| `~/.config/dotfiles/env` | this machine's wiki repo, saved by `--env` (see [One wiki per machine](#one-wiki-per-machine---env)) |
 | `~/.config/dotfiles/private-patterns` | your own patterns for the pre-commit privacy check: name, email, hostnames, employer, internal domains (one regex per line) |
 | `~/.local/state/dotfiles/private.json` | your answers to "install anyway?" for Beeper on a monitored machine (Windows: `%LOCALAPPDATA%\dotfiles\private.json`); delete to be asked again |
 

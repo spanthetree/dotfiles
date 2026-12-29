@@ -7,6 +7,8 @@
 #     --yes     uninstall removed packages without asking
 #     --cosmic  also install the COSMIC desktop (kept on later runs); --no-cosmic drops it again
 #     --hyprland  also install the Hyprland desktop setup (Ubuntu 26.04+; kept on later runs); --no-hyprland drops it
+#     --env <owner/repo>  this machine's private wiki repo (<host>/<owner>/<repo> off GitHub): clone it, use its
+#                             routes and its agents/ (kept on later runs); --no-env forgets it, the checkout stays
 #   ./install.cmd --uninstall remove it all: links, plugins, settings, packages it installed (asks); restores backups
 #   ./install.cmd --no-fx     plain output, no spinners (also off when output isn't a terminal, or NO_FX=1)
 #   ./install.cmd --check     change nothing: report what differs from this repo (links, packages, settings);
@@ -29,6 +31,13 @@ PKG_FLAGS=()
 # A desktop's settings and links are removed only when asked (--no-cosmic / --no-hyprland, or --uninstall), never
 # because its programs are missing: an apt mishap that removed COSMIC mid-run once also wiped its settings.
 DROP_COSMIC=0 DROP_HYPRLAND=0
+ENV_REPO='' ENV_FLAG=0 NO_ENV=0
+env_repo() {  # env_repo <[host/]owner/repo>: with its host; fails when it isn't one
+  local s='[A-Za-z0-9_][A-Za-z0-9_.-]*'
+  if [[ $1 =~ ^$s/$s$ ]]; then printf 'github.com/%s' "$1"
+  elif [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9.-]*/$s/$s$ ]]; then printf '%s' "$1"
+  else echo "--env needs a wiki repo, <owner>/<repo> or <host>/<owner>/<repo>, not '$1'" >&2; return 2; fi
+}
 SSHCONFIG='' SSHOPTS=()  # SSHOPTS: --domain/--user, passed to securecrt2ssh
 while (($#)); do
   arg=$1; shift
@@ -46,10 +55,13 @@ while (($#)); do
     --no-packages) PACKAGES=0 ;;
     --adopt|--yes|--cosmic|--no-cosmic|--hyprland|--no-hyprland) PKG_FLAGS+=("$arg")
       case $arg in --no-cosmic) DROP_COSMIC=1 ;; --no-hyprland) DROP_HYPRLAND=1 ;; esac ;;
+    --env) ENV_REPO=$(env_repo "${1:-}") || exit 2; ENV_FLAG=1; shift ;;
+    --env=*) ENV_REPO=$(env_repo "${arg#*=}") || exit 2; ENV_FLAG=1 ;;
+    --no-env) NO_ENV=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --check) CHECK=1 ;;
     --no-fx) export NO_FX=1 ;;  # exported: packages.py draws its own spinners
-    -h|--help) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -526,6 +538,143 @@ uninstall_ghq() {
     log "git: ghq.user removed"
   fi
   command rm -f "$GHQ_SET"
+}
+
+# --env <owner/repo>: this machine's one wiki repo, its choice kept in ENV_FILE until --no-env. Cloned to its ghq path,
+# then written into the two files that point the others at it: project-wiki's routes (the patterns come from the wiki's
+# own `routes` file) and agents-dotfiles' `layer` (the wiki's agents/). Whatever goes wrong, it warns, the rest of the
+# machine stays as it was, and the next run tries again.
+ENV_FILE="$HOME/.config/dotfiles/env"
+ENV_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/env"  # the folder we last wrote to `layer`
+ENV_GIT="$ENV_STATE-git"  # the hosts whose git sign-in we set up, for --uninstall
+ENV_ROUTES="$HOME/.config/project-wiki/wikis"
+ENV_LAYER="$HOME/.config/agents-dotfiles/layer"
+ENV_MARK="# Written by dotfiles' install.cmd --env: change the patterns in the wiki's own routes file, then re-run it"
+env_dir() { printf '%s' "${GHQ_ROOT:-$HOME/Software}/$ENV_REPO"; }
+env_git() { GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true git "$@"; }  # fail instead of asking behind the output
+env_lines() {  # env_lines <routes file>: its lines without comments and extra spaces, folders absolute
+  [[ ! -f $1 ]] || sed -E 's/#.*//; s/[[:space:]]+/ /g; s/^ //; s/ $//; /^$/d; s,^(~|\$HOME)/,'"$HOME/," "$1"
+}
+env_want() {  # the one line the routes file should have. Without a routes file in the wiki: the patterns it has now
+  local dir d rest; dir=$(env_dir)
+  if [[ -f $dir/routes ]]; then rest=$(env_lines "$dir/routes" | tr '\n' ' ')
+  else
+    while read -r d rest; do [[ $d -ef $dir ]] && break; done < <(env_lines "$ENV_ROUTES")
+  fi
+  rest="$dir $rest"; printf '%s' "${rest% }"
+}
+env_signin() {  # git can read the repo, after signing in with gh if it takes that
+  local host=${ENV_REPO%%/*} url=https://$ENV_REPO.git
+  env_git ls-remote "$url" HEAD >/dev/null 2>&1 && return 0
+  have gh || { warn "env: can't read $url, and gh isn't here to sign in with"; return 1; }
+  if ! gh auth status --hostname "$host" >/dev/null 2>&1; then
+    if ! { : </dev/tty; } 2>/dev/null; then warn "env: no terminal to sign in to $host; run: gh auth login --hostname $host"; return 1; fi
+    log "env: sign in to $host with an account that can read $ENV_REPO"
+    gh auth login --hostname "$host" --git-protocol https --web </dev/tty || { warn "env: not signed in to $host"; return 1; }
+  fi
+  if git config --global --get-all "credential.https://$host.helper" >/dev/null && ! grep -qxF "$host" "$ENV_GIT" 2>/dev/null; then
+    :  # a helper of your own: not replaced
+  else
+    gh auth setup-git --hostname "$host" || { warn "env: gh auth setup-git failed"; return 1; }
+    mkdir -p "$(dirname "$ENV_GIT")"
+    grep -qxF "$host" "$ENV_GIT" 2>/dev/null || printf '%s\n' "$host" >>"$ENV_GIT"
+  fi
+  env_git ls-remote "$url" HEAD >/dev/null 2>&1 && return 0
+  warn "env: the account signed in to $host can't read $ENV_REPO, or git signs in some other way (see: gh auth status; git config --get-regexp credential)"
+  return 1
+}
+env_clone() {
+  local dir; dir=$(env_dir)
+  have git || { warn "env: git isn't installed"; return 1; }
+  [[ -d $dir/.git ]] || env_signin || return 1
+  "$DOT/linux/repo-setup" clone "$ENV_REPO" || return 1
+  [[ -f $dir/items.tsv ]] || { warn "env: $ENV_REPO has no items.tsv at its root, so it isn't a wiki: not used"; return 1; }
+}
+env_apply() {  # the wiki command's Claude Code settings and the agent setup, after the files that point them at a wiki changed
+  if have wiki; then
+    if [[ -n $(wiki list) ]]; then wiki claude install; else wiki claude remove; fi || return 1
+  fi
+  local ad
+  ad=$(readlink -f "$HOME/.local/bin/agent-mcp") && ad=${ad%/agents/agent-mcp} && [[ -x $ad/install.sh ]] || return 0
+  "$ad/install.sh" --check >/dev/null 2>&1 || spin "agents-dotfiles, with the wiki's agents/" "$ad/install.sh"
+}
+configure_env() {
+  local dir want old='' changed=$ENV_FLAG; dir=$(env_dir)
+  if ! env_clone; then warn "env: $ENV_REPO isn't set up; the rest is as it was. The next run tries again"; return 0; fi
+  have wiki && old=$(wiki list)  # before its routes change
+  want=$(env_want)
+  if [[ $(env_lines "$ENV_ROUTES") != "$want" ]]; then
+    if [[ -f $ENV_ROUTES ]] && ! grep -qxF "$ENV_MARK" "$ENV_ROUTES"; then backup "$ENV_ROUTES"; fi
+    mkdir -p "$(dirname "$ENV_ROUTES")"
+    printf '%s\n%s\n' "$ENV_MARK" "$want" >|"$ENV_ROUTES"; changed=1
+    log "env: this machine's wiki is ${dir/#$HOME/\~}"
+  fi
+  [[ $want != "$dir" ]] || warn "env: no routes file in the wiki, so new repos don't go in it: list their ghq paths there (github.com/me/*)"
+  if [[ ! -f $ENV_LAYER || ! $(<"$ENV_LAYER") -ef $dir ]]; then
+    if [[ -f $ENV_LAYER && $(<"$ENV_LAYER") != "$(cat "$ENV_STATE" 2>/dev/null)" ]]; then backup "$ENV_LAYER"; fi
+    mkdir -p "$(dirname "$ENV_LAYER")" "$(dirname "$ENV_STATE")"
+    printf '%s\n' "$dir" >|"$ENV_LAYER"; printf '%s\n' "$dir" >|"$ENV_STATE"
+  fi
+  if ! env_apply; then warn "env: the agent setup didn't take the wiki's agents/ (above). The next run tries again"; return 0; fi
+  if (( changed )); then env_retire "$old"; fi
+}
+env_loses() {  # env_loses <checkout>: what deleting it would lose, a line each; nothing when its remote has it all
+  local d=$1 x
+  env_git -C "$d" fetch -q --prune origin 2>/dev/null || echo "its remote can't be reached, to see that it has everything"
+  x=$(git -C "$d" status --porcelain) || echo "git status failed"
+  [[ -z $x ]] || echo "uncommitted: $(wc -l <<<"$x") files"
+  x=$(git -C "$d" log --oneline HEAD --branches --tags --not --remotes=origin) || echo "git log failed"
+  [[ -z $x ]] || echo "not pushed: $(wc -l <<<"$x") commits"
+  x=$(git -C "$d" stash list) || echo "git stash failed"
+  [[ -z $x ]] || echo "stashed: $(wc -l <<<"$x")"
+  x=$(git -C "$d" worktree list) || echo "git worktree failed"
+  [[ $(wc -l <<<"$x") -le 1 ]] || echo "worktrees: $(($(wc -l <<<"$x") - 1))"
+}
+env_retire() {  # env_retire <wikis listed before>: offer to delete the checkouts of other wikis, if that loses nothing
+  local d why a ignored dir; dir=$(env_dir)
+  while IFS= read -r d <&3; do
+    [[ -d $d/.git && ! $d -ef $dir ]] || continue
+    why=$(env_loses "$d")
+    if [[ -n $why ]]; then
+      warn "env: another wiki is on this machine, ${d/#$HOME/\~}. Kept: ${why//$'\n'/; }"; continue
+    fi
+    if ! { : </dev/tty; } 2>/dev/null; then warn "env: another wiki is on this machine, ${d/#$HOME/\~}. Kept: no terminal to ask"; continue; fi
+    ignored=$(git -C "$d" status --porcelain --ignored | sed -n 's/^!! //p' | tr '\n' ' ')
+    {
+      printf '\n  env: another wiki is on this machine: %s\n' "${d/#$HOME/\~}"
+      printf '  Agents here no longer use it, and its remote has everything that was committed.\n'
+      [[ -z $ignored ]] || printf '  Files git ignores there would go with it: %s\n' "$ignored"
+    } >/dev/tty
+    read -r -p '  Delete this checkout? [y/N] ' a </dev/tty || a=''
+    if [[ $a != [yY]* ]]; then log "env: kept ${d/#$HOME/\~}"
+    elif [[ -n $(env_loses "$d") ]]; then warn "env: ${d/#$HOME/\~} changed meanwhile: kept"
+    else command rm -rf "$d"; log "env: deleted ${d/#$HOME/\~} (its remote still has it)"; fi
+  done 3< <({ printf '%s\n' "$1"; for d in "${GHQ_ROOT:-$HOME/Software}"/*/*/*/items.tsv; do readlink -f "$(dirname "$d")"; done; } | sort -u)
+}
+drop_env() {  # --no-env, --uninstall: forget the choice and what it wrote. The checkout and the gh sign-in stay
+  [[ -f $ENV_FILE || -f $ENV_STATE ]] || return 0
+  if [[ -f $ENV_LAYER && -f $ENV_STATE && $(<"$ENV_LAYER") == "$(<"$ENV_STATE")" ]]; then
+    command rm -f "$ENV_LAYER"; restore "${ENV_LAYER#"$HOME"/}"
+  fi
+  if grep -qxF "$ENV_MARK" "$ENV_ROUTES" 2>/dev/null; then command rm -f "$ENV_ROUTES"; restore "${ENV_ROUTES#"$HOME"/}"; fi
+  command rm -f "$ENV_FILE" "$ENV_STATE"
+  log "env: this machine's wiki is forgotten; its checkout stays"
+}
+uninstall_env() {
+  drop_env
+  local h
+  [[ -f $ENV_GIT ]] || return 0
+  while IFS= read -r h; do
+    for h in "$h" "gist.$h"; do git config --global --unset-all "credential.https://$h.helper" 2>/dev/null || true; done
+  done <"$ENV_GIT"
+  command rm -f "$ENV_GIT"; log "git: gh's sign-in helper removed"
+}
+check_env() {
+  [[ -n $ENV_REPO ]] || return 0
+  local dir; dir=$(env_dir)
+  if [[ ! -f $dir/items.tsv ]]; then drift "env: $ENV_REPO isn't cloned to $dir"; return 0; fi
+  [[ $(env_lines "$ENV_ROUTES") == "$(env_want)" ]] || drift "env: ${ENV_ROUTES/#$HOME/\~} doesn't list just $ENV_REPO, with its routes"
+  [[ -f $ENV_LAYER && $(<"$ENV_LAYER") -ef $dir ]] || drift "env: ${ENV_LAYER/#$HOME/\~} doesn't name $dir"
 }
 
 # ~/.ssh/config: the repo's shared defaults (linux/ssh: keepalives; connection reuse for hosts tagged `mux`) included at
@@ -1212,6 +1361,7 @@ uninstall_system() {
     if unkitty "$kc" "$KITTY_INCLUDE" "$KITTY_OLD_INCLUDE" "$KITTY_HYPR_INCLUDE"; then log "kitty: include removed from ${kc/#$HOME/\~}"; fi
   done
   uninstall_ghq
+  uninstall_env
   uninstall_ssh
   uninstall_geoip
   uninstall_suzieq
@@ -1320,23 +1470,31 @@ check() {
     /usr/bin/python3 -I "$DOT/linux/packages.py" linux --check || DRIFT=1
     if is_wsl && have winget.exe; then /usr/bin/python3 -I "$DOT/linux/packages.py" windows --check || DRIFT=1; fi
   else warn "packages: not on apt or no python3-yaml; not checked"; fi
-  section settings; check_git; check_ssh; check_cosmic
+  section settings; check_git; check_env; check_ssh; check_cosmic
   printf '\n'
   if (( DRIFT )); then warn "differs from the repo: a re-run of install.cmd fixes most of it"; return 1; fi
   log "matches the repo"
 }
 
+(( ENV_FLAG && NO_ENV )) && { echo "--env and --no-env exclude each other" >&2; exit 2; }
+if [[ $ENV_FLAG -eq 0 && $NO_ENV -eq 0 && -f $ENV_FILE ]]; then ENV_REPO=$(env_repo "$(<"$ENV_FILE")") || exit 2; fi
 if [[ $CHECK -eq 1 ]]; then check; exit $?; fi
 if [[ $UNINSTALL -eq 1 ]]; then uninstall; exit 0; fi
 ((${#SSHOPTS[@]})) && [[ -z $SSHCONFIG ]] && { echo "--domain and --user go with --sshconfig <file>" >&2; exit 2; }
 if [[ -n $SSHCONFIG ]]; then section ssh; ssh_from_securecrt "$SSHCONFIG"; exit $?; fi
+if [[ $ENV_FLAG -eq 1 ]]; then mkdir -p "$(dirname "$ENV_FILE")"; printf '%s\n' "$ENV_REPO" >|"$ENV_FILE"; fi  # first: a run that stops early is picked up by the next
 if [[ $PACKAGES -eq 1 ]]; then sudo_session; fi  # before the header, so the password prompt doesn't land under it
 intro
 trust_windows_root  # first: everything after downloads
 . "$DOT/linux/tls-env.sh"  # trusted on an earlier run: tools with their own certificate list use the system's
 link_repo  # before anything links into the repo
 retire_yasb  # before packages: packages.py offers to uninstall YASB, so it is stopped first
+if [[ $NO_ENV -eq 1 ]]; then drop_env; fi  # before packages: agents-dotfiles installs from there
+# agents-dotfiles stops when `layer` names a checkout that's gone, and a failed package stops this run: get it back first
+if [[ -n $ENV_REPO && -f $ENV_LAYER && ! -d $(<"$ENV_LAYER") ]]; then env_clone || true; fi
 if [[ $PACKAGES -eq 1 ]]; then section packages; install_packages; fi
+if [[ -n $ENV_REPO ]]; then section wiki; configure_env
+elif [[ $NO_ENV -eq 1 ]]; then env_apply || warn "env: the agent setup failed (above); the next run tries again"; fi
 section configs
 link_project
 fix_tmux_env  # after packages: that's where pyenv, rbenv and /usr/local/go are removed

@@ -54,7 +54,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/ssh/securecrt2ssh.py` | run by `install.cmd --sshconfig <file>`: turns a SecureCRT session tree or XML export into `~/.ssh/config.d/securecrt.conf`, included at the top of `~/.ssh/config`. See [install: SSH](install.md#securecrt-sessions) |
 | `linux/ssh/ssh-askpass-op` | `~/.local/bin/ssh-askpass-op`: answers ssh's password prompts from 1Password for the users you list. See [install: passwords from 1Password](install.md#passwords-from-1password) |
 | `linux/ssh/ssh-open` | `~/.local/bin/ssh-open`: fzf picker for `~/.ssh/config` hosts and SecureCRT's telnet/serial ones; opens each in a new byobu window |
-| `linux/repo-setup` | installs a repo with its own `install.sh` as a git checkout, for `packages.yaml`'s `project-wiki` and `agents-dotfiles` (clone, fast-forward only when clean, `--check`, `--uninstall`) |
+| `linux/repo-setup` | installs a repo with its own `install.sh` as a git checkout, for `packages.yaml`'s `project-wiki` and `agents-dotfiles` (clone, fast-forward only when clean, `--check`, `--uninstall`); and for the wiki repo of `install.cmd --env` (clone and fast-forward only) |
 | `tests/securecrt/` | sample SecureCRT sessions (fake hosts) for `tests/run.sh securecrt` |
 | `windows/install.ps1` | Windows bootstrap: apps, WSL, then the Linux installer inside WSL |
 | `linux/tls-env.sh` | sourced by zshenv and the installer: on a TLS-inspecting network (once the installer added its certificates), points tools with their own certificate list at the system's |

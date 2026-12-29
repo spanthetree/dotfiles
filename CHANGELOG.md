@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [9.2.0] - 2026-12-30
+
+### Added
+
+- `install.cmd --env <owner/repo>` sets up this machine's private wiki, one per machine: it signs in to GitHub with `gh` if that's needed, clones the wiki to its ghq path, and points project-wiki and agents-dotfiles (the wiki's `agents/` folder) at it. Later runs remember it and fast-forward the clone; `--no-env` forgets it and keeps the clone. When another wiki is on the machine, it offers to delete that checkout, only if nothing in it would be lost. `--check` and `--uninstall` cover it. See [install](docs/install.md#one-wiki-per-machine---env).
+
 ## [9.1.1] - 2026-12-24
 
 ### Fixed
@@ -643,6 +649,7 @@ Existing machines: run `install.sh --packages --adopt` once (so removing a packa
 ### Added
 - Initial repo: zsh (antidote, replaces Prezto), Starship prompt and status config, byobu 4-row status bar, vim (vim-plug, replaces pathogen), Windows Terminal settings merge, `install.sh` with backup-then-link.
 
+[9.2.0]: https://github.com/spanthetree/dotfiles/compare/v9.1.1...v9.2.0
 [9.1.1]: https://github.com/spanthetree/dotfiles/compare/v9.1.0...v9.1.1
 [9.1.0]: https://github.com/spanthetree/dotfiles/compare/v9.0.0...v9.1.0
 [9.0.0]: https://github.com/spanthetree/dotfiles/compare/v8.7.1...v9.0.0
