@@ -3,6 +3,8 @@
 # (packages.yaml: project-wiki, agents-dotfiles). Forks: change owner/repo in packages.yaml.
 #   install    clone it when missing, else fast-forward it (only when on its branch, clean, and behind), then run
 #              its install.sh. Never touches local changes or commits: it says why it didn't pull instead.
+#   clone      only the clone or the fast-forward, always at the ghq path, nothing run; also <host/owner/repo>
+#              (install.cmd --env)
 #   installed  exit 0 when the checkout and its install are there (packages.yaml's skip_if)
 #   check      its install.sh --check
 #   uninstall  its install.sh --uninstall; then the checkout goes only if it's the fallback one and has nothing of
@@ -11,13 +13,15 @@
 # installed or the checkout is already there; otherwise ~/.local/share/<repo>/repo. A checkout made there before ghq
 # was installed stays there, linked from the ghq path, so it's a project (ghq list, workon) all the same.
 set -euo pipefail
-action=${1:-} slug=${2:-}
-[[ $action =~ ^(install|installed|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
-  { sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+action=${1:-} slug=${2:-} host=github.com
+if [[ $action == clone && $slug == */*/* ]]; then host=${slug%%/*} slug=${slug#*/}; fi
+[[ $action =~ ^(install|clone|installed|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+  { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 name=${slug#*/}
-ghq_dir=${GHQ_ROOT:-$HOME/Software}/github.com/$slug
+ghq_dir=${GHQ_ROOT:-$HOME/Software}/$host/$slug
 fallback=$HOME/.local/share/$name/repo
-if [[ -d $fallback/.git && ( ! -e $ghq_dir || $ghq_dir -ef $fallback ) ]]; then dir=$fallback
+if [[ $action == clone ]]; then dir=$ghq_dir
+elif [[ -d $fallback/.git && ( ! -e $ghq_dir || $ghq_dir -ef $fallback ) ]]; then dir=$fallback
 elif [[ -d $ghq_dir/.git ]] || command -v ghq >/dev/null; then dir=$ghq_dir
 else dir=$fallback; fi
 say() { printf '  %s: %s\n' "$name" "$*"; }
@@ -36,16 +40,19 @@ update() {  # fast-forward only, and only a clean checkout on its upstream branc
   fi
 }
 
+fetch() {  # clone it when missing, else update it
+  if [[ -d $dir/.git ]]; then update; return; fi
+  mkdir -p "$(dirname "$dir")"
+  git clone -q "https://$host/$slug.git" "$dir" || { say "clone failed"; exit 1; }
+  say "cloned into $dir"
+}
+
 case $action in
+  clone) export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true; fetch ;;
   installed) [[ -x $dir/install.sh ]] && "$dir/install.sh" --check >/dev/null 2>&1 ;;
   check) [[ -x $dir/install.sh ]] || { say "not cloned ($dir)"; exit 1; }; "$dir/install.sh" --check ;;
   install)
-    if [[ -d $dir/.git ]]; then update
-    else
-      mkdir -p "$(dirname "$dir")"
-      git clone -q "https://github.com/$slug.git" "$dir" || { say "clone failed"; exit 1; }
-      say "cloned into $dir"
-    fi
+    fetch
     if [[ $dir == "$fallback" && ! -e $ghq_dir ]] && command -v ghq >/dev/null; then
       mkdir -p "$(dirname "$ghq_dir")"; ln -sfn "$dir" "$ghq_dir"; say "linked from $ghq_dir"
     fi
