@@ -375,6 +375,23 @@ patch_windows_terminal() {
   python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
 }
 
+# The Herdr app (Windows): a layout named "dotfiles" and its theme, both ours by name. Copied, as Windows apps can't
+# follow WSL's links, and only where the app has been started once. Which layout is shown stays the user's choice.
+herdr_app_dir() { printf '%s/.config/herdr-app' "$(wslpath "$(win_env USERPROFILE)")"; }
+configure_herdr_app() {
+  is_wsl && have cmd.exe || return 0
+  local dir kind src dest changed=''; dir=$(herdr_app_dir)
+  [[ -d $dir/layouts ]] || return 0
+  for kind in theme layout; do  # the theme first: the layout names it
+    src=$DOT/windows/herdr-app/$kind.json dest=$dir/${kind}s/dotfiles.json
+    cmp -s "$src" "$dest" && continue
+    if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-$kind.json"; fi  # the app can edit it
+    mkdir -p "${dest%/*}"; cp "$src" "$dest"; changed=1
+  done
+  [[ -n $changed ]] && log "Herdr app: layout \"dotfiles\" copied; Ctrl-Shift-L in the app switches layouts"
+  return 0
+}
+
 # WSL2 mirrored networking: WSL shares Windows' interfaces, so nmap/tcpdump see the real LAN. hostAddressLoopback:
 # Windows itself can reach WSL's servers by the PC's LAN address or name too (not just localhost), as other machines do.
 # Takes effect after `wsl --shutdown`.
@@ -1388,6 +1405,10 @@ uninstall_system() {
     cp "$b" "$settings"
     log "Windows Terminal: settings from before the first install restored (today's kept in $BACKUP)"
   fi
+  f=$(herdr_app_dir)
+  if [[ -f $f/layouts/dotfiles.json || -f $f/themes/dotfiles.json ]]; then
+    command rm -f "$f/layouts/dotfiles.json" "$f/themes/dotfiles.json"; log "Herdr app: layout and theme removed"
+  fi
   profile=$(wslpath "$(cd /mnt/c && cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
   f=$profile/.wslconfig b=$(oldest_backup wslconfig)
   if [[ -n $b ]]; then
@@ -1507,6 +1528,7 @@ section plugins
 bootstrap_plugins
 section system
 patch_windows_terminal
+configure_herdr_app
 configure_wsl
 configure_git
 configure_ghq
