@@ -127,6 +127,16 @@ linux:
     github: Morantron/tmux-fingers
     asset: tmux-fingers-{version}-linux-{m}
 
+  # A trial beside byobu (docs/herdr-trial.md): installed and set up, but it starts by itself only where
+  # ~/.config/herdr/autolaunch exists
+  - name: herdr
+    github: herdrdev/herdr
+    asset: herdr-linux-{m}
+    skip_if: test -x ~/.local/bin/herdr
+    post: ~/.local/bin/herdr plugin link "$DOT/linux/herdr/plugin" >/dev/null
+    # `herdr plugin unlink` needs a running server
+    uninstall: rm -rf ~/.local/bin/herdr ~/.config/herdr/plugins.json ~/.config/herdr/.plugins.lock ~/.config/herdr/plugins
+
   - name: kitten               # kitty's helper: `icat` alias shows images in kitty (also inside byobu). Comes with kitty on a desktop
     github: kovidgoyal/kitty
     asset: kitten-linux-{arch}

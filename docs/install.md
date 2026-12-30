@@ -191,6 +191,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.suzieq/inventory.yml` | devices for SuzieQ to poll (`sq-poller -I ~/.suzieq/inventory.yml`) |
 | `~/.config/GeoIP.conf` | MaxMind account ID and license key for trippy's GeoIP data; written by the installer when you enter them |
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
+| `~/.config/herdr/autolaunch` | touch it to start Herdr instead (a trial, see [herdr-trial](herdr-trial.md)) |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |
 | `~/.config/mise/config.toml` | your global Python, Ruby and Go versions (`mise use -g`); the installer sets them only while none is set |
 | `~/.config/dotfiles/packages.yaml` | this machine's own Linux package list; replaces the repo's file (an empty file installs none). See [packages](packages.md) |

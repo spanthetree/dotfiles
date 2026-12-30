@@ -521,9 +521,10 @@ def github_install(p, arch, tag):
             files = {n: t.extractfile(m).read() for n, m in members.items()}
     for n, data in files.items():
         dest = os.path.join(BIN, n)
-        with open(dest, 'wb') as f:
+        with open(dest + '.new', 'wb') as f:  # not in place: a running one (herdr's server) can't be written to
             f.write(data)
-        os.chmod(dest, 0o755)
+        os.chmod(dest + '.new', 0o755)
+        os.replace(dest + '.new', dest)
 
 
 def extra_name(path):  # an `extra:` file's name in BIN: its last path part

@@ -274,6 +274,9 @@ LINKS=(
   linux/byobu/keybindings.tmux        .config/byobu/keybindings.tmux
   linux/byobu/backend                 .config/byobu/backend
   linux/byobu/bin                     .config/byobu/bin
+  linux/herdr/config.toml             .config/herdr/config.toml
+  linux/herdr/kit.py                  .config/herdr/kit.py
+  linux/herdr/plugin                  .config/herdr/plugin
   linux/vim/vimrc                     .vimrc
   linux/trippy/trippy.toml            .config/trippy/trippy.toml
   linux/termscp/theme.toml            .config/termscp/theme.toml
@@ -1335,7 +1338,7 @@ uninstall_configs() {
   done
   command rm -rf "$HOME/.antidote" "$HOME/.zsh_plugins.zsh" "$HOME/.tmux/plugins/tmux-resurrect" \
     "$HOME/.tmux/plugins/tmux-continuum" "$HOME/.vim/plugged" "$HOME/.vim/autoload/plug.vim"
-  rmdir "$HOME/.vim/autoload" "$HOME/.vim" "$HOME/.tmux/plugins" "$HOME/.tmux" "$HOME/.config/byobu" "$HOME/.config/terminator" 2>/dev/null || true
+  rmdir "$HOME/.vim/autoload" "$HOME/.vim" "$HOME/.tmux/plugins" "$HOME/.tmux" "$HOME/.config/byobu" "$HOME/.config/herdr" "$HOME/.config/terminator" 2>/dev/null || true
   log "removed plugins (antidote, tmux-resurrect, tmux-continuum, vim-plug)"
   # what the links and the old-setup cleanup moved aside
   for ((i = 1; i < ${#LINKS[@]}; i += 2)); do restore "${LINKS[i]}"; done

@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/), tagged `vX.Y.Z`.
 
+## [Unreleased]
+
+### Added
+
+- A trial of [Herdr](https://github.com/herdrdev/herdr) beside byobu: installed and set up with byobu's keys, tab names, `Alt-D` list, and coloured status and clickable hint rows. byobu stays the default; Herdr starts by itself only where `~/.config/herdr/autolaunch` exists. See [the trial](docs/herdr-trial.md).
+
+### Fixed
+
+- A GitHub binary that is running no longer makes its update fail ("text file busy").
+
 ## [9.2.0] - 2026-12-30
 
 ### Added

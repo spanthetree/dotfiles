@@ -2,15 +2,14 @@
 # shellcheck disable=SC2088  # "~/..." here is text: labels and the installer's messages
 # The whole installer with a small package list: links, plugins, the repo's pre-commit hook, --check, --uninstall.
 step "install"
-yaml <<'EOF'
-linux:
-  - git
-  - curl
-EOF
+pick git curl herdr
 echo '# mine' >| ~/.zshrc   # a file of the user's: backed up, then restored by --uninstall
 ./install.cmd --no-fx </dev/null
 ok "~/.zshrc linked" test "$(readlink ~/.zshrc)" = ~/dotfiles/linux/zsh/zshrc
 ok "byobu bin linked" test "$(readlink ~/.config/byobu/bin)" = ~/dotfiles/linux/byobu/bin
+ok "herdr kit linked" test "$(readlink ~/.config/herdr/kit.py)" = ~/dotfiles/linux/herdr/kit.py
+ok "herdr plugin registered" grep -q dotfiles.byobu ~/.config/herdr/plugins.json
+no "herdr doesn't start by itself" test -e ~/.config/herdr/autolaunch
 ok "the user's .zshrc backed up" eval 'grep -qx "# mine" ~/.dotfiles-backup/*/.zshrc'
 ok "pre-commit hook on" test "$(git -C /d config --local core.hooksPath)" = .githooks
 no "no desktop links without COSMIC" test -e ~/.config/autostart/dotfiles-pivot.desktop
@@ -54,6 +53,7 @@ command rm -rf ~/.rbenv
 
 step "--uninstall"
 ./install.cmd --uninstall --yes --no-fx </dev/null
+no "herdr gone" test -e ~/.local/bin/herdr -o -e ~/.config/herdr
 no "~/.zshrc no longer a link" test -L ~/.zshrc
 ok "the user's .zshrc back" grep -qx '# mine' ~/.zshrc
 no "hook off" git -C /d config --local core.hooksPath
