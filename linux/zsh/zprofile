@@ -18,7 +18,7 @@ if [[ $XDG_CURRENT_DESKTOP == COSMIC && -x /usr/bin/fcitx5 ]]; then
   export XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx SDL_IM_MODULE=fcitx
 fi
 
-# Herdr instead of byobu, only where ~/.config/herdr/autolaunch exists (a trial: docs/herdr-trial.md). If it can't
+# Herdr instead of byobu, only where ~/.config/herdr/autolaunch exists (docs/herdr.md). If it can't
 # start or fails, this goes on to a plain shell (or byobu, where that isn't turned off).
 # HC_TERMINAL_ID: a terminal of the Herdr app, which starts agents through a login shell too
 if [[ -e ~/.config/herdr/autolaunch && -o interactive && -t 0 && -t 1 && -z $TMUX && -z $HERDR_ENV && -z $HC_TERMINAL_ID &&

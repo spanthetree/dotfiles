@@ -1,4 +1,4 @@
-# Herdr, set up to feel like linux/byobu (a trial, see docs/herdr-trial.md). Linked to ~/.config/herdr/config.toml.
+# Herdr, set up to feel like linux/byobu (see docs/herdr.md). Linked to ~/.config/herdr/config.toml.
 # kit.py beside it does what settings can't; the tab names and the Ctrl-W prompt come from plugin/.
 # Reload after an edit: F5. Check it: herdr config check
 onboarding = false

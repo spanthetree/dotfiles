@@ -170,7 +170,7 @@ fi
 (( $+commands[starship] )) && eval "$(starship init zsh)"
 # AWS profile and virtualenv live in this shell's env, which byobu's status bar can't read: publish them as pane
 # options @aws ("(env)" for exported keys with no profile) and @venv. tmux is called only when they change.
-# In Herdr (docs/herdr-trial.md) they are pane tokens, which it cuts at 80 characters
+# In Herdr (docs/herdr.md) they are pane tokens, which it cuts at 80 characters
 if [[ -n $TMUX || -n $HERDR_PANE_ID ]]; then
   _status_env() {
     local aws=${AWS_PROFILE:-$AWS_DEFAULT_PROFILE}

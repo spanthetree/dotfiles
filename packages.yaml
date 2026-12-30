@@ -127,7 +127,7 @@ linux:
     github: Morantron/tmux-fingers
     asset: tmux-fingers-{version}-linux-{m}
 
-  # A trial beside byobu (docs/herdr-trial.md): installed and set up, but it starts by itself only where
+  # Beside byobu (docs/herdr.md): installed and set up, but it starts by itself only where
   # ~/.config/herdr/autolaunch exists
   - name: herdr
     github: herdrdev/herdr

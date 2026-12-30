@@ -35,6 +35,7 @@ New machine, options, and how to uninstall: see [install](docs/install.md).
 |---|---|
 | [Install](docs/install.md) | Linux/WSL and new-Windows-machine installs, options, the Hyprland and COSMIC desktops, SSH defaults, `tun` and SecureCRT sessions, uninstall, per-machine files, VS Code |
 | [Hotkeys](docs/hotkeys.md) | keys this repo adds (byobu, zsh, vim, Hyprland, COSMIC), then each app's defaults (byobu, zsh, fzf, vim, Windows Terminal, TUI tools, AI CLIs, Windows apps) |
+| [Herdr](docs/herdr.md) | Herdr beside byobu: turning it on, how the two compare, the desktop app and its layout |
 | [Software](docs/software.md) | everything installed, with links |
 | [Packages](docs/packages.md) | `packages.yaml`: adding, removing, updating, what's included |
 | [Layout](docs/layout.md) | what each file in the repo is and where it is linked |

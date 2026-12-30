@@ -1,6 +1,6 @@
-# Herdr trial
+# Herdr
 
-[Herdr](https://github.com/herdrdev/herdr) set up to feel like this repo's byobu, to try beside it. byobu stays installed and is still the default: Herdr starts by itself only on a machine where you ask for it.
+[Herdr](https://github.com/herdrdev/herdr) set up to feel like this repo's byobu, in the terminal and as a desktop [app](#the-app). In the terminal byobu is the default: Herdr starts by itself only on a machine where you ask for it.
 
 - **Turn it on for new terminals:** `touch ~/.config/byobu/disable-autolaunch ~/.config/herdr/autolaunch`
 - **Back to byobu:** `\rm -f ~/.config/byobu/disable-autolaunch ~/.config/herdr/autolaunch`

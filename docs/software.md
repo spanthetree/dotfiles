@@ -11,7 +11,7 @@ Everything this repo installs or configures, with links. The list itself is [`pa
 | zsh-completions, zsh-autosuggestions, zsh-syntax-highlighting, zsh-history-substring-search | zsh plugins | https://github.com/zsh-users |
 | Starship | prompt and byobu status row | https://starship.rs |
 | byobu | tmux with a status bar and F-keys | https://www.byobu.org |
-| Herdr, Herdr app | on trial beside byobu: in the terminal, and as a desktop app (Windows, Linux desktop) | https://herdr.dev |
+| Herdr, Herdr app | terminal multiplexer for coding agents, beside byobu; and its desktop app (Windows, Linux desktop) | https://herdr.dev |
 | tmux | terminal multiplexer under byobu | https://github.com/tmux/tmux |
 | tmux-resurrect, tmux-continuum | save and restore tabs | https://github.com/tmux-plugins/tmux-resurrect · https://github.com/tmux-plugins/tmux-continuum |
 | tmux-fingers | `F12 F`: label URLs, paths, IPs, hashes on screen and copy one | https://github.com/Morantron/tmux-fingers |
