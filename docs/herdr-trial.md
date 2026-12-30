@@ -20,15 +20,17 @@ A running byobu isn't touched by either command: `byobu` attaches to it. If Herd
 
 Herdr's own bar is one row of plain text, so `kit.py launch` draws two rows itself. It tells Herdr that the terminal is two rows shorter and paints below it, from byobu's own status scripts and in their colours. A click on a hint there sends Herdr the matching key. In a terminal of fewer than 10 rows they're left out.
 
-## The Windows app
+## The app
 
-The Herdr app is a separate program from the `herdr` in the terminal, with its own settings. The installer, run in WSL, adds a layout named "dotfiles" to it: SynthWave '84 colours, 8 px between panes, and Spaces and Agents as cards of their own beside the terminal.
+The Herdr app is a separate program from the `herdr` in the terminal, with its own settings. The installer installs it on Windows (from WSL) and on a Linux desktop, with Herdr's own installer. It also adds a layout named "dotfiles": SynthWave '84 colours, 8 px between panes, and Spaces and Agents as cards of their own beside the terminal.
 
-1. Install the app yourself (it isn't in winget) and start it once.
-2. Run `./install.cmd --no-packages` in WSL.
-3. Press `Ctrl-Shift-L` in the app until the layout shows.
+Pick the layout once: press `Ctrl-Shift-L` in the app until it shows.
 
-The app's `settings.json` (zoom, sounds, WSL distro) stays per machine. Change the layout in `windows/herdr-app/` and re-run the installer: it replaces the app's copy, and keeps an edited one in `~/.dotfiles-backup`. The layout started as a copy of Herdr 0.1.21's own `main`, so later changes to `main` don't reach it.
+- **Per machine:** the app's `settings.json` (zoom, sounds, WSL distro) isn't touched. Usage telemetry is on by default: Settings > Privacy.
+- **Changing the layout:** edit it in `linux/herdr-app/` and re-run the installer. It replaces the app's copy, and keeps an edited one in `~/.dotfiles-backup`. The layout started as a copy of Herdr 0.1.21's own `main`, so later changes to `main` don't reach it.
+- **Updates:** the app updates itself.
+- **Needs:** 64-bit x86 on Windows; a working Vulkan driver on Linux.
+- **Uninstall:** `--uninstall` removes the app if this installer installed it, and the layout and theme. `herdr-core` stays, as terminals run in it: close them, then delete `~/.local/bin/herdr-core` and `~/.local/bin/hc`, or `%LOCALAPPDATA%\Programs\herdr-core` on Windows.
 
 ## Compared with byobu
 

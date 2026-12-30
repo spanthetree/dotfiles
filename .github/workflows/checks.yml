@@ -57,3 +57,11 @@ jobs:
         run: |
           $found = @(& .\windows\monitoring-check.ps1)
           "findings: $($found.Count)"; $found
+      - name: the Herdr app, installed and uninstalled (linux/herdr-app/windows-app, with stand-ins for WSL's side)
+        shell: bash
+        env: {MSYS_NO_PATHCONV: 1}
+        run: |
+          mkdir -p /mnt/c ~/bin; printf '#!/bin/sh\ncygpath -m "$1"\n' > ~/bin/wslpath; export PATH=~/bin:$PATH
+          app=linux/herdr-app/windows-app
+          ! $app installed; $app install; $app installed; $app uninstall; ! $app installed || exit 1
+          [[ ! -e $(cygpath "$LOCALAPPDATA")/Programs/herdr-app ]]

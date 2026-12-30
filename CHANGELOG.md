@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ### Added
 
 - A trial of [Herdr](https://github.com/herdrdev/herdr) beside byobu: installed and set up with byobu's keys, tab names, `Alt-D` list, and coloured status and clickable hint rows. byobu stays the default; Herdr starts by itself only where `~/.config/herdr/autolaunch` exists. See [the trial](docs/herdr-trial.md).
-- From WSL, a layout named "dotfiles" for the [Herdr app](docs/herdr-trial.md#the-windows-app) on Windows: SynthWave '84 colours, gaps between panes, and Spaces and Agents as cards of their own.
+- The [Herdr app](docs/herdr-trial.md#the-app), on Windows (from WSL) and on a Linux desktop, with a layout named "dotfiles": SynthWave '84 colours, gaps between panes, and Spaces and Agents as cards of their own.
 
 ### Fixed
 

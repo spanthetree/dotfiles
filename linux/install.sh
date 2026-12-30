@@ -375,15 +375,20 @@ patch_windows_terminal() {
   python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
 }
 
-# The Herdr app (Windows): a layout named "dotfiles" and its theme, both ours by name. Copied, as Windows apps can't
-# follow WSL's links, and only where the app has been started once. Which layout is shown stays the user's choice.
-herdr_app_dir() { printf '%s/.config/herdr-app' "$(wslpath "$(win_env USERPROFILE)")"; }
+# The Herdr app (on Windows under WSL): a layout named "dotfiles" and its theme, both ours by name. Copied: Windows apps
+# can't follow WSL's links, and the app writes to its layouts. Which layout is shown stays the user's choice.
+herdr_app_dir() {  # its settings folder; fails where the app isn't installed
+  local home=$HOME app=$HOME/.local/bin/herdr-app
+  if is_wsl; then
+    have cmd.exe || return 1
+    home=$(wslpath "$(win_env USERPROFILE)") app=$(wslpath "$(win_env LOCALAPPDATA)")/Programs/herdr-app
+  fi
+  [[ -e $app || -d $home/.config/herdr-app/layouts ]] && printf '%s/.config/herdr-app' "$home"
+}
 configure_herdr_app() {
-  is_wsl && have cmd.exe || return 0
-  local dir kind src dest changed=''; dir=$(herdr_app_dir)
-  [[ -d $dir/layouts ]] || return 0
+  local dir kind src dest changed=''; dir=$(herdr_app_dir) || return 0
   for kind in theme layout; do  # the theme first: the layout names it
-    src=$DOT/windows/herdr-app/$kind.json dest=$dir/${kind}s/dotfiles.json
+    src=$DOT/linux/herdr-app/$kind.json dest=$dir/${kind}s/dotfiles.json
     cmp -s "$src" "$dest" && continue
     if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-$kind.json"; fi  # the app can edit it
     mkdir -p "${dest%/*}"; cp "$src" "$dest"; changed=1
@@ -1395,6 +1400,10 @@ uninstall_system() {
     else printf '%s\n' "$argv" >| "$VSCODE_ARGV"; fi
     log "VS Code: password-store removed from argv.json"
   fi
+  local app
+  if app=$(herdr_app_dir) && [[ -f $app/layouts/dotfiles.json || -f $app/themes/dotfiles.json ]]; then
+    command rm -f "$app/layouts/dotfiles.json" "$app/themes/dotfiles.json"; log "Herdr app: layout and theme removed"
+  fi
   is_wsl && have cmd.exe || return 0
   local appdata profile settings f b
   appdata=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
@@ -1404,10 +1413,6 @@ uninstall_system() {
     mkdir -p "$BACKUP"; cp "$settings" "$BACKUP/windows-terminal-settings.json"  # today's, in case
     cp "$b" "$settings"
     log "Windows Terminal: settings from before the first install restored (today's kept in $BACKUP)"
-  fi
-  f=$(herdr_app_dir)
-  if [[ -f $f/layouts/dotfiles.json || -f $f/themes/dotfiles.json ]]; then
-    command rm -f "$f/layouts/dotfiles.json" "$f/themes/dotfiles.json"; log "Herdr app: layout and theme removed"
   fi
   profile=$(wslpath "$(cd /mnt/c && cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")
   f=$profile/.wslconfig b=$(oldest_backup wslconfig)

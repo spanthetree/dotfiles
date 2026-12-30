@@ -137,6 +137,22 @@ linux:
     # `herdr plugin unlink` needs a running server
     uninstall: rm -rf ~/.local/bin/herdr ~/.config/herdr/plugins.json ~/.config/herdr/.plugins.lock ~/.config/herdr/plugins
 
+  # The Herdr app, a window of its own (layout and theme: linux/herdr-app). It updates itself. Its installer adds
+  # herdr-core, which stays on uninstall: terminals run in it
+  - name: herdr-app
+    when: desktop
+    skip_if: test -x ~/.local/bin/herdr-app
+    script: set -o pipefail; curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+    uninstall: |
+      d=${XDG_DATA_HOME:-~/.local/share}
+      rm -rf ~/.local/bin/herdr-app "$d/herdr-app" "$d/applications/herdr-app.desktop" "$d/icons/hicolor/scalable/apps/herdr-app.svg"
+
+  - name: herdr-app-windows    # the same app on Windows; here, not under `windows:`, as it isn't in winget
+    when: wsl
+    skip_if: '! command -v powershell.exe || "$DOT/linux/herdr-app/windows-app" installed'
+    script: '"$DOT/linux/herdr-app/windows-app" install'
+    uninstall: '"$DOT/linux/herdr-app/windows-app" uninstall'
+
   - name: kitten               # kitty's helper: `icat` alias shows images in kitty (also inside byobu). Comes with kitty on a desktop
     github: kovidgoyal/kitty
     asset: kitten-linux-{arch}
