@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 - [Herdr](https://github.com/herdrdev/herdr) beside byobu: installed and set up with byobu's keys, tab names, `Alt-D` list, and coloured status and clickable hint rows. byobu stays the default; Herdr starts by itself only where `~/.config/herdr/autolaunch` exists. See [Herdr](docs/herdr.md).
 - The [Herdr app](docs/herdr.md#the-app), on Windows (from WSL) and on a Linux desktop, with a layout named "dotfiles": SynthWave '84 colours, gaps between panes, and Spaces and Agents as cards of their own.
+- A sidebar for byobu: every project with its Claude and Codex sessions (working, needs you, idle, closed) and their subagents, and byobu's sessions and tabs. `Alt-S` shows or hides it; go to, resume, start, rename and close from the keyboard or mouse. Off until `~/.config/byobu/sidebar` exists. See [hotkeys](docs/hotkeys.md#byobu-linuxbyobuprofiletmux).
+
+### Changed
+
+- byobu: `Alt-arrows` move between panes (and into the sidebar), instead of switching tabs and sessions: `Ctrl-PgUp/PgDn` and `Alt-D` do that.
 
 ### Fixed
 
