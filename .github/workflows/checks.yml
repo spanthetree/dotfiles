@@ -72,12 +72,5 @@ jobs:
         run: |
           mkdir -p /mnt/c ~/bin; printf '#!/bin/sh\ncygpath -m "$1"\n' > ~/bin/wslpath; export PATH=~/bin:$PATH
           app=linux/happier-windows-app
-          dir=$(cygpath "$LOCALAPPDATA")/Happier
-          ! $app installed; $app install; $app installed
-          if ! bash -x "$app" uninstall; then
-            # NSIS hides the cleanup helper's error in silent mode.
-            "$dir/happier-desktop.exe" --uninstall-desktop-components 2>&1 | cat
-            exit 1
-          fi
-          ! $app installed || exit 1
-          [[ ! -e $dir ]]
+          ! $app installed; $app install; $app installed; $app uninstall; ! $app installed || exit 1
+          [[ ! -e $(cygpath "$LOCALAPPDATA")/Happier ]]
