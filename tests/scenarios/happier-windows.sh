@@ -9,7 +9,7 @@ cat >/tmp/bin/powershell.exe <<'SH'
 #!/bin/sh
 d=/tmp/win/Happier
 case "$*" in
-  *uninstall.exe*) rm -r $d ;;
+  *uninstall.exe*) (sleep 0.2; rm -r $d) </dev/null >/dev/null 2>&1 & ;;
   *happier-ui-desktop-windows*) mkdir -p $d; touch $d/happier-desktop.exe $d/uninstall.exe ;;
 esac
 SH
