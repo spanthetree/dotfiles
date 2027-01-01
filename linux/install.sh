@@ -573,6 +573,8 @@ ENV_GIT="$ENV_STATE-git"  # the hosts whose git sign-in we set up, for --uninsta
 ENV_ROUTES="$HOME/.config/project-wiki/wikis"
 ENV_LAYER="$HOME/.config/agents-dotfiles/layer"
 ENV_MARK="# Written by dotfiles' install.cmd --env: change the patterns in the wiki's own routes file, then re-run it"
+PATTERNS="$HOME/.config/dotfiles/private-patterns"  # what the commit hook looks for; the wiki's copy, if it has one
+ENV_PATTERNS="$ENV_STATE-patterns"  # where our link to that copy points
 env_dir() { printf '%s' "${GHQ_ROOT:-$HOME/Software}/$ENV_REPO"; }
 env_git() { GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true git "$@"; }  # fail instead of asking behind the output
 env_lines() {  # env_lines <routes file>: its lines without comments and extra spaces, folders absolute
@@ -621,6 +623,27 @@ env_apply() {  # the wiki command's Claude Code settings and the agent setup, af
   ad=$(readlink -f "$HOME/.local/bin/agent-mcp") && ad=${ad%/agents/agent-mcp} && [[ -x $ad/install.sh ]] || return 0
   "$ad/install.sh" --check >/dev/null 2>&1 || spin "agents-dotfiles, with the wiki's agents/" "$ad/install.sh"
 }
+env_patterns_ours() { [[ -L $PATTERNS && -f $ENV_PATTERNS && $(readlink "$PATTERNS") == "$(<"$ENV_PATTERNS")" ]]; }
+env_patterns() {  # link the commit hook's private patterns to the wiki's list. A different list of your own stays
+  local src; src=$(env_dir)/dotfiles/private-patterns
+  if env_patterns_ours && [[ $(readlink "$PATTERNS") == "$src" && -f $src ]]; then return 0; fi
+  [[ -f $src ]] || { drop_env_patterns; return 0; }  # no list in this wiki: your own file comes back, if you had one
+  if env_patterns_ours; then command rm -f "$PATTERNS"; fi  # another wiki's list
+  if [[ -e $PATTERNS || -L $PATTERNS ]]; then
+    if ! cmp -s "$PATTERNS" "$src"; then
+      warn "env: ${PATTERNS/#$HOME/\~} isn't the same as the wiki's dotfiles/private-patterns: yours stays. Merge them in the wiki, delete yours and re-run to use one list"
+      return 0
+    fi
+    backup "$PATTERNS"
+  fi
+  mkdir -p "$(dirname "$PATTERNS")" "$(dirname "$ENV_PATTERNS")"
+  ln -s "$src" "$PATTERNS"; printf '%s\n' "$src" >|"$ENV_PATTERNS"
+  log "env: the commit hook's private patterns come from the wiki"
+}
+drop_env_patterns() {
+  if env_patterns_ours; then command rm -f "$PATTERNS"; restore "${PATTERNS#"$HOME"/}"; fi
+  command rm -f "$ENV_PATTERNS"
+}
 configure_env() {
   local dir want old='' changed=$ENV_FLAG; dir=$(env_dir)
   if ! env_clone; then warn "env: $ENV_REPO isn't set up; the rest is as it was. The next run tries again"; return 0; fi
@@ -638,6 +661,7 @@ configure_env() {
     mkdir -p "$(dirname "$ENV_LAYER")" "$(dirname "$ENV_STATE")"
     printf '%s\n' "$dir" >|"$ENV_LAYER"; printf '%s\n' "$dir" >|"$ENV_STATE"
   fi
+  env_patterns
   if ! env_apply; then warn "env: the agent setup didn't take the wiki's agents/ (above). The next run tries again"; return 0; fi
   if (( changed )); then env_retire "$old"; fi
 }
@@ -680,6 +704,7 @@ drop_env() {  # --no-env, --uninstall: forget the choice and what it wrote. The 
     command rm -f "$ENV_LAYER"; restore "${ENV_LAYER#"$HOME"/}"
   fi
   if grep -qxF "$ENV_MARK" "$ENV_ROUTES" 2>/dev/null; then command rm -f "$ENV_ROUTES"; restore "${ENV_ROUTES#"$HOME"/}"; fi
+  drop_env_patterns
   command rm -f "$ENV_FILE" "$ENV_STATE"
   log "env: this machine's wiki is forgotten; its checkout stays"
 }
@@ -698,6 +723,11 @@ check_env() {
   if [[ ! -f $dir/items.tsv ]]; then drift "env: $ENV_REPO isn't cloned to $dir"; return 0; fi
   [[ $(env_lines "$ENV_ROUTES") == "$(env_want)" ]] || drift "env: ${ENV_ROUTES/#$HOME/\~} doesn't list just $ENV_REPO, with its routes"
   [[ -f $ENV_LAYER && $(<"$ENV_LAYER") -ef $dir ]] || drift "env: ${ENV_LAYER/#$HOME/\~} doesn't name $dir"
+  if [[ -f $dir/dotfiles/private-patterns ]]; then
+    [[ $PATTERNS -ef $dir/dotfiles/private-patterns ]] || drift "env: ${PATTERNS/#$HOME/\~} isn't the wiki's dotfiles/private-patterns"
+  elif [[ ! -f $PATTERNS ]]; then
+    log "no private patterns here or in the wiki (dotfiles/private-patterns): the commit hook checks only secrets and emails"
+  fi
 }
 
 # ~/.ssh/config: the repo's shared defaults (linux/ssh: keepalives; connection reuse for hosts tagged `mux`) included at
@@ -1480,6 +1510,10 @@ check_cosmic() {
 check_git() {
   have git && git -C "$DOT" rev-parse --git-dir >/dev/null 2>&1 || return 0  # as configure_git_hooks: a clone only
   [[ $(git -C "$DOT" config --local core.hooksPath) == .githooks ]] || drift "git: this repo's pre-commit hook is off (a re-run turns it on)"
+  local r
+  while IFS= read -r r; do
+    "$DOT/linux/repo-setup" hooked "$r" || drift "git: the privacy check is off in $r (a re-run turns it on)"
+  done < <(sed -n 's/^ *script:.*repo-setup" install \([^ '"'"']*\).*/\1/p' "$DOT/packages.yaml")
   if have delta && ! git config --global --get-all include.path 2>/dev/null | grep -qxF "$DOT/linux/git/delta.gitconfig"; then
     drift "git: the delta pager include is missing from ~/.gitconfig"
   fi

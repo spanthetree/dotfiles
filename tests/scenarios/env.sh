@@ -73,6 +73,36 @@ ok "routes from the wiki" routes "$OLD github.com/tester/* git/other"
 no "  not asked about wikis" grep -q 'another wiki' <<<"$out"
 ok "--check clean" eval 'check || { cat /tmp/check.log; false; }'
 
+step "private patterns for the commit hook: one list, from the wiki"
+PAT=$CONF/dotfiles/private-patterns
+linked() { test -L $PAT && [[ $(readlink $PAT) == "$OLD/dotfiles/private-patterns" ]]; }
+no "none in the wiki: none here" test -e $PAT
+git -C "$w" pull -q; mkdir -p "$w/dotfiles"; echo 'home-host' >"$w/dotfiles/private-patterns"
+git -C "$w" add -A; git -C "$w" commit -qm patterns; git -C "$w" push -q
+echo 'my own' >$PAT
+run
+ok "a different list of your own stays, with a warning" eval '[[ ! -L $PAT && $(<$PAT) == "my own" ]] && said "yours stays"'
+no "  --check reports it" check
+echo 'home-host' >$PAT
+run
+ok "the same list: linked" linked
+ok "--check clean" eval 'check || { cat /tmp/check.log; false; }'
+run
+ok "  still linked on the next run" linked
+run --no-env
+ok "--no-env: your own file is back" eval '[[ ! -L $PAT && $(<$PAT) == home-host ]]'
+command rm $PAT
+run --env tester/home-wiki
+ok "none here: linked" linked
+wiki_repo /srv/tester/third-wiki.git 'Rule of the third wiki.'
+t=$(mktemp -d); git clone -q /srv/tester/third-wiki.git "$t"; mkdir "$t/dotfiles"; echo third-host >"$t/dotfiles/private-patterns"
+git -C "$t" add -A; git -C "$t" commit -qm patterns; git -C "$t" push -q
+run --env tester/third-wiki
+ok "another wiki with a list: linked to that one" eval '[[ -L $PAT && $(<$PAT) == third-host ]]'
+run --env tester/home-wiki
+ok "  and back" linked
+command rm -rf ~/Software/github.com/tester/third-wiki
+
 step "another wiki that can't be read: warned, everything as it was, tried again"
 run --env git.test/acme/work-wiki
 ok "says there's no terminal to sign in" said "no terminal to sign in to git.test"
@@ -86,6 +116,7 @@ ok "signed in" grep -q 'auth login --hostname git.test' /tmp/gh.log
 ok "cloned" test -f $NEW/items.tsv
 ok "routes and layer" eval 'routes "$NEW" && [[ $(<$LAYER) == "$NEW" ]]'
 ok "says the wiki has no routes file" said "no routes file in the wiki"
+ok "no list in the new wiki: your own file is back" eval '[[ ! -L $PAT && $(<$PAT) == home-host ]]'
 ok "its rule replaced the old wiki's" eval 'rule work && ! rule home'
 no "Claude Code no longer has the old folder" grep -q "$OLD" ~/.claude/settings.json
 ok "old wiki kept: uncommitted" eval 'said "uncommitted: 1 files" && test -f $OLD/draft.md'

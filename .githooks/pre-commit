@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Privacy check before each commit to this public repo (CLAUDE.md). Turned on by the installer (core.hooksPath in
-# this clone's config). Blocks the commit when the staged changes add:
+# Privacy check before each commit to this public repo (CLAUDE.md), and to project-wiki and agents-dotfiles, which are
+# public too. Turned on by the installer (core.hooksPath in each clone's config). Blocks the commit when the staged
+# changes add:
 #   - a secret gitleaks recognises (API tokens, keys, passwords in config);
 #   - a line matching one of your own patterns in ~/.config/dotfiles/private-patterns: one extended regex per line,
-#     case-insensitive, # for comments. Your name, email, hostnames, employer, internal domains, home IPs... It lives
-#     only on your machine (untracked), so the patterns themselves never reach the repo;
+#     case-insensitive, # for comments. Your name, email, hostnames, employer, internal domains, home IPs... It is
+#     untracked, or a link to your private wiki's list (install.cmd --env), so the patterns never reach the repo;
 #   - an email address, other than noreply and example ones.
 # Checked by hand and it's fine? Commit once with: git commit --no-verify
 set -uo pipefail
@@ -30,7 +31,7 @@ if [[ -n $added ]]; then
       "$yell" "${patterns/#$HOME/\~}" "$rst" >&2
   fi
   emails=$(grep -oiE '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' <<<"$added" |
-    grep -viE 'noreply|no-reply|@example\.(com|org|net)$|^git@' | sort -u)
+    grep -viE 'noreply|no-reply|@example\.(com|org|net)$|\.(invalid|example)$|^git@' | sort -u)
   if [[ -n $emails ]]; then
     block "email addresses:"; printf '    %s\n' $emails >&2
   fi
