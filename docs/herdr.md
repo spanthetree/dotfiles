@@ -37,6 +37,8 @@ Every project with Claude Code's Remote Control, on this computer and on each ma
 
 | On | Does |
 |---|---|
+| the arrow in the "Projects" row | collapse all projects, or expand everything when none is open |
+| a machine | fold or unfold its projects; shown when there is more than one |
 | a project | fold or unfold its sessions |
 | `+` on a project | new session: `claude --remote-control` in a new tab there, on the project's machine |
 | a session | show its terminal if it runs in Herdr, otherwise open it on claude.ai |
