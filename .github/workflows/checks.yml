@@ -1,10 +1,12 @@
-# Checks on every push and pull request. The same as running locally:
+# Checks on every pull request and on main (once per push: a branch without a pull request isn't checked; run it by hand
+# from the Actions tab). The same as running locally:
 #   tests/lint.sh   syntax, shellcheck, packages.yaml, Windows Terminal merge, PowerShell parsing
 #   tests/run.sh    the installer scenarios in fresh Ubuntu containers (tests/scenarios)
 # plus gitleaks over the whole history, and the Windows installer's helpers on a Windows runner.
 name: checks
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -32,7 +34,6 @@ jobs:
           gitleaks git --redact --no-banner .
 
   linux:
-    needs: lint
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -43,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: installer scenarios in ${{ matrix.image }}
-        run: tests/run.sh -i "${{ matrix.image }}"
+        run: tests/run.sh -j 4 -i "${{ matrix.image }}"   # 4: the runner's processors
 
   windows:
     runs-on: windows-latest
