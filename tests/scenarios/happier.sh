@@ -1,5 +1,5 @@
 # shellcheck shell=bash  # sourced by tests/lib.sh
-# Happier's CLI (packages.yaml), the real one. Its desktop app: happier-app.sh
+# Happier's CLI (packages.yaml), the real one.
 rc=(~/.zshrc ~/.zprofile ~/.bashrc ~/.profile)
 touch "${rc[@]}"; before=$(cat "${rc[@]}" | sha256sum)
 pick happier
