@@ -371,8 +371,9 @@ patch_windows_terminal() {
   python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
 }
 
-# The Herdr app (on Windows under WSL): a layout named "dotfiles" and its theme, both ours by name. Copied: Windows apps
-# can't follow WSL's links, and the app writes to its layouts. Which layout is shown stays the user's choice.
+# The Herdr app (on Windows under WSL): its keys, and a layout named "dotfiles" with its theme and mod. Copied: Windows
+# apps can't follow WSL's links, and the app writes to its layouts. The first install also shows that layout; after that,
+# the layout, theme and gaps chosen in the app stay.
 herdr_app_dir() {  # its settings folder; fails where the app isn't installed
   local home=$HOME app=$HOME/.local/bin/herdr-app
   if is_wsl; then
@@ -382,16 +383,23 @@ herdr_app_dir() {  # its settings folder; fails where the app isn't installed
   [[ -e $app || -d $home/.config/herdr-app/layouts ]] && printf '%s/.config/herdr-app' "$home"
 }
 configure_herdr_app() {
-  local dir f src dest changed='' mod=mods/claude-rc; dir=$(herdr_app_dir) || return 0
+  local dir f src dest changed='' first='' app=$HOME/.local/bin/herdr-app mod=mods/claude-rc; dir=$(herdr_app_dir) || return 0
+  is_wsl && app=$(wslpath "$(win_env LOCALAPPDATA)")/Programs/herdr-app/herdr-app.exe
+  [[ -f $dir/layouts/dotfiles.json ]] || first=1
   # What a file needs goes before it: the layout names the theme and the mod, and without mod.json the app docks main.js
-  for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json; do
+  for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json keys.json; do
     src=$DOT/linux/herdr-app/$f dest=$dir/$f
-    [[ $f == */* ]] || dest=$dir/${f%.json}s/dotfiles.json
+    [[ $f == */* || $f == keys.json ]] || dest=$dir/${f%.json}s/dotfiles.json
     cmp -s "$src" "$dest" && continue
     if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-${f##*/}"; fi  # the app can edit it
     mkdir -p "${dest%/*}"; cp "$src" "$dest"; changed=1
   done
-  [[ -n $changed ]] && log "Herdr app: layout \"dotfiles\", its theme and mod copied; Ctrl-Shift-L in the app switches layouts"
+  python3 -I "$DOT/linux/herdr-app/choices.py" set "$dir" || warn "Herdr app: theme and pane gaps not set"
+  # An open window holds the choice in memory, so it is asked; otherwise it goes in the file
+  if [[ -n $first ]] && ! timeout 15 "$app" "do" layout.switch --name dotfiles </dev/null &>/dev/null; then
+    python3 -I "$DOT/linux/herdr-app/choices.py" layout "$dir" || warn "Herdr app: press Ctrl-Shift-L in it to pick the layout \"dotfiles\""
+  fi
+  [[ -n $changed ]] && log "Herdr app: keys, layout \"dotfiles\", its theme and mod copied; Ctrl-Shift-L in the app switches layouts"
   return 0
 }
 
@@ -1427,10 +1435,18 @@ uninstall_system() {
     else printf '%s\n' "$argv" >| "$VSCODE_ARGV"; fi
     log "VS Code: password-store removed from argv.json"
   fi
-  local app
+  local app keys
   if app=$(herdr_app_dir) && [[ -f $app/layouts/dotfiles.json || -f $app/themes/dotfiles.json || -d $app/mods/claude-rc ]]; then
     command rm -rf "$app/layouts/dotfiles.json" "$app/themes/dotfiles.json" "$app/mods/claude-rc"
-    log "Herdr app: layout, theme and mod removed"
+    python3 -I "$DOT/linux/herdr-app/choices.py" unset "$app" || true
+    # shortcut: with no keys.json before the first install, this can be an older copy of ours; fix if that matters
+    keys=$(oldest_backup herdr-app-keys.json)
+    if [[ -n $keys ]]; then
+      # today's, in case; not over the one to restore, when both runs started in the same second
+      mkdir -p "$BACKUP"; [[ -e $BACKUP/herdr-app-keys.json ]] || cp "$app/keys.json" "$BACKUP/herdr-app-keys.json" || true
+      cp "$keys" "$app/keys.json"
+    elif cmp -s "$DOT/linux/herdr-app/keys.json" "$app/keys.json"; then command rm -f "$app/keys.json"; fi
+    log "Herdr app: keys, layout, theme and mod removed"
   fi
   is_wsl && have cmd.exe || return 0
   local appdata profile settings f b
