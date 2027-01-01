@@ -41,7 +41,7 @@ In the `Alt-D` popup:
 | `Ctrl-W` `Ctrl-W` | close the selected tab |
 | `Esc` / `Alt-D` | close the popup |
 
-In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Codex sessions and subagents, then byobu's sessions and tabs). Turn it on for new terminals with `touch ~/.config/byobu/sidebar`, or run `~/.config/byobu/bin/sidebar.py` in a terminal outside byobu. It opens by itself in terminals at least 110 columns wide:
+In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Codex sessions and subagents, then byobu's sessions and tabs). Every new terminal has it, and it opens by itself in those at least 110 columns wide. To start byobu without it on one machine: `touch ~/.config/byobu/no-sidebar`. Keys:
 
 | Key | Does |
 |---|---|
@@ -57,7 +57,7 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 | `a` | only sessions that need you, and back |
 | click, wheel | open or fold, move |
 
-A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar: they would have to pass through two tmuxes.
+A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
 
 ### zsh (`linux/zsh/zshrc`)
 

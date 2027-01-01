@@ -11,7 +11,6 @@ run
 ok "config linked" cmp ~/.config/terminator/config linux/terminator/config
 
 step "byobu starts in Terminator"
-touch ~/.config/byobu/sidebar
 chsh -s /bin/zsh
 mkdir -p ~/Software/app/.git
 export DISPLAY=:9 LANG=C.UTF-8 SHELL=/bin/zsh

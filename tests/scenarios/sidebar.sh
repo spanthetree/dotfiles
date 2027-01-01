@@ -110,11 +110,12 @@ no "terminal closed: no outer tmux left" pgrep -f 'byobu-sidebar-[0-9]'
 ok "byobu is still there" tmux has-session
 tmux kill-server
 
-step ".zprofile starts it only where it is turned on"
+step ".zprofile starts it, unless it is turned off"
 mkdir -p ~/zd; cp /d/linux/zsh/zprofile ~/zd/.zprofile; : > ~/zd/.zshrc
 login() { tty_ -f /dev/null new -d -x 142 -y 40 "env -u TMUX -u TMUX_PANE ZDOTDIR=$HOME/zd zsh -l"; sleep 4; }
+login; want "by default: with the sidebar" shows PROJECTS; tty_ kill-server; tmux kill-server
+touch ~/.config/byobu/no-sidebar
 login; ok "off: plain byobu" eval '! shows PROJECTS && tmux has-session'; tty_ kill-server; tmux kill-server
-touch ~/.config/byobu/sidebar
-login; want "on: with the sidebar" shows PROJECTS; tty_ kill-server; tmux kill-server
+command rm -f ~/.config/byobu/no-sidebar
 touch ~/.config/byobu/disable-autolaunch
 login; ok "byobu turned off: neither" eval '! shows PROJECTS && ! tmux has-session 2>/dev/null'; tty_ kill-server

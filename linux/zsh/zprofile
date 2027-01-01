@@ -28,8 +28,8 @@ fi
 
 # Auto-start byobu. Opt out per machine: touch ~/.config/byobu/disable-autolaunch
 # Skipped inside tmux: byobu tabs are login shells too, and the launcher would nest or exit
-# With its sidebar where ~/.config/byobu/sidebar exists: byobu-launch then calls this function instead of its launcher
-if [[ -e ~/.config/byobu/sidebar ]]; then
+# With its sidebar, unless ~/.config/byobu/no-sidebar exists: byobu-launch then calls this function instead of its launcher
+if [[ ! -e ~/.config/byobu/no-sidebar && -x ~/.config/byobu/bin/sidebar.py ]]; then
   byobu-launcher() { [[ ! -e ~/.config/byobu/disable-autolaunch ]] && ~/.config/byobu/bin/sidebar.py }
 fi
 [[ -z $TMUX && -z $HERDR_ENV && -z $HC_TERMINAL_ID ]] && { _byobu_sourced=1 . /usr/bin/byobu-launch 2>/dev/null || true; }
