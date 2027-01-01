@@ -29,8 +29,14 @@ import tty
 import unicodedata
 from pathlib import Path
 
+SCANNER = Path(__file__).resolve().parents[2] / "herdr-app/mods/claude-rc/sessions.py" if __file__ != "<stdin>" else None
+if SCANNER:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(SCANNER.parent))
+from sessions import (UUID, HAPPY_ID, alive, clean, codex_files, codex_status, describe, happier_command,
+                      happier_sessions, live_claude, merge_happier, ancestor, read)
+
 HOME = Path.home()
-UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 DAY = 86400
 TMP = tempfile.gettempdir() + "/"
 HOSTS = HOME / ".config/byobu/sidebar-hosts"
@@ -45,11 +51,6 @@ WORDS = {"working": "working", "waiting": "needs you", "idle": "idle", "closed":
 
 
 # ---- text
-
-def clean(text):
-    """One line, without control characters: titles come from transcripts and go straight to the terminal."""
-    return "".join(c if c.isprintable() else " " for c in " ".join(str(text or "")[:500].split()))
-
 
 def width(text):
     return sum(0 if unicodedata.combining(c) or c in "\u200d\ufe0f" else 2 if unicodedata.east_asian_width(c) in "WF" else 1
@@ -88,13 +89,6 @@ def age(seconds):
 
 # ---- what is there
 
-def read(path):
-    try:
-        return Path(path).read_text(errors="replace")
-    except OSError:
-        return ""
-
-
 def ends(path, chunk=CHUNK):
     """The first and last part of a file, as lines."""
     try:
@@ -106,26 +100,6 @@ def ends(path, chunk=CHUNK):
     except OSError:
         return []
     return data.decode(errors="replace").split("\n")
-
-
-def alive(pid, start):
-    """True if pid is still the process that wrote the session file, not a reused number."""
-    stat = read(f"/proc/{pid}/stat")
-    return bool(stat) and stat.rsplit(")", 1)[1].split()[19] == str(start)
-
-
-def parent(pid):
-    stat = read(f"/proc/{pid}/stat")
-    return int(stat.rsplit(")", 1)[1].split()[1]) if stat else 0
-
-
-def pane_of(pid, panes):
-    """The byobu pane a process runs in, or None."""
-    while pid > 1:
-        if pid in panes:
-            return panes[pid]
-        pid = parent(pid)
-    return None
 
 
 def project_of(cwd):
@@ -143,49 +117,13 @@ def project_of(cwd):
     return str(path)
 
 
-def prompt_of(row):
-    """What the person typed in a transcript row, or None."""
-    if row.get("type") != "user" or row.get("isMeta"):
-        return None
-    content = (row.get("message") or {}).get("content")
-    if isinstance(content, list):
-        content = " ".join(p.get("text", "") for p in content if p.get("type") == "text")
-    text = clean(content)
-    return text if text and not text.startswith("<") else None
-
-
-def describe(lines):
-    """What a Claude transcript says about its session. A title someone chose beats a generated one."""
-    d = {}
-    for line in lines:
-        if "cwd" not in d and '"cwd":' in line or "first" not in d and '"type":"user"' in line or re.search(r'"(customTitle|aiTitle|lastPrompt)":', line):
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue  # cut off at a chunk's edge
-            if not isinstance(row, dict):
-                continue
-            for key in ("customTitle", "aiTitle", "lastPrompt"):
-                if row.get("type") in ("custom-title", "ai-title", "last-prompt") and row.get(key):
-                    d[key] = clean(row[key])
-            for key, value in (("cwd", row.get("cwd")), ("entrypoint", row.get("entrypoint")), ("first", prompt_of(row))):
-                if value:
-                    d.setdefault(key, value)
-    d["title"] = d.get("customTitle") or d.get("aiTitle") or d.get("first") or d.get("lastPrompt")
-    return d
-
-
-def codex_working(lines):
-    """True if the last turn in a Codex rollout hasn't ended."""
-    events = re.findall(r'"type":"(task_started|task_complete|turn_aborted)"', "\n".join(lines))
-    return bool(events) and events[-1] == "task_started"
-
-
 class Data:
     """Reads sessions and tabs. Files that haven't changed aren't read again."""
 
     def __init__(self):
         self.cache = {}
+        self.happier, self.refresh_at = [], 0
+        self.refreshing = threading.Lock()
         self.roots = {}
         self.repos, self.repos_at = [], -1e9
 
@@ -221,14 +159,8 @@ class Data:
             if UUID.fullmatch(f.stem):
                 files[f.stem] = str(f)
         live = set()
-        for path in (HOME / ".claude/sessions").glob("*.json"):
-            try:
-                s = json.loads(read(path))
-                sid, pid = s["sessionId"], int(s["pid"])
-            except (ValueError, KeyError, TypeError):
-                continue  # being written, or just gone
-            if not alive(pid, s.get("procStart")):
-                continue
+        for s, pid in live_claude():
+            sid = s["sessionId"]
             live.add(sid)
             remote = "claude-rc@" in read(f"/proc/{pid}/cgroup") or s.get("entrypoint") == "remote-control"
             if s.get("entrypoint") == "sdk-cli" and not (remote or s.get("bridgeSessionId")):
@@ -238,9 +170,9 @@ class Data:
             if remote and not d.get("title"):
                 continue  # waiting for its first message
             # Remote Control's server may be in a tab, but its sessions can't be used there
-            pane = None if remote or s.get("entrypoint") == "sdk-cli" else pane_of(pid, panes)
+            pane = None if remote or s.get("entrypoint") == "sdk-cli" else ancestor(pid, panes)
             chosen = clean(s.get("name")) if s.get("nameSource") != "derived" else None
-            yield {"id": sid, "agent": "Claude", "cwd": s.get("cwd") or d.get("cwd") or "", "pane": pane,
+            yield {"id": sid, "pid": pid, "agent": "Claude", "cwd": s.get("cwd") or d.get("cwd") or "", "pane": pane,
                    "title": chosen or d.get("title") or clean(s.get("name")) or "New session",
                    "status": {"busy": "working", "waiting": "waiting"}.get(s.get("status"), "idle"),
                    "waiting": clean(s.get("waitingFor")), "asked": d.get("lastPrompt"), "at": s.get("startedAt", 0) / 1000,
@@ -277,21 +209,7 @@ class Data:
         files = list((HOME / ".codex/sessions").glob("**/*.jsonl"))
         if not files:
             return
-        names = {}
-        for line in read(HOME / ".codex/session_index.jsonl").splitlines():
-            try:
-                row = json.loads(line)
-                names[row["id"]] = clean(row["thread_name"])
-            except (ValueError, KeyError, TypeError):
-                continue
-        opened = {}
-        for proc in Path("/proc").glob("[0-9]*"):
-            if read(proc / "comm").strip() == "codex":
-                try:
-                    for fd in (proc / "fd").iterdir():
-                        opened[os.readlink(fd)] = int(proc.name)
-                except OSError:
-                    continue  # just ended, or someone else's
+        names, _, opened = codex_files()
         for f in files:
             file = str(f)
             try:
@@ -304,11 +222,16 @@ class Data:
             # not codex exec, nor the helpers Codex runs for itself
             if not UUID.fullmatch(sid) or isinstance(meta.get("source"), dict) or meta.get("originator") == "codex_exec":
                 continue
-            s = {"id": sid, "agent": "Codex", "cwd": cwd, "title": names.get(sid) or "Codex session", "status": "closed",
+            s = {"id": sid, "agent": "Codex", "cwd": cwd, "title": clean(names.get(sid)) or "Codex session", "status": "closed",
                  "at": at}
-            if file in opened:
-                s["pane"] = pane_of(opened[file], panes)
-                s["status"] = "working" if codex_working(ends(file)) else "idle"
+            if f in opened:
+                s["pid"] = opened[f][0]
+                s["pane"] = ancestor(s["pid"], panes)
+                try:
+                    with f.open("rb") as stream:
+                        s["status"] = "working" if codex_status(stream) == "busy" else "idle"
+                except OSError:
+                    continue
                 s["where"] = None if s["pane"] else "ChatGPT" if "remote" in meta.get("originator", "") else "other"
             yield s
 
@@ -324,13 +247,25 @@ class Data:
                 self.repos = []
         return self.repos
 
+    def refresh_happier(self):
+        try:
+            self.happier = happier_sessions()
+        finally:
+            self.refreshing.release()
+
     def load(self, client):
         """(projects, spaces, the byobu session this terminal shows)"""
         current, spaces, panes = byobu(client)
         projects = {p: [] for p in self.ghq()}
-        for s in (*self.claude(panes), *self.codex(panes)):
+        # Relay latency must never block key presses or the native session list.
+        if time.monotonic() >= self.refresh_at and self.refreshing.acquire(False):
+            self.refresh_at = time.monotonic() + 10
+            threading.Thread(target=self.refresh_happier, daemon=True).start()
+        native = [*self.claude(panes), *self.codex(panes)]
+        extra = merge_happier(native, self.happier)
+        for s in (*native, *extra):
             root = self.root(s["cwd"])
-            if s["status"] != "closed" or root in projects or not root.startswith(TMP):  # not old throwaway folders
+            if s.get("happier") or s["status"] != "closed" or root in projects or not root.startswith(TMP):  # not old throwaway folders
                 projects.setdefault(root, []).append(s)
         for ss in projects.values():
             ss.sort(key=lambda s: (s["status"] == "closed", -s["at"]))
@@ -342,7 +277,7 @@ def dump():
     once nobody reads it."""
     data, last = Data(), None
     while True:
-        projects = {p: [s for s in ss if s["status"] != "closed" or time.time() - s["at"] < RECENT]
+        projects = {p: [s for s in ss if s.get("happier") or s["status"] != "closed" or time.time() - s["at"] < RECENT]
                     for p, ss in data.load(None)[0].items()}
         line = json.dumps({"home": str(HOME), "projects": {p: ss for p, ss in projects.items() if ss}})
         print(line if line != last else "", flush=True)
@@ -362,10 +297,12 @@ def adopt(host, line):
     for root, sessions in d["projects"].items():
         kept = []
         for s in sessions:
-            if not (UUID.fullmatch(s["id"]) and s["agent"] in ("Claude", "Codex") and s["status"] in MARKS and s["cwd"].isprintable()):
+            happy = s.get("happier") is True
+            valid = HAPPY_ID.fullmatch(s["id"]) if happy else UUID.fullmatch(s["id"]) and s["agent"] in ("Claude", "Codex")
+            if not (valid and s["status"] in MARKS and s["cwd"].isprintable() and s["agent"].isprintable()):
                 continue
             bridge, pane = s.get("bridge"), s.get("pane")
-            kept.append({**{k: s[k] for k in ("id", "agent", "status", "cwd")}, "at": float(s["at"]), "host": host,
+            kept.append({**{k: s[k] for k in ("id", "agent", "status", "cwd")}, "at": float(s["at"]), "host": host, "happier": happy,
                          **{k: clean(s.get(k)) for k in ("title", "waiting", "asked", "where")},
                          "bridge": bridge if re.fullmatch(r"\w+", bridge or "") else None,
                          "there": {k: str(pane[k]) for k in ("group", "index", "pane")} if pane else None,
@@ -394,7 +331,16 @@ class Remote(threading.Thread):
             time.sleep(30)
 
     def follow(self):
-        with open(__file__, "rb") as me, tempfile.TemporaryFile() as err, subprocess.Popen(
+        # Send both trusted sources on stdin, even to machines without dotfiles.
+        with tempfile.TemporaryFile() as me:
+            me.write(b"import sys, types\nsys.modules['sessions'] = types.ModuleType('sessions')\n")
+            me.write(f"exec({SCANNER.read_bytes()!r}, vars(sys.modules['sessions']))\n".encode())
+            me.write(Path(__file__).read_bytes())
+            me.seek(0)
+            self.stream(me)
+
+    def stream(self, me):
+        with tempfile.TemporaryFile() as err, subprocess.Popen(
                 ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o",
                  "ServerAliveCountMax=2", self.host, "/usr/bin/python3 -I - dump"],
                 stdin=me, stdout=subprocess.PIPE, stderr=err) as ssh:
@@ -504,11 +450,14 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
             right = short(s["host"])
         else:
             right = s.get("where") or (f"tab {s['pane']['index']}" if s["pane"]["session"] == current else s["pane"]["session"])
-        if s["agent"] == "Codex":
-            right = "codex " + right
+        label = ("H · " if s.get("happier") else "") + s["agent"]
+        if s.get("happier") and not s.get("host") and s["status"] != "closed":
+            right = None
         yield {"key": key, "kind": "session", "obj": s, "project": p,
                "parts": [("text", "  ", 0), ("pulse" if s["status"] == "working" else color, mark + " ", 0),
-                         ("dim" if s["status"] == "closed" else "text", s["title"], 0)], "right": ("dim", cut(right, 12))}
+                         ("cyan" if s.get("happier") else "muted", label + " · ", 1),
+                         ("dim" if s["status"] == "closed" else "text", s["title"], 0)],
+               "right": ("dim", cut(right, 12)) if right else None}
         for i, (status, what) in enumerate(s.get("subs", ())):
             yield {"key": f"{key}/{i}", "kind": "sub", "obj": s, "project": p, "what": what, "status": status,
                    "parts": [("muted", "    └ ", 0), ("dim", what, 0)],
@@ -543,7 +492,7 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
         if filtered:
             named = hit(os.path.basename(p)) and not attention
             sessions = [s for s in sessions if (not attention or s["status"] == "waiting") and hit(
-                os.path.basename(p), s["title"], s["agent"], WORDS[s["status"]], s.get("where"), s.get("host"))]
+                os.path.basename(p), s["title"], s["id"] if s.get("happier") else "", s["agent"], WORDS[s["status"]], s.get("where"), s.get("host"))]
             if not sessions and not named:
                 continue
         live = any(s["status"] != "closed" for s in sessions)
@@ -705,6 +654,12 @@ class UI:
                 self.go(s["pane"])
             elif s.get("there"):
                 self.ssh(s["host"], attach(s["there"]))
+            elif s.get("happier"):
+                command = shlex.join(happier_command(s["id"], s["status"] != "closed"))
+                if s.get("host"):
+                    self.ssh(s["host"], there(s["cwd"], command))
+                else:
+                    self.tab(s["cwd"], command)
             elif s["status"] != "closed":  # never a second copy of a session that is running
                 if s.get("bridge") and (s.get("host") or s["where"] == "web"):
                     url = "https://claude.ai/code/" + s["bridge"]
@@ -846,7 +801,7 @@ class UI:
         r = self.row() or {"kind": None}
         s = r.get("obj")
         if r["kind"] == "session":
-            state = " · ".join(x for x in (WORDS[s["status"]], s.get("waiting"), s["agent"], short(s.get("host") or "")) if x)
+            state = " · ".join(x for x in (WORDS[s["status"]], s.get("waiting"), "Happier" if s.get("happier") else "Native", s["agent"], short(s.get("host") or "")) if x)
             asked = s.get("asked") if s.get("asked") != s["title"] else None
             lines = wrap(s["title"], w, 2) + [state, cut(f"asked: {asked}" if asked else "", w)]
         elif r["kind"] == "sub":
@@ -987,10 +942,8 @@ def check():
     assert describe(['{"type":"user","isMeta":true,"message":{"content":"x"}}', '{"type":"user","message":{"content":"<cmd>"}}',
                      '{"type":"user","message":{"content":[{"type":"text","text":"add  homes"}]}}',
                      '{"type":"last-prompt","lastPrompt":"yes"}'])["title"] == "add homes"
-    assert codex_working(['{"type":"task_complete"}', '{"type":"task_started"}'])
-    assert not codex_working(['{"type":"task_started"}', '{"type":"turn_aborted"}']) and not codex_working([])
     assert alive(os.getpid(), read("/proc/self/stat").rsplit(")", 1)[1].split()[19]) and not alive(os.getpid(), 1)
-    assert pane_of(os.getpid(), {os.getpid(): "tab"}) == "tab" and pane_of(os.getpid(), {}) is None
+    assert ancestor(os.getpid(), {os.getpid(): "tab"}) == "tab" and ancestor(os.getpid(), {}) is None
     assert keys_in("a\x1b[A\x1b[<0;3;4M\x1b") == ["a", "\x1b[A", "\x1b[<0;3;4M", "\x1b"]
     assert [scroll(0, 7, 5, 20), scroll(7, 2, 5, 20), scroll(9, None, 5, 6), scroll(0, 0, 5, 2)] == [3, 2, 1, 0]
     now = 100 * DAY

@@ -33,7 +33,9 @@ The Herdr app is a separate program from the `herdr` in the terminal, with its o
 
 ### The Projects card
 
-Projects lists Claude Remote Control and live Codex sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Nothing is installed on the other machines.
+Projects lists Claude Remote Control, live Codex threads and Happier sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Nothing is installed on the other machines.
+
+Rows start with the agent name. A leading `H ·` identifies Happier. Hover for the full title, owner and action.
 
 A running `claude-rc@<folder>` user service also keeps its project visible without a session. Codex sessions appear under the closest such folder or their working directory.
 
@@ -44,6 +46,7 @@ A running `claude-rc@<folder>` user service also keeps its project visible witho
 | a project | fold or unfold its sessions |
 | `+` on a project | new session: `claude --remote-control` in a new tab there, on the project's machine |
 | the terminal button on a project | start Codex in a new tab on that machine |
+| a row marked `H ·` | focus an existing Herdr terminal, attach to a live Happier session or resume a stopped one (`↻`) in its folder on its original machine |
 | a session in Herdr | focus its terminal |
 | a Codex session on the shared server, or its terminal button | continue the same thread in Herdr on that machine with `codex resume --remote unix:// <id>` |
 | a Claude session with a web link outside Herdr | open it on claude.ai |
@@ -53,7 +56,8 @@ A running `claude-rc@<folder>` user service also keeps its project visible witho
 - **Marks:** a spinner is working, "Needs you" is waiting for an answer, a ring is idle.
 - **Needs:** `python3` on each machine (in WSL on Windows). Claude services use systemd. Codex detection reads open rollout files in `~/.codex/sessions` through Linux `/proc`.
 - **Codex limits:** Standalone sessions outside Herdr are view-only. Codex shows working or idle. The web link and teleport command are Claude-only.
-- **Not shown:** closed sessions and Codex subagents. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) also lists closed sessions.
+- **Happier:** Requires a paired CLI on each host. The two sidebars share a scanner. It asks the selected relay for this machine’s active and resumable sessions, skipping archived ones. The scanner matches a live agent to the Happier process that launched it and keeps its native title. After exit, Byobu can still match the default `Happier session <id>` title to a resumable Codex session in the same folder. Renamed history may appear separately. Closing an attached Codex client leaves the host running. In the original `happier codex` terminal, closing Codex returns to Happier remote mode. Press `Ctrl-C` twice there to stop hosting.
+- **Not shown:** closed native sessions and Codex subagents. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) also lists closed sessions.
 
 ## Compared with byobu
 

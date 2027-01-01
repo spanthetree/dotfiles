@@ -1,13 +1,11 @@
-"""Prints every claude-rc@ project with its running Claude sessions, and the folders of other sessions with Remote
-Control on, plus live Codex sessions, as JSON for main.js. main.js also sends this file to other machines, so it uses nothing beside it.
-
-Self-check: python3 -I sessions.py --check
-"""
+"""Shared agent discovery for Byobu and Herdr. Standalone JSON scanner on Herdr hosts."""
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -48,6 +46,11 @@ def alive(pid, start):
     return bool(stat) and stat.rsplit(")", 1)[1].split()[19] == str(start)
 
 
+def clean(text):
+    """One line, without control characters: titles come from transcripts and go straight to the terminal."""
+    return "".join(c if c.isprintable() else " " for c in " ".join(str(text or "")[:500].split()))
+
+
 def prompt_of(row):
     """What the person typed in a transcript row, or None."""
     if row.get("type") != "user" or row.get("isMeta"):
@@ -55,25 +58,29 @@ def prompt_of(row):
     content = (row.get("message") or {}).get("content")
     if isinstance(content, list):
         content = " ".join(p.get("text", "") for p in content if p.get("type") == "text")
-    text = " ".join((content or "").split())
+    text = clean(content)
     return text if text and not text.startswith("<") else None
 
 
 def describe(lines):
-    """(title, first prompt) from transcript lines. A title someone chose beats a generated one."""
-    titles, first = {}, None
+    """What a Claude transcript says about its session. A title someone chose beats a generated one."""
+    d = {}
     for line in lines:
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue  # cut off at a chunk's edge
-        if not isinstance(row, dict):
-            continue
-        for kind, key in (("custom-title", "customTitle"), ("ai-title", "aiTitle")):
-            if row.get("type") == kind and row.get(key):
-                titles[kind] = row[key]
-        first = first or prompt_of(row)
-    return titles.get("custom-title") or titles.get("ai-title"), first
+        if "cwd" not in d and '"cwd":' in line or "first" not in d and '"type":"user"' in line or re.search(r'"(customTitle|aiTitle|lastPrompt)":', line):
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue  # cut off at a chunk's edge
+            if not isinstance(row, dict):
+                continue
+            for key in ("customTitle", "aiTitle", "lastPrompt"):
+                if row.get("type") in ("custom-title", "ai-title", "last-prompt") and row.get(key):
+                    d[key] = clean(row[key])
+            for key, value in (("cwd", row.get("cwd")), ("entrypoint", row.get("entrypoint")), ("first", prompt_of(row))):
+                if value:
+                    d.setdefault(key, value)
+    d["title"] = d.get("customTitle") or d.get("aiTitle") or d.get("first") or d.get("lastPrompt")
+    return d
 
 
 def transcript(session_id):
@@ -90,7 +97,8 @@ def transcript(session_id):
         if size > CHUNK:
             f.seek(max(CHUNK, size - CHUNK))
             data += b"\n" + f.read()
-    title, first = describe(data.decode(errors="replace").splitlines())
+    info = describe(data.decode(errors="replace").splitlines())
+    title, first = info.get("customTitle") or info.get("aiTitle"), info.get("first")
     return title, first, bool(first) or size > CHUNK
 
 
@@ -117,10 +125,10 @@ def codex_status(stream):
     return "idle"
 
 
-def codex_sessions(projects, services):
+def codex_files():
     home = Path.home() / ".codex"
     if not (home / "sessions").is_dir():
-        return
+        return {}, {}, {}
     try:
         daemon = str(json.loads(read(home / "app-server-daemon/daemon.pid"))["pid"])
     except (ValueError, KeyError, TypeError):
@@ -151,10 +159,15 @@ def codex_sessions(projects, services):
                 except OSError:
                     continue
                 if path.is_relative_to(home / "sessions") and path.match("rollout-*.jsonl"):
-                    files[path] = (terminal, proc.name == daemon)
+                    files[path] = (int(proc.name), terminal, proc.name == daemon)
         except OSError:
             continue  # process exited or belongs to another user
-    for path, (terminal, shared) in files.items():
+    return names, terminals, files
+
+
+def codex_sessions(projects, services):
+    names, terminals, files = codex_files()
+    for path, (pid, terminal, shared) in files.items():
         try:
             with path.open("rb") as stream:
                 meta = json.loads(stream.readline(CHUNK))["payload"]
@@ -166,10 +179,131 @@ def codex_sessions(projects, services):
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         projects.setdefault(project_for(cwd, services) or cwd, []).append({
-            "id": sid, "title": "Codex · " + str(names.get(sid) or sid[:8])[:120],
+            "id": sid, "pid": pid, "agent": "Codex", "title": clean(names.get(sid) or sid[:8])[:120],
             "status": status, "terminal": terminals.get(sid) or terminal,
             "codex": True, "shared": shared, "cwd": cwd,
         })
+
+
+def live_claude():
+    for path in (Path.home() / ".claude/sessions").glob("*.json"):
+        try:
+            row = json.loads(read(path))
+            pid = int(row["pid"])
+            if UUID.fullmatch(row["sessionId"]) and alive(pid, row.get("procStart")):
+                yield row, pid
+        except (ValueError, KeyError, TypeError, IndexError):
+            continue  # the process or its session file changed during the scan
+
+
+HAPPY_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{5,127}")
+
+
+def happier_command(sid, active, exe="happier"):
+    if not HAPPY_ID.fullmatch(sid):
+        raise ValueError("invalid Happier session id")
+    # Inside byobu, attach would otherwise try selecting a window on byobu's tmux socket.
+    return ["env", "-u", "TMUX", "-u", "TMUX_PANE", exe, "attach" if active else "resume", sid]
+
+
+def happier_row(row, machine, exe):
+    if not isinstance(row, dict) or row.get("machineId") != machine or row.get("archivedAt") is not None:
+        return None
+    sid, cwd, active = row.get("id"), row.get("path"), row.get("active")
+    if not (isinstance(sid, str) and HAPPY_ID.fullmatch(sid) and isinstance(cwd, str)
+            and cwd.startswith("/") and cwd.isprintable() and isinstance(active, bool)):
+        return None
+    if not active and row.get("vendorResumeEligible") is not True:
+        return None
+    backend = clean(row.get("agentId"))
+    agent = {"claude": "Claude", "codex": "Codex", "opencode": "OpenCode"}.get(backend, backend or "Agent")
+    at = row.get("updatedAt") or row.get("createdAt")
+    if not isinstance(at, int) or not 0 <= at < 10**14:
+        return None
+    status = "closed" if not active else "waiting" if row.get("pendingBlockedCount") else "idle"
+    return {"id": sid, "happier": True, "agent": agent, "cwd": cwd, "at": at / 1000,
+            "title": clean(row.get("title")) or sid[:8], "status": status,
+            "where": "Happier", "argv": happier_command(sid, active, exe)}
+
+
+def runner_pid(home, sid):
+    # Runner locks can outlive the process. Check Linux start ticks before trusting a PID.
+    try:
+        lock = json.loads(read(home / "tmp/session-runner-locks" / (sid + ".json")))
+        pid = int(lock["pid"])
+        kind, _, start = str(lock["processInstanceFingerprint"]).partition(":")
+        if pid > 1 and lock["sessionId"] == sid and kind == "linux-proc" and alive(pid, start):
+            return pid
+    except (ValueError, TypeError, KeyError, IndexError):
+        pass
+    return None
+
+
+def ancestor(pid, owners):
+    while pid and pid > 1:
+        if pid in owners:
+            return owners[pid]
+        stat = read(f"/proc/{pid}/stat")
+        pid = int(stat.rsplit(")", 1)[1].split()[1]) if stat else 0
+    return None
+
+
+def merge_happier(native, relay):
+    """Match a live runner or a stopped Codex thread bearing the full relay ID."""
+    remaining = {s["id"]: s for s in relay}
+    owners = {s["runner"]: s for s in relay if s.get("runner")}
+    for s in native:
+        pid = s.pop("pid", None)
+        owner = ancestor(pid, owners) if owners else None
+        if s["agent"] == "Codex" and s["status"] == "closed" and s["title"].startswith("Happier session "):
+            # On exit the runner is gone. Only accept an exact ID on this host in the same folder.
+            owner = remaining.get(s["title"].removeprefix("Happier session "))
+            if owner and (owner["status"] != "closed" or owner["cwd"] != s["cwd"]):
+                continue
+        if not owner or owner["agent"] != s["agent"] or owner["id"] not in remaining:
+            continue
+        remaining.pop(owner["id"])
+        title = s["title"]
+        status = s["status"]
+        s.update(owner)
+        if title and title not in ("Codex session", "New session", "Untitled", "Happier session " + owner["id"]):
+            s["title"] = title
+        if status in ("busy", "working", "waiting") and owner["status"] != "waiting":
+            s["status"] = status
+        s.pop("url", None)
+    return remaining.values()
+
+
+def happier_sessions():
+    """Only this machine on its selected relay. Each SSH host runs its own scan."""
+    home = Path(os.environ.get("HAPPIER_HOME_DIR") or Path.home() / ".happier")
+    result = {}
+    try:
+        settings = json.loads(read(home / "settings.json"))
+        machine = settings["machineIdByServerId"][settings["activeServerId"]]
+        exe = shutil.which("happier") or str(Path.home() / ".local/bin/happier")
+        if not isinstance(machine, str) or not machine:
+            return []
+        args = [exe, "session", "list", "--json", "--limit", "100"]
+        deadline = time.monotonic() + 6
+        cursor = None
+        while time.monotonic() < deadline:
+            out = subprocess.run(args + (["--cursor", cursor] if cursor else []), stdin=subprocess.DEVNULL,
+                                 capture_output=True, timeout=max(0.1, deadline - time.monotonic()), check=True)
+            data = json.loads(out.stdout)["data"]
+            for item in data["sessions"]:
+                row = happier_row(item, machine, exe)
+                if row:
+                    if item["active"]:
+                        row["runner"] = runner_pid(home, row["id"])
+                    result[row["id"]] = row
+            nxt = data.get("nextCursor")
+            if not data.get("hasNext") or not isinstance(nxt, str) or not nxt or nxt == cursor:
+                break
+            cursor = nxt
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        pass  # offline, not paired or missing: native sessions still work
+    return list(result.values())
 
 
 def main():
@@ -178,19 +312,10 @@ def main():
             ["systemctl", "--user", "list-units", "--output=json", "--state=active,activating", "claude-rc@*.service"],
             capture_output=True, text=True, check=True).stdout
     except (FileNotFoundError, subprocess.CalledProcessError):
-        if not (Path.home() / ".codex/sessions").is_dir():
-            raise
         units = "[]"
     projects = {folder_of(u["unit"]): [] for u in json.loads(units)}
     services = list(projects)
-    for path in (Path.home() / ".claude/sessions").glob("*.json"):
-        try:
-            s = json.loads(read(path))
-        except ValueError:
-            continue  # being written, or just gone
-        pid = s.get("pid")
-        if not alive(pid, s.get("procStart")):
-            continue
+    for s, pid in live_claude():
         served = folder_of(read(f"/proc/{pid}/cgroup"))
         bridge = s.get("bridgeSessionId") or ""
         folder = served or folder_for(s.get("cwd", ""), services, bool(bridge))
@@ -199,7 +324,7 @@ def main():
         title, first, talked = transcript(s.get("sessionId", ""))
         chosen = s.get("name") if s.get("nameSource") != "derived" else None
         projects.setdefault(folder, []).append({
-            "id": s["sessionId"],
+            "id": s["sessionId"], "pid": pid, "agent": "Claude",
             "title": (chosen or title or first or s.get("name") or "Untitled")[:120],
             "status": s.get("status"),
             "waiting": s.get("waitingFor"),
@@ -209,6 +334,10 @@ def main():
             "url": f"https://claude.ai/code/{bridge}" if re.fullmatch(r"session_\w+", bridge) else None,
         })
     codex_sessions(projects, services)
+    native = (s for group in projects.values() for s in group)
+    for row in merge_happier(native, happier_sessions()):
+        folder = project_for(row["cwd"], services) or row["cwd"]
+        projects.setdefault(folder, []).append(row)
     print(json.dumps([{"folder": f, "name": Path(f).name, "sessions": sorted(s, key=lambda x: x["title"].lower())}
                       for f, s in projects.items()]))
 
@@ -224,9 +353,9 @@ def check():
     assert folder_for("/h/x/.claude/worktrees/y", folders, True) == "/h/x"
     assert folder_for("/h/x", folders, False) is None
     said = '{"type":"user","message":{"content":[{"type":"text","text":"add  homes"}]}}'
-    assert describe(['{"cut', '{"type":"user","isMeta":true,"message":{"content":"x"}}', said]) == (None, "add homes")
-    assert describe(['{"type":"custom-title","customTitle":"Mine"}', '{"type":"ai-title","aiTitle":"Auto"}'])[0] == "Mine"
-    assert describe(['{"type":"user","message":{"content":"<command-name>/clear"}}']) == (None, None)
+    assert describe(['{"cut', '{"type":"user","isMeta":true,"message":{"content":"x"}}', said])["first"] == "add homes"
+    assert describe(['{"type":"custom-title","customTitle":"Mine"}', '{"type":"ai-title","aiTitle":"Auto"}'])["title"] == "Mine"
+    assert describe(['{"type":"user","message":{"content":"<command-name>/clear"}}'])["title"] is None
     assert alive(os.getpid(), read("/proc/self/stat").rsplit(")", 1)[1].split()[19])
     assert not alive(os.getpid(), 1)
     started = b'{"type":"task_started"}'

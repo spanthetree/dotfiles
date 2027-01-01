@@ -1,4 +1,4 @@
-// Projects with Claude Remote Control or live Codex threads, here and on each connected machine.
+// Projects with Claude Remote Control, live Codex threads or Happier sessions, here and on each connected machine.
 // The data comes from sessions.py, which runs in WSL when the app is on Windows, and is sent to other machines.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -36,7 +36,7 @@ export default class ClaudeRc extends View {
         // Folders, terminals and sessions are only unique on their own machine
         const at = machine ? `${machine}/` : "";
         found.projects = JSON.parse(r.stdout).map(p => ({ ...p, machine, key: at + p.folder,
-          sessions: p.sessions.map(s => ({ ...s, key: at + s.id, terminal: s.terminal && at + s.terminal })) }));
+          sessions: p.sessions.map(s => ({ ...s, key: at + (s.happier ? "happier:" : "") + s.id, terminal: s.terminal && at + s.terminal })) }));
         found.error = null;
       } catch (e) {
         found.error = String(e?.message ?? e);
@@ -63,7 +63,7 @@ export default class ClaudeRc extends View {
   }
 
   isOpen(project) {
-    return this.open[project.key] ?? project.sessions.some(s => !s.blank);
+    return this.open[project.key] ?? project.sessions.some(s => !s.blank && s.status !== "closed");
   }
 
   setOpen(keys, open, cx) {
@@ -90,6 +90,7 @@ export default class ClaudeRc extends View {
     if (session.status === "waiting") return h_flex().h(18).px(6).flex_none().items_center().rounded(5)
       .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child("Needs you");
     const slot = h_flex().w(14).flex_none().items_center().justify_center();
+    if (session.status === "closed") return slot.text_color(t.dim).child("↻");
     if (session.status === "busy") return slot.child(icon("spinner", 12).text_color(t.working).spin(900));
     return slot.child(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim));
   }
@@ -97,18 +98,19 @@ export default class ClaudeRc extends View {
   session(t, s, inset, p) {
     const id = `rc-session-${s.key}`;
     const over = this.hovered === id;
-    const resume = s.codex && s.shared && !s.terminal
+    const action = s.happier ? (s.status === "closed" ? "Resume in Happier" : "Attach with Happier") : "Continue in Herdr";
+    const resume = s.happier && !s.terminal ? () => this.openTab(p, s.argv, s.cwd) : s.codex && s.shared && !s.terminal
       ? () => this.openTab(p, ["codex", "resume", "--remote", "unix://", s.id], s.cwd) : null;
     const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : resume;
-    const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : resume ? "Continue in Herdr" : "In another terminal";
+    const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : resume ? action : "In another terminal";
     return h_flex().id(id).h(28).pl(26 + inset).pr(8).gap(4).rounded(7).flex_none().items_center()
       .hover(el => el.bg(t.hover)).on_hover(this.hover(id))
-      .tooltip([s.title, s.waiting, where].filter(Boolean).join(" · "))
+      .tooltip([s.happier ? "Happier" : "Native", s.agent, s.title, s.waiting, where].filter(Boolean).join(" · "))
       .when(Boolean(go), el => el.cursor_pointer().on_click((_e, cx) => go(cx)))
-      .child(div().flex_1().min_w(0).truncate().text_color(s.blank ? t.dim : s.status === "idle" ? t.muted : t.foreground)
-        .child(s.blank ? "Ready, nothing said yet" : s.title))
+      .child(div().flex_1().min_w(0).truncate().text_color(s.blank || s.status === "closed" ? t.dim : s.status === "idle" ? t.muted : t.foreground)
+        .child(`${s.happier ? "H · " : ""}${s.agent} · ${s.blank ? "Ready, nothing said yet" : s.title}`))
       .when(over && Boolean(resume), el => el.child(
-        this.button(t, `${id}-continue`, "terminal", "Continue in Herdr", resume)))
+        this.button(t, `${id}-continue`, "terminal", action, resume)))
       .when(over && s.remote && !s.blank && s.status === "idle" && Boolean(s.url), el => el.child(
         this.button(t, `${id}-continue`, "terminal", "Continue in Herdr", cx => this.continueInHerdr(s, cx))))
       .when(over && Boolean(s.url), el => el.child(
@@ -142,7 +144,7 @@ export default class ClaudeRc extends View {
   machine(t, { name, layout }, titled) {
     const { projects, error } = this.found.get(name) ?? {};
     const offline = Boolean(name) && layout === "unavailable";
-    const has = p => p.sessions.some(s => !s.blank);
+    const has = p => p.sessions.some(s => !s.blank && s.status !== "closed");
     const list = offline ? [] : [...(projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
     const note = offline ? "Not connected" : error ? `Can't read the sessions: ${error}`
       : !projects ? "Loading" : list.length ? null : "No sessions";
