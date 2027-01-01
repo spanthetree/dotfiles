@@ -4,10 +4,13 @@
   sidebar.py            start byobu with the sidebar in this terminal (docs/hotkeys.md has its keys)
   sidebar.py --check    self-check
   sidebar.py ui         the sidebar itself; sidebar.tmux runs it
+  sidebar.py dump       this machine's projects and sessions as JSON lines, for another machine's sidebar (over ssh)
   sidebar.py left PID   byobu's Alt-Left at its left edge: enter the sidebar of the terminal with that byobu client
 
 Each terminal gets a small tmux of its own (sidebar.tmux) with two panes: this, and an ordinary byobu client. byobu
 doesn't know about it, so tabs, panes and saved sessions stay as they are.
+
+~/.config/byobu/sidebar-hosts names other machines, one ssh host a line, whose sessions are listed too.
 """
 import json
 import os
@@ -20,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
 import tty
 import unicodedata
@@ -29,6 +33,7 @@ HOME = Path.home()
 UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 DAY = 86400
 TMP = tempfile.gettempdir() + "/"
+HOSTS = HOME / ".config/byobu/sidebar-hosts"
 RECENT = 7 * DAY  # a project with nothing newer is quiet
 CHUNK = 64 * 1024
 COLORS = {"pink": "#ff7edb", "purple": "#b893ce", "text": "#f4eaff", "dim": "#a99bbd", "muted": "#6a5a7a",
@@ -232,13 +237,14 @@ class Data:
             d = self.cached(file, os.stat(file).st_mtime, lambda: describe(ends(file))) if file else {}
             if remote and not d.get("title"):
                 continue  # waiting for its first message
-            pane = pane_of(pid, panes)
+            # Remote Control's server may be in a tab, but its sessions can't be used there
+            pane = None if remote or s.get("entrypoint") == "sdk-cli" else pane_of(pid, panes)
             chosen = clean(s.get("name")) if s.get("nameSource") != "derived" else None
             yield {"id": sid, "agent": "Claude", "cwd": s.get("cwd") or d.get("cwd") or "", "pane": pane,
                    "title": chosen or d.get("title") or clean(s.get("name")) or "New session",
                    "status": {"busy": "working", "waiting": "waiting"}.get(s.get("status"), "idle"),
                    "waiting": clean(s.get("waitingFor")), "asked": d.get("lastPrompt"), "at": s.get("startedAt", 0) / 1000,
-                   "where": self.where(s, pid, pane, remote),
+                   "where": self.where(s, pid, pane, remote), "bridge": s.get("bridgeSessionId"),
                    "subs": self.subagents(file, s.get("startedAt", 0) / 1000) if file else []}
         for sid, file in files.items():
             if sid in live:
@@ -331,6 +337,112 @@ class Data:
         return projects, spaces, current
 
 
+def dump():
+    """What another machine's sidebar lists of this one: a JSON line when it changed, else an empty one, which ends this
+    once nobody reads it."""
+    data, last = Data(), None
+    while True:
+        projects = {p: [s for s in ss if s["status"] != "closed" or time.time() - s["at"] < RECENT]
+                    for p, ss in data.load(None)[0].items()}
+        line = json.dumps({"home": str(HOME), "projects": {p: ss for p, ss in projects.items() if ss}})
+        print(line if line != last else "", flush=True)
+        last = line
+        time.sleep(4)
+
+
+def short(host):
+    name = host.rpartition("@")[2]
+    return name if re.fullmatch(r"[\d.:]+", name) else name.partition(".")[0]
+
+
+def adopt(host, line):
+    """{project: (its folder there, sessions)} from a line of dump. It comes from another machine: keep only what is known,
+    and of the right kind."""
+    d, out = json.loads(line), {}
+    for root, sessions in d["projects"].items():
+        kept = []
+        for s in sessions:
+            if not (UUID.fullmatch(s["id"]) and s["agent"] in ("Claude", "Codex") and s["status"] in MARKS and s["cwd"].isprintable()):
+                continue
+            bridge, pane = s.get("bridge"), s.get("pane")
+            kept.append({**{k: s[k] for k in ("id", "agent", "status", "cwd")}, "at": float(s["at"]), "host": host,
+                         **{k: clean(s.get(k)) for k in ("title", "waiting", "asked", "where")},
+                         "bridge": bridge if re.fullmatch(r"\w+", bridge or "") else None,
+                         "there": {k: str(pane[k]) for k in ("group", "index", "pane")} if pane else None,
+                         "subs": [(a if a == "working" else "closed", clean(b)) for a, b in s.get("subs", ())]})
+        if kept and root.isprintable():
+            home = d["home"]
+            out["~" + root[len(home):] if (root + "/").startswith(home + "/") else root] = (root, kept)
+    return out
+
+
+class Remote(threading.Thread):
+    """Another machine's sessions, over an ssh connection that stays open. It runs this same file there, so nothing has to
+    be installed or kept in step."""
+
+    def __init__(self, host):
+        super().__init__(daemon=True)
+        self.host, self.projects, self.state, self.error = host, {}, "connecting", ""
+
+    def run(self):
+        while True:
+            try:
+                self.follow()
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                self.error = clean(e)
+            self.projects, self.state = {}, "offline"
+            time.sleep(30)
+
+    def follow(self):
+        with open(__file__, "rb") as me, tempfile.TemporaryFile() as err, subprocess.Popen(
+                ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o",
+                 "ServerAliveCountMax=2", self.host, "/usr/bin/python3 -I - dump"],
+                stdin=me, stdout=subprocess.PIPE, stderr=err) as ssh:
+            try:
+                for line in ssh.stdout:
+                    if line.startswith(b"{"):  # not what a shell's startup files print
+                        self.projects, self.state = adopt(self.host, line), ""
+            finally:
+                ssh.kill()
+            err.seek(0)
+            self.error = clean((err.read().decode(errors="replace").strip().splitlines() or ["the connection ended"])[-1])
+
+
+def merge(projects, remotes):
+    """Adds other machines' sessions: to the same project here (the same folder under home), else as a project of their own.
+    Returns {such a project: (host, folder)}."""
+    far = {}
+    for r in remotes:
+        for key, (root, sessions) in r.projects.items():
+            p = str(HOME) + key[1:] if key.startswith("~") else key
+            if p not in projects:
+                p = f"{r.host}:{key}"
+                far[p] = (r.host, root)
+            projects[p] = sorted(projects.get(p, []) + sessions, key=lambda s: (s["status"] == "closed", -s["at"]))
+    return far
+
+
+def there(cwd, command=None):
+    """A command line for another machine's shell: run command in cwd. Not a login shell: that can start byobu."""
+    run = "-ic " + shlex.quote(command) if command else "-i"
+    return f'cd {shlex.quote(cwd)} && export PATH="$HOME/.local/bin:$PATH" && exec "$SHELL" {run}'
+
+
+def attach(tab):
+    """A command line for another machine's shell: show a byobu tab, in a view of its own that ends with the connection."""
+    return shlex.join(["tmux", "-u", "new-session", "-t", "=" + tab["group"], ";", "set", "destroy-unattached", "on", ";", "set",
+                       "status", "off", ";", "select-window", "-t", ":=" + tab["index"], ";", "select-pane", "-t", tab["pane"]])
+
+
+def browse(url):
+    """Open url in the browser; False without one."""
+    exe = shutil.which("wslview") or shutil.which("explorer.exe") or shutil.which("xdg-open")
+    if exe:
+        subprocess.Popen([exe, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    return bool(exe)
+
+
 def inner(*args):
     """A command to byobu's tmux server (the default one; TMUX here names the outer one)."""
     env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TMUX_PANE")}
@@ -383,17 +495,22 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
 
     def session_rows(p, s):
         mark, color = MARKS[s["status"]]
+        key = s.get("host", "") + s["id"]
         if s["status"] == "closed":
             right = age(now - s["at"])
+            if s.get("host"):
+                right = f"{cut(short(s['host']), 11 - len(right))} {right}"
+        elif s.get("host"):
+            right = short(s["host"])
         else:
             right = s.get("where") or (f"tab {s['pane']['index']}" if s["pane"]["session"] == current else s["pane"]["session"])
         if s["agent"] == "Codex":
             right = "codex " + right
-        yield {"key": s["id"], "kind": "session", "obj": s, "project": p,
+        yield {"key": key, "kind": "session", "obj": s, "project": p,
                "parts": [("text", "  ", 0), ("pulse" if s["status"] == "working" else color, mark + " ", 0),
                          ("dim" if s["status"] == "closed" else "text", s["title"], 0)], "right": ("dim", cut(right, 12))}
         for i, (status, what) in enumerate(s.get("subs", ())):
-            yield {"key": f"{s['id']}/{i}", "kind": "sub", "obj": s, "project": p, "what": what, "status": status,
+            yield {"key": f"{key}/{i}", "kind": "sub", "obj": s, "project": p, "what": what, "status": status,
                    "parts": [("muted", "    └ ", 0), ("dim", what, 0)],
                    "right": ("pulse", "●") if status == "working" else ("muted", "done")}
 
@@ -426,7 +543,7 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
         if filtered:
             named = hit(os.path.basename(p)) and not attention
             sessions = [s for s in sessions if (not attention or s["status"] == "waiting") and hit(
-                os.path.basename(p), s["title"], s["agent"], WORDS[s["status"]], s.get("where"))]
+                os.path.basename(p), s["title"], s["agent"], WORDS[s["status"]], s.get("where"), s.get("host"))]
             if not sessions and not named:
                 continue
         live = any(s["status"] != "closed" for s in sessions)
@@ -487,18 +604,26 @@ class UI:
         self.key, self.focused, self.message = None, False, ""
         self.input = self.confirm = None  # input: [label, text, callback]; confirm: (question, callback)
         self.offsets, self.screen, self.hits = [0, 0], [], {}
-        self.state = ({}, {}, None)
+        self.state, self.far = ({}, {}, None), {}
+        hosts = [line.split("#")[0].strip() for line in read(HOSTS).splitlines()]
+        self.remotes = [Remote(h) for h in dict.fromkeys(hosts) if re.fullmatch(r"[\w@.:%][\w@.:%-]*", h)]
+        for r in self.remotes:
+            r.start()
         self.top = self.bottom = []
 
     # -- state
 
     def load(self):
         self.state = self.data.load(self.client)
+        self.far = merge(self.state[0], self.remotes)
         self.rebuild()
 
     def rebuild(self):
         rows, at = self.top + self.bottom, self.index()
         self.top, self.bottom = build(*self.state, self.toggled, self.query, self.attention)
+        if not (self.query or self.attention):
+            self.top += [{"key": "host:" + r.host, "kind": "host", "obj": r, "parts": [("muted", f"   {short(r.host)}", 0)],
+                          "right": ("muted", r.state)} for r in self.remotes if r.state]
         keys = [r["key"] for r in self.top + self.bottom]
         if self.key not in keys:  # its row went away: the nearest one before it that is still there
             before = [r["key"] for r in rows[:at or 0]][::-1]
@@ -560,6 +685,16 @@ class UI:
         if self.do("new-window", "-t", f"={self.state[2]}:", "-c", cwd, *run):
             self.leave()
 
+    def ssh(self, host, line):
+        self.tab(str(HOME), shlex.join(["ssh", "-t", host, line]))
+
+    def start(self, project, command):
+        if project in self.far:
+            host, cwd = self.far[project]
+            self.ssh(host, there(cwd, command))
+        else:
+            self.tab(project, command)
+
     def enter(self):
         r = self.row()
         if not r:
@@ -568,13 +703,23 @@ class UI:
         if r["kind"] in ("session", "sub"):
             if s.get("pane"):
                 self.go(s["pane"])
+            elif s.get("there"):
+                self.ssh(s["host"], attach(s["there"]))
             elif s["status"] != "closed":  # never a second copy of a session that is running
-                self.message = {"web": "Open on the web: claude.ai/code", "other": "Open in another terminal"}.get(
-                    s["where"], f"Open in {s['where']}")
+                if s.get("bridge") and (s.get("host") or s["where"] == "web"):
+                    url = "https://claude.ai/code/" + s["bridge"]
+                    self.message = "Opened in the browser" if browse(url) else url
+                else:
+                    self.message = {"web": "Open on the web: claude.ai/code", "other": "Open in another terminal"}.get(
+                        s["where"], f"Open in {s['where']}") + (f" on {short(s['host'])}" if s.get("host") else "")
             else:
-                self.tab(s["cwd"], ("codex resume " if s["agent"] == "Codex" else "claude --resume ") + s["id"])
+                command = ("codex resume " if s["agent"] == "Codex" else "claude --resume ") + s["id"]
+                if s.get("host"):
+                    self.ssh(s["host"], there(s["cwd"], command))
+                else:
+                    self.tab(s["cwd"], command)
         elif r["kind"] == "project":
-            self.tab(r["obj"], "claude")
+            self.start(r["obj"], "claude")
         elif r["kind"] == "tab":
             self.go(s)
         elif r["kind"] == "space":
@@ -585,7 +730,7 @@ class UI:
     def new(self, command):
         r = self.row()
         if r and r.get("project"):
-            self.tab(r["project"], command)
+            self.start(r["project"], command)
         elif r and r["kind"] in ("tab", "space"):
             t = r["obj"] if r["kind"] == "tab" else r["obj"][-1]
             if self.do("new-window", "-a", "-t", f"={t['session']}:{t['index']}", "-c", t["cwd"], ";", "switch-client", "-c",
@@ -701,13 +846,15 @@ class UI:
         r = self.row() or {"kind": None}
         s = r.get("obj")
         if r["kind"] == "session":
-            state = " · ".join(x for x in (WORDS[s["status"]], s.get("waiting"), s["agent"]) if x)
+            state = " · ".join(x for x in (WORDS[s["status"]], s.get("waiting"), s["agent"], short(s.get("host") or "")) if x)
             asked = s.get("asked") if s.get("asked") != s["title"] else None
             lines = wrap(s["title"], w, 2) + [state, cut(f"asked: {asked}" if asked else "", w)]
         elif r["kind"] == "sub":
             lines = wrap(r["what"], w, 2) + ["subagent · " + ("working" if r["status"] == "working" else "done")]
         elif r["kind"] == "project":
             lines = wrap(r["obj"].replace(str(HOME), "~", 1), w, 2)
+        elif r["kind"] == "host":
+            lines = [cut(s.host, w)] + wrap(s.error, w, 3)
         elif r["kind"] == "tab":
             lines = [cut(s["name"], w)] + wrap(s["cwd"].replace(str(HOME), "~", 1), w, 2)
         else:
@@ -860,6 +1007,20 @@ def check():
     for rows in build(projects, {"main": [tab]}, "main", set(), now=now):
         for r in rows:
             assert width(re.sub(r"\x1b\[[0-9;]*m", "", paint(r["parts"], r["right"], 20, 0))) == 20, r["key"]
+    sid = "11111111-1111-4111-8111-111111111111"
+    row = {"id": sid, "agent": "Claude", "status": "idle", "cwd": "/home/x/app", "at": 5, "title": "a\x1b[2Jb", "bridge": "s_1", "pane": tab}
+    line = json.dumps({"home": "/home/x", "projects": {"/home/x/app": [row, {**row, "id": "$(reboot)"}], "/home/xy": [row]}})
+    got = adopt("far.lan", line)
+    assert list(got) == ["~/app", "/home/xy"] and len(got["~/app"][1]) == 1
+    s = got["~/app"][1][0]
+    assert (s["title"], s["there"], "pane" in s) == ("a [2Jb", {"group": "main", "index": "1", "pane": "%1"}, False)
+    assert adopt("h", line.replace('"s_1"', '"../x"'))["~/app"][1][0]["bridge"] is None
+    remote = Remote("far.lan")
+    remote.projects = got
+    here = {str(HOME / "app"): []}
+    assert merge(here, [remote]) == {"far.lan:/home/xy": ("far.lan", "/home/xy")} and here[str(HOME / "app")] == [s]
+    assert [r["right"] for r in build(here, {}, None, set(), now=now)[0] if r["kind"] == "session"] == [("dim", "far")] * 2
+    assert short("10.0.0.5") == "10.0.0.5" and short("me@far") == "far" and shlex.split(there("/a b", "x 'y'"))[-1] == "x 'y'"
     print("ok")
 
 
@@ -873,6 +1034,8 @@ if __name__ == "__main__":
             termios.tcsetattr(0, termios.TCSADRAIN, saved)
     elif command == "left":
         left(sys.argv[2])
+    elif command == "dump":
+        dump()
     elif command == "--check":
         check()
     elif command == "launch":

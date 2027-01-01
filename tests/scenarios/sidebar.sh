@@ -1,6 +1,6 @@
 # shellcheck shell=bash  # sourced by tests/lib.sh
 # byobu's sidebar (linux/byobu/bin/sidebar.py), driven by keys through a second tmux that plays the terminal.
-apt-get install -y -qq byobu tmux zsh locales >/dev/null 2>&1
+apt-get install -y -qq byobu tmux zsh locales openssh-server openssh-client >/dev/null 2>&1
 export LANG=C.UTF-8 SHELL=/bin/bash
 mkdir -p ~/.config/byobu ~/.local/bin ~/Software/app/.git ~/Software/other/.git ~/.claude/{sessions,projects/-root-Software-app}
 for f in backend bin color.tmux datetime.tmux keybindings.tmux profile.tmux; do
@@ -104,11 +104,49 @@ ok "  without a second copy" test "$(tmux list-windows | wc -l)" = "$tabs"
 keys M-Left; raw $'\e[<0;5;2M'; raw $'\e[<0;5;2m'; want "a click folds a project" eval '! shows "● Started here"'
 keys Enter; want "Enter on a project: a new session there" test "$(tmux list-windows | wc -l)" != "$tabs"
 
+step "another machine's sessions (sidebar-hosts): a user of its own behind an sshd"
+useradd -m -s /bin/bash far
+mkdir -p /run/sshd ~/.ssh ~far/.ssh ~far/.local/bin ~far/Software/{app,far-only}/.git ~far/.claude/{sessions,projects/x}
+chmod 700 ~/.ssh ~far/.ssh
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~far/.ssh/authorized_keys
+/usr/sbin/sshd
+ssh-keyscan localhost > ~/.ssh/known_hosts 2>/dev/null
+cp ~/.local/bin/claude ~far/.local/bin/
+printf '%s\n' '{"type":"user","cwd":"/home/far/Software/far-only","entrypoint":"cli","message":{"content":"hi"}}' \
+  '{"type":"custom-title","customTitle":"Far and closed"}' > ~far/.claude/projects/x/33333333-3333-4333-8333-333333333333.jsonl
+chown -R far: ~far
+as_far() { su far -c "cd ~/Software/app && $1"; }
+as_far 'tmux new-session -d -s main "exec ~/.local/bin/claude --resume 44444444-4444-4444-8444-444444444444"; tmux new-window -t main'
+# one that only Remote Control shows
+as_far 'setsid sleep 1000 >/dev/null 2>&1 & echo $! > ~/pid'; pid=$(< ~far/pid)
+printf '{"pid":%s,"sessionId":"55555555-5555-4555-8555-555555555555","cwd":"/home/far/Software/app","procStart":"%s","entrypoint":"sdk-cli","status":"idle","name":"From the phone","startedAt":2,"bridgeSessionId":"session_abc"}' \
+  "$pid" "$(sed 's/.*) //' "/proc/$pid/stat" | cut -d' ' -f20)" > ~far/.claude/sessions/phone.json
+chmod 644 ~far/.claude/sessions/phone.json
+printf '#!/bin/sh\necho "$1" > /tmp/opened\n' > ~/.local/bin/xdg-open; chmod +x ~/.local/bin/xdg-open
+printf '# a comment\nfar@localhost\nnobody@localhost\n' > ~/.config/byobu/sidebar-hosts
+side() { local s; for s in /tmp/tmux-0/byobu-sidebar-*; do tmux -S "$s" "$@"; done; }
+side kill-pane -t :.0; keys M-s; want "the sidebar again" shows PROJECTS
+want "its session, in the same project here" eval 'screen | grep -q "From the phone  *localhost"'
+want "a project only it has" shows far-only
+want "one that refuses: offline" eval 'screen | grep -q "localhost  *offline"'
+keys / ; raw phone; keys Down Down Enter Enter
+want "Enter on a Remote Control session: its page" grep -qx 'https://claude.ai/code/session_abc' /tmp/opened
+keys Escape / ; raw "started here localhost"; keys Down Down Enter Enter
+want "Enter on one in a tab there: that tab" shows "claude --resume 44444444"
+ok "  live, not a copy" test "$(pgrep -u far -fc '^/bin/bash .*bin/claude')" = 1
+ok "  in a view of its own" eval '[[ $(as_far "tmux list-clients" | wc -l) == 1 && $(as_far "tmux list-sessions" | wc -l) == 2 ]]'
+tmux kill-window; want "  gone with its tab here" eval '[[ $(as_far "tmux list-sessions" | wc -l) == 1 ]]'
+keys M-Left Escape M-Left / ; raw "far and closed"; keys Down Enter Enter
+want "Enter on a closed one: resumed there" pgrep -u far -f 'claude --resume 33333333'
+tmux kill-window; want "  and ends with its tab" eval '! pgrep -u far -f "claude --resume 33333333"'
+as_far 'tmux kill-server'
+
 step "ends with byobu, and byobu outlives it"
 inner=$(tmux display -p '#{session_name}')
 tmux detach-client -s "$inner"; want "byobu detached: the terminal is back" shows "exited 0"
 ok "byobu is still there" tmux has-session -t "$inner"
 no "no outer tmux left" pgrep -f 'byobu-sidebar-[0-9]'
+want "no connection left" eval '! pgrep -x ssh && ! pgrep -u far -f "python3 -I - dump"'
 tty_ kill-server
 tty_ -f /dev/null new -d -x 90 -y 40 "$HOME/.config/byobu/bin/sidebar.py"; sleep 3
 ok "a narrow terminal starts without it" eval '! shows PROJECTS'

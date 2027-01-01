@@ -49,7 +49,7 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 | `Alt-Up` / `Alt-Down` | to Projects / to Spaces |
 | `Alt-Right` / `Esc` | back to the terminal |
 | `Space`, `Left` / `Right` | fold / unfold |
-| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; open somewhere else (Herdr, Happier, the web): say where; project: new session there; tab: go to it |
+| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; on the web: open it in the browser; open somewhere else (Herdr, Happier): say where; project: new session there; tab: go to it |
 | `n` / `c` / `F8` | new Claude session / new Codex session / plain new tab in the selected project |
 | `F2` | rename the selected tab or byobu session |
 | `Ctrl-W` `Ctrl-W` | close the selected tab, or the pane of the selected session |
@@ -58,6 +58,8 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 | click, wheel | open or fold, move |
 
 A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
+
+**Sessions on other machines:** put their ssh hosts in `~/.config/byobu/sidebar-hosts`, one a line, and open a new terminal. Their open sessions, and those closed in the last 7 days, are listed with the machine's name, under the same project when this machine has it in the same folder under home. `Enter` on one: in a byobu tab there, show that same tab here over ssh; with Remote Control and no tab, its page on claude.ai; closed, resume it there. Each needs an ssh login by key that asks nothing (run `ssh <host>` once first) and `/usr/bin/python3`; nothing has to be installed on it. One that doesn't answer shows as offline, with the reason when you select it, and is tried again every 30 seconds.
 
 ### kitty (`linux/kitty/dotfiles.conf`)
 
