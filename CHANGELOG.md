@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 - The installer reloads a running byobu, so new keys work at once, without `F5`.
 - byobu: `Alt-arrows` move between panes (and into the sidebar), instead of switching tabs and sessions: `Ctrl-PgUp/PgDn` and `Alt-D` do that.
+- kitty: Terminess Nerd Font instead of Departure Mono, still at 16.5 pt.
 
 ### Fixed
 
