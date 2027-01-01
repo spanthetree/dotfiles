@@ -20,7 +20,8 @@ set -g destroy-unattached on
 # The separator: the line's glyph in its own background colour, so a solid bar
 set -g pane-border-style 'fg=#34294f,bg=#34294f'
 set -g pane-active-border-style 'fg=#34294f,bg=#34294f'
-set-hook -g client-resized "if -F '#{!=:#{window_panes},1}' 'resize-pane -t :.0 -x 34'"
+# not client-resized: that runs before the panes get their new sizes
+set-hook -g window-resized "if -F '#{!=:#{window_panes},1}' 'resize-pane -t :.0 -x 34'"
 
 # Alt-S: show and enter the sidebar, or hide it. Hidden, it waits in a window of its own, so it comes back at once as it was
 bind -n M-s {
