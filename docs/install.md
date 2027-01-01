@@ -31,7 +31,7 @@ Update a machine: `git -C ~/dotfiles pull && ~/dotfiles/install.cmd`
 | `--env <owner/repo>` | this machine's private wiki repo, cloned and used by the agents (see [One wiki per machine](#one-wiki-per-machine---env)). Remembered on this machine; `--no-env` forgets it and keeps the clone |
 | `--uninstall` | remove it all (below) |
 | `--no-fx` | plain output with each step's full output (also `NO_FX=1`; the default when output isn't a terminal) |
-| `--check` | change nothing: list what differs from the repo (missing or replaced links, packages a run would install or uninstall, COSMIC settings changed in Settings, the repo's commit hook); exits 1 if anything does. Linux and WSL (from WSL it also checks the Windows apps) |
+| `--check` | change nothing: list what differs from the repo (missing or replaced links, packages a run would install or uninstall, COSMIC settings changed in Settings, the repo's commit hook). Also compares this checkout, the two agent repos and the selected wiki with their live tracking branches. Uses `git ls-remote` without fetching or prompting. Exits 1 on drift, uncommitted edits or an unknown upstream. If a new commit is missing locally, run `git fetch` in that repo for exact counts. Linux and WSL (from WSL it also checks the Windows apps) |
 
 Output: themed section headers, and a spinner with elapsed time on each step (`✓`/`✗` when done; a failed step shows its last 20 lines). When it installs packages, sudo asks once at the start and stays fresh for the run.
 

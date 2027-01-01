@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# repo-setup install|installed|hooked|check|uninstall <owner/repo>: a repo with its own install.sh, kept as a git checkout
+# repo-setup install|installed|hooked|upstream|check|uninstall <owner/repo>: a repo with its own install.sh, kept as a git checkout
 # (packages.yaml: project-wiki, agents-dotfiles). Forks: change owner/repo in packages.yaml.
 #   install    clone it when missing, else fast-forward it (only when on its branch, clean, and behind), then run
 #              its install.sh. Never touches local changes or commits: it says why it didn't pull instead. Turns on
@@ -9,6 +9,7 @@
 #              (install.cmd --env)
 #   installed  exit 0 when the checkout and its install are there (packages.yaml's skip_if)
 #   hooked     exit 1 when that privacy check should be on and isn't
+#   upstream   compare to the live tracking branch without fetching (optional third argument: checkout path)
 #   check      its install.sh --check
 #   uninstall  the privacy check off, its install.sh --uninstall; then the checkout goes only if it's the fallback one
 #              and has nothing of yours (no changes, nothing unpushed). A ghq checkout is a project: it stays.
@@ -18,7 +19,8 @@
 set -euo pipefail
 action=${1:-} slug=${2:-} host=github.com
 if [[ $action == clone && $slug == */*/* ]]; then host=${slug%%/*} slug=${slug#*/}; fi
-[[ $action =~ ^(install|clone|installed|hooked|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+[[ $action =~ ^(install|clone|installed|hooked|upstream|check|uninstall)$ &&
+   ( $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || ( $action == upstream && $# == 3 ) ) ]] ||
   { sed -n '2,16s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 name=${slug#*/}
 ghq_dir=${GHQ_ROOT:-$HOME/Software}/$host/$slug
@@ -71,7 +73,33 @@ fetch() {  # clone it when missing, else update it
   say "cloned into $dir"
 }
 
+upstream() {
+  local ref remote branch tip here counts ahead behind changes rc=0
+  dir=$1
+  name=$slug
+  export GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=false GIT_SSH_COMMAND='ssh -o BatchMode=yes'
+  [[ -e $dir/.git ]] || { say "missing checkout ($dir)"; return 1; }
+  changes=$(git -C "$dir" status --porcelain) || { say "cannot read working tree"; return 1; }
+  if [[ -n $changes ]]; then say "uncommitted changes"; rc=1; fi
+  ref=$(git -C "$dir" symbolic-ref -q HEAD) || { say "detached HEAD, upstream unknown"; return 1; }
+  remote=$(git -C "$dir" config --get "branch.${ref#refs/heads/}.remote") || remote=
+  branch=$(git -C "$dir" config --get "branch.${ref#refs/heads/}.merge") || branch=
+  [[ -n $remote && $branch == refs/heads/* ]] || { say "no tracking branch"; return 1; }
+  tip=$(timeout 12 git -C "$dir" ls-remote --exit-code --refs -- "$remote" "$branch" 2>/dev/null) ||
+    { say "upstream unknown (unreachable or branch missing)"; return 1; }
+  tip=${tip%%$'\t'*}
+  here=$(git -C "$dir" rev-parse HEAD) || return 1
+  if [[ $here == "$tip" ]]; then say "matches upstream"; return "$rc"; fi
+  # A new remote commit may not exist locally. Leave refs and the object database alone.
+  counts=$(git -C "$dir" rev-list --left-right --count "HEAD...$tip" 2>/dev/null) ||
+    { say "upstream differs (fetch to compare history)"; return 1; }
+  read -r ahead behind <<<"$counts"
+  say "$ahead ahead, $behind behind upstream"
+  return 1
+}
+
 case $action in
+  upstream) upstream "${3:-$dir}" ;;
   clone) export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true; fetch ;;
   installed) [[ -x $dir/install.sh ]] && "$dir/install.sh" --check >/dev/null 2>&1 ;;
   hooked) [[ ! -d $dir/.git ]] || own_hook || [[ $(conf core.hooksPath) == "$hooks" ]] ;;

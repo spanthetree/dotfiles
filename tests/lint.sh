@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 2
 fail=0
 check() { local what=$1; shift; if out=$("$@" 2>&1); then echo "ok    $what"; else echo "FAIL  $what"; sed 's/^/    /' <<<"$out"; fail=1; fi; }
 # tests/securecrt: sample SecureCRT sessions, not scripts
-mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|happier-windows-app|herdr-app/windows-app|monitoring-check|ssh/tun|ssh/ssh-open|ssh/ssh-askpass-op)$|^linux/byobu/bin/|^\.githooks/|^tests/' | grep -vE '^tests/securecrt/|^linux/byobu/bin/sidebar\.(py|tmux)$')
+mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|repo-setup|happier-windows-app|herdr-app/windows-app|monitoring-check|ssh/tun|ssh/ssh-open|ssh/ssh-askpass-op)$|^linux/byobu/bin/|^\.githooks/|^tests/' | grep -vE '^tests/securecrt/|^linux/byobu/bin/sidebar\.(py|tmux)$')
 mapfile -t py < <(git ls-files -co --exclude-standard '*.py')
 mapfile -t ps < <(git ls-files -co --exclude-standard '*.ps1')
 

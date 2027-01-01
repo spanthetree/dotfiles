@@ -3,6 +3,7 @@
 # A machine from 8.x moves over with no question; checkouts are never pulled over local work; --uninstall.
 step "a machine as 8.x left it: links into the repo, its records, per-machine config"
 pick project-wiki agents-dotfiles
+track_fixture
 mkdir -p ~/.local/bin ~/.claude/rules ~/.config/dotfiles "$STATE"
 for l in .local/bin/wiki .local/bin/artifacts .claude/rules/dotfiles-wikis.md .config/dotfiles/wiki-schema.md; do
   ln -s "/d/linux/${l##*/}" ~/"$l"  # where 8.x linked them: gone from the repo now, so they dangle

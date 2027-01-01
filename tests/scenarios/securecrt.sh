@@ -13,6 +13,7 @@ linux:
   - git
   - curl
 EOF2
+track_fixture
 out=$(./install.cmd --no-fx </dev/null 2>&1)
 opt() { ssh -n -G "$1" | awk -v k="$2" '$1 == k { sub(/^[^ ]+ /, ""); print }'; }
 s2s() { /usr/bin/python3 -I linux/ssh/securecrt2ssh.py "$@"; }
