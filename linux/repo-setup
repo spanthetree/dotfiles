@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
-# repo-setup install|installed|check|uninstall <owner/repo>: a repo with its own install.sh, kept as a git checkout
+# repo-setup install|installed|hooked|check|uninstall <owner/repo>: a repo with its own install.sh, kept as a git checkout
 # (packages.yaml: project-wiki, agents-dotfiles). Forks: change owner/repo in packages.yaml.
 #   install    clone it when missing, else fast-forward it (only when on its branch, clean, and behind), then run
-#              its install.sh. Never touches local changes or commits: it says why it didn't pull instead.
+#              its install.sh. Never touches local changes or commits: it says why it didn't pull instead. Turns on
+#              dotfiles' privacy check before its commits (.githooks/pre-commit: these repos are public too), unless
+#              the checkout has a hook of its own.
 #   clone      only the clone or the fast-forward, always at the ghq path, nothing run; also <host/owner/repo>
 #              (install.cmd --env)
 #   installed  exit 0 when the checkout and its install are there (packages.yaml's skip_if)
+#   hooked     exit 1 when that privacy check should be on and isn't
 #   check      its install.sh --check
-#   uninstall  its install.sh --uninstall; then the checkout goes only if it's the fallback one and has nothing of
-#              yours (no changes, nothing unpushed). A ghq checkout is a project: it stays.
+#   uninstall  the privacy check off, its install.sh --uninstall; then the checkout goes only if it's the fallback one
+#              and has nothing of yours (no changes, nothing unpushed). A ghq checkout is a project: it stays.
 # Where: $GHQ_ROOT/github.com/<owner/repo> (GHQ_ROOT defaults to ~/Software, as in projects.zsh) when ghq is
 # installed or the checkout is already there; otherwise ~/.local/share/<repo>/repo. A checkout made there before ghq
 # was installed stays there, linked from the ghq path, so it's a project (ghq list, workon) all the same.
 set -euo pipefail
 action=${1:-} slug=${2:-} host=github.com
 if [[ $action == clone && $slug == */*/* ]]; then host=${slug%%/*} slug=${slug#*/}; fi
-[[ $action =~ ^(install|clone|installed|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
-  { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[[ $action =~ ^(install|clone|installed|hooked|check|uninstall)$ && $slug =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+  { sed -n '2,16s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 name=${slug#*/}
 ghq_dir=${GHQ_ROOT:-$HOME/Software}/$host/$slug
 fallback=$HOME/.local/share/$name/repo
@@ -40,6 +43,27 @@ update() {  # fast-forward only, and only a clean checkout on its upstream branc
   fi
 }
 
+# The checkout's core.hooksPath, with a note of what we set (dotfiles.hooksPath), so a value of yours is never touched
+hooks=$(readlink -f "$(dirname "$(readlink -f "$0")")/../.githooks")
+conf() { git -C "$dir" config --local "$@" 2>/dev/null || true; }
+own_hook() {  # it has hooks that aren't ours
+  local now; now=$(conf core.hooksPath)
+  if [[ -n $now ]]; then [[ $now != "$hooks" && $now != "$(conf dotfiles.hooksPath)" ]]
+  else [[ -e $(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)/hooks/pre-commit ]]; fi
+}
+hook_on() {
+  if own_hook; then say "has its own commit hooks: dotfiles' privacy check not added"; return 0; fi
+  [[ $(conf core.hooksPath) != "$hooks" ]] || return 0
+  conf core.hooksPath "$hooks"; conf dotfiles.hooksPath "$hooks"
+  say "privacy check before commits: on"
+}
+hook_off() {
+  local set; set=$(conf dotfiles.hooksPath)
+  [[ -n $set ]] || return 0
+  if [[ $(conf core.hooksPath) == "$set" ]]; then conf --unset core.hooksPath; fi
+  conf --unset dotfiles.hooksPath
+}
+
 fetch() {  # clone it when missing, else update it
   if [[ -d $dir/.git ]]; then update; return; fi
   mkdir -p "$(dirname "$dir")"
@@ -50,14 +74,17 @@ fetch() {  # clone it when missing, else update it
 case $action in
   clone) export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true; fetch ;;
   installed) [[ -x $dir/install.sh ]] && "$dir/install.sh" --check >/dev/null 2>&1 ;;
+  hooked) [[ ! -d $dir/.git ]] || own_hook || [[ $(conf core.hooksPath) == "$hooks" ]] ;;
   check) [[ -x $dir/install.sh ]] || { say "not cloned ($dir)"; exit 1; }; "$dir/install.sh" --check ;;
   install)
     fetch
     if [[ $dir == "$fallback" && ! -e $ghq_dir ]] && command -v ghq >/dev/null; then
       mkdir -p "$(dirname "$ghq_dir")"; ln -sfn "$dir" "$ghq_dir"; say "linked from $ghq_dir"
     fi
+    hook_on
     "$dir/install.sh" </dev/null ;;
   uninstall)
+    if [[ -d $dir/.git ]]; then hook_off; fi
     [[ -x $dir/install.sh ]] || exit 0
     "$dir/install.sh" --uninstall </dev/null
     if [[ $dir == "$fallback" && -z $(git -C "$dir" status --porcelain) && -z $(git -C "$dir" log --branches --not --remotes --oneline) ]]; then

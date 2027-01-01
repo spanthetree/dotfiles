@@ -50,7 +50,7 @@ On a Linux desktop (not WSL) it also:
 - sets up Japanese input with `Ctrl-Space`: ibus + Mozc on GNOME (the input-source switch moves there from `Super-Space`), fcitx5 + Mozc under Hyprland and COSMIC
 - adds this repo's layer to Hyprland wherever Hyprland is installed (below), however it got there
 
-On every system it adds three lines at the end of `~/.ssh/config` that include the repo's shared SSH defaults (see [SSH](#ssh) below), points git's pager at delta via `include.path` to `linux/git/delta.gitconfig`, and turns on this repo's privacy check before commits (`core.hooksPath` in the clone; see [development](development.md#privacy-check-before-commits)). Python, Ruby and Go versions come from mise (`mise use -g python@3.13` changes the global one; `.python-version`, `.ruby-version` and `mise.toml` set one per project).
+On every system it adds three lines at the end of `~/.ssh/config` that include the repo's shared SSH defaults (see [SSH](#ssh) below), points git's pager at delta via `include.path` to `linux/git/delta.gitconfig`, and turns on the privacy check before commits in this repo, project-wiki and agents-dotfiles (`core.hooksPath` in each clone; see [development](development.md#privacy-check-before-commits)). Python, Ruby and Go versions come from mise (`mise use -g python@3.13` changes the global one; `.python-version`, `.ruby-version` and `mise.toml` set one per project).
 
 ## One wiki per machine: --env
 
@@ -59,6 +59,7 @@ On every system it adds three lines at the end of `~/.ssh/config` that include t
 1. asks you to sign in to GitHub with `gh`, only when git can't read the repo yet. git then uses that sign-in for https; a credential helper you set up yourself is left alone
 2. clones the repo to its ghq path, `~/Software/<host>/<owner>/<repo>`, or fast-forwards a clean clone that's already there
 3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki's `agents/` folder: rules, skills and MCP servers added to the shared ones)
+4. links `~/.config/dotfiles/private-patterns` to the wiki's `dotfiles/private-patterns`, when it has that file: one list for the [privacy check before commits](development.md#privacy-check-before-commits) on all your machines. A different list already on the machine stays, with a warning
 
 Files you wrote there yourself are backed up first. The choice is kept in `~/.config/dotfiles/env`, so later runs need no flag. If the sign-in or the clone fails, the rest of the machine is still set up, and the next run tries again.
 
@@ -201,7 +202,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.config/dotfiles/packages.yaml` | this machine's own Linux package list; replaces the repo's file (an empty file installs none). See [packages](packages.md) |
 | `~/.config/project-wiki/`, `~/.config/agents-dotfiles/` | wiki routes and artifacts settings; per-machine skill, MCP and plugin lists. See those repos' install docs |
 | `~/.config/dotfiles/env` | this machine's wiki repo, saved by `--env` (see [One wiki per machine](#one-wiki-per-machine---env)) |
-| `~/.config/dotfiles/private-patterns` | your own patterns for the pre-commit privacy check: name, email, hostnames, employer, internal domains (one regex per line) |
+| `~/.config/dotfiles/private-patterns` | your own patterns for the pre-commit privacy check: name, email, hostnames, employer, internal domains (one regex per line). With `--env`, a link to the wiki's list |
 | `~/.local/state/dotfiles/private.json` | your answers to "install anyway?" for Beeper on a monitored machine (Windows: `%LOCALAPPDATA%\dotfiles\private.json`); delete to be asked again |
 
 ## VS Code
