@@ -6,9 +6,9 @@ set -euo pipefail
 cd /mnt/c  # Windows programs complain about a WSL folder
 appdata=$(cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
 dir=$(wslpath "$appdata")/Happier
-run() {  # run <path under %LOCALAPPDATA%>: silently, and wait for it and what it starts
+run() {  # run <path under %LOCALAPPDATA%> [extra NSIS argument] silently and wait
   powershell.exe -NoProfile -NonInteractive -Command \
-    "\$ErrorActionPreference = 'Stop'; exit (Start-Process (Join-Path \$env:LOCALAPPDATA '$1') /S -Wait -PassThru).ExitCode" </dev/null
+    "\$ErrorActionPreference = 'Stop'; exit (Start-Process (Join-Path \$env:LOCALAPPDATA '$1') -ArgumentList \"/S${2:+ $2}\" -Wait -PassThru).ExitCode" </dev/null
 }
 get() { curl --retry 3 --retry-all-errors -fsSL "$@"; }  # all errors: a flaky DNS lookup too
 case ${1:-} in
@@ -25,7 +25,10 @@ case ${1:-} in
     [[ -e $dir/happier-desktop.exe ]] ;;
   uninstall)
     [[ -e $dir/uninstall.exe ]] || exit 0
-    run 'Happier\uninstall.exe'
+    # Wait for NSIS itself. Its cleanup hook only runs outside the install directory.
+    tmp=$(mktemp -d "$(wslpath "$appdata")/Temp/happier.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
+    cp "$dir/uninstall.exe" "$tmp/"
+    run "Temp\\${tmp##*/}\\uninstall.exe" '_?=$env:LOCALAPPDATA\Happier'
     [[ ! -e $dir/happier-desktop.exe ]] ;;
   *) sed -n '2,4s/^# //p' "$0" >&2; exit 2 ;;
 esac

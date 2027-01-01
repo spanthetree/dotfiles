@@ -9,7 +9,12 @@ cat >/tmp/bin/powershell.exe <<'SH'
 #!/bin/sh
 d=/tmp/win/Happier
 case "$*" in
-  *uninstall.exe*) rm -r $d ;;
+  *uninstall.exe*)
+    case "$*" in
+      *'Temp\happier.'*'\uninstall.exe'*'/S _?=$env:LOCALAPPDATA\Happier'*) test -f /tmp/win/Temp/happier.*/uninstall.exe || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    rm -r $d ;;
   *happier-ui-desktop-windows*) mkdir -p $d; touch $d/happier-desktop.exe $d/uninstall.exe ;;
 esac
 SH
@@ -27,3 +32,4 @@ no "no download left" compgen -G '/tmp/win/Temp/*'
 step "uninstall"
 pk --purge --yes
 no "gone" test -e /tmp/win/Happier
+no "no uninstaller left" compgen -G '/tmp/win/Temp/*'

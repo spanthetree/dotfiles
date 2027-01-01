@@ -19,7 +19,9 @@ old=11111111-1111-4111-8111-111111111111
 printf '%s\n' '{"type":"user","cwd":"/root/Software/app","entrypoint":"cli","message":{"content":"hi"}}' \
   '{"type":"custom-title","customTitle":"Fix the login page"}' > ~/.claude/projects/-root-Software-app/$old.jsonl
 
-tty_() { tmux -L term "$@"; }
+# A killed server can still own its socket when the next terminal starts.
+term=wide
+tty_() { tmux -L "term-$term" "$@"; }
 screen() { tty_ capture-pane -p; }
 keys() { local k; for k in "$@"; do tty_ send-keys -t :. "$k"; sleep 0.4; done; }
 raw() { tty_ send-keys -t :. -l "$1"; sleep 0.4; }
@@ -148,6 +150,7 @@ ok "byobu is still there" tmux has-session -t "$inner"
 no "no outer tmux left" pgrep -f 'byobu-sidebar-[0-9]'
 want "no connection left" eval '! pgrep -x ssh && ! pgrep -u far -f "python3 -I - dump"'
 tty_ kill-server
+term=narrow
 tty_ -f /dev/null new -d -x 90 -y 40 "$HOME/.config/byobu/bin/sidebar.py"; sleep 3
 ok "a narrow terminal starts without it" eval '! shows PROJECTS'
 tty_ kill-server; sleep 1
@@ -157,10 +160,10 @@ tmux kill-server
 
 step ".zprofile starts it, unless it is turned off"
 mkdir -p ~/zd; cp /d/linux/zsh/zprofile ~/zd/.zprofile; : > ~/zd/.zshrc
-login() { tty_ -f /dev/null new -d -x 142 -y 40 "env -u TMUX -u TMUX_PANE ZDOTDIR=$HOME/zd zsh -l"; sleep 4; }
-login; want "by default: with the sidebar" shows PROJECTS; tty_ kill-server; tmux kill-server
+login() { term=$1; tty_ -f /dev/null new -d -x 142 -y 40 "env -u TMUX -u TMUX_PANE ZDOTDIR=$HOME/zd zsh -l"; sleep 4; }
+login default; want "by default: with the sidebar" shows PROJECTS; tty_ kill-server; tmux kill-server
 touch ~/.config/byobu/no-sidebar
-login; ok "off: plain byobu" eval '! shows PROJECTS && tmux has-session'; tty_ kill-server; tmux kill-server
+login plain; ok "off: plain byobu" eval '! shows PROJECTS && tmux has-session'; tty_ kill-server; tmux kill-server
 command rm -f ~/.config/byobu/no-sidebar
 touch ~/.config/byobu/disable-autolaunch
-login; ok "byobu turned off: neither" eval '! shows PROJECTS && ! tmux has-session 2>/dev/null'; tty_ kill-server
+login disabled; ok "byobu turned off: neither" eval '! shows PROJECTS && ! tmux has-session 2>/dev/null'; tty_ kill-server
