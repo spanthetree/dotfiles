@@ -22,15 +22,31 @@ Herdr's own bar is one row of plain text, so `kit.py launch` draws two rows itse
 
 ## The app
 
-The Herdr app is a separate program from the `herdr` in the terminal, with its own settings. The installer installs it on Windows (from WSL) and on a Linux desktop, with Herdr's own installer. It also adds a layout named "dotfiles": SynthWave '84 colours, 8 px between panes, and Spaces and Agents as cards of their own beside the terminal.
+The Herdr app is a separate program from the `herdr` in the terminal, with its own settings. The installer installs it on Windows (from WSL) and on a Linux desktop, with Herdr's own installer. It also adds a layout named "dotfiles": SynthWave '84 colours, 8 px between panes, and Spaces, [Projects](#the-projects-card) and Agents as cards of their own beside the terminal.
 
 Pick the layout once: press `Ctrl-Shift-L` in the app until it shows.
 
 - **Per machine:** the app's `settings.json` (zoom, sounds, WSL distro) isn't touched. Usage telemetry is on by default: Settings > Privacy.
-- **Changing the layout:** edit it in `linux/herdr-app/` and re-run the installer. It replaces the app's copy, and keeps an edited one in `~/.dotfiles-backup`. The layout started as a copy of Herdr 0.1.21's own `main`, so later changes to `main` don't reach it.
+- **Changing the layout:** edit it in `linux/herdr-app/` and re-run the installer. It replaces the app's copy, and keeps an edited one in `~/.dotfiles-backup`. The theme and the Projects card's mod are copied the same way. The layout started as a copy of Herdr 0.1.21's own `main`, so later changes to `main` don't reach it.
 - **Updates:** the app updates itself.
 - **Needs:** 64-bit x86 on Windows; a working Vulkan driver on Linux.
-- **Uninstall:** `--uninstall` removes the app if this installer installed it, and the layout and theme. `herdr-core` stays, as terminals run in it: close them, then delete `~/.local/bin/herdr-core` and `~/.local/bin/hc`, or `%LOCALAPPDATA%\Programs\herdr-core` on Windows.
+- **Uninstall:** `--uninstall` removes the app if this installer installed it, and the layout, theme and mod. `herdr-core` stays, as terminals run in it: close them, then delete `~/.local/bin/herdr-core` and `~/.local/bin/hc`, or `%LOCALAPPDATA%\Programs\herdr-core` on Windows.
+
+### The Projects card
+
+Every project with a running `claude-rc@<folder>` user service (Claude Code's Remote Control, `claude remote-control`, kept running by systemd; this repo doesn't set those up), with its Claude sessions underneath. It reads them every 10 seconds while the window is visible. Without such services it says so and stays empty.
+
+| On | Does |
+|---|---|
+| a project | fold or unfold its sessions |
+| `+` on a project | new session: `claude --remote-control` in a new tab there |
+| a session | show its terminal if it runs in Herdr, otherwise open it on claude.ai |
+| the terminal button, on an idle session started remotely | continue in Herdr: copies `/herdr-teleport` and opens the session on claude.ai, where you paste it. Needs that skill, from [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) |
+| the arrow button | open on claude.ai |
+
+- **Marks:** a spinner is working, "Needs you" is waiting for an answer, a ring is idle.
+- **Needs:** `python3`, `claude` and systemd user services, in WSL when the app is on Windows.
+- **Not shown:** closed sessions, and Codex. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) lists both.
 
 ## Compared with byobu
 
