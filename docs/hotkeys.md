@@ -10,17 +10,19 @@ The first section lists the keys this repo defines. After it are the main defaul
 
 ### Byobu (`linux/byobu/profile.tmux`)
 
-Browser-style tab keys. Byobu's own F-keys and Alt-arrows still work.
+Browser-style tab keys. Byobu's own F-keys still work; its Alt-arrows (previous / next tab and session) now move between panes.
 
 | Key | Does |
 |---|---|
-| `Ctrl-Shift-T` / `F8` | new tab in the same folder (Windows Terminal and kitty send `Ctrl-Shift-T` through; their own new tab is `Ctrl-T`) |
-| `Ctrl-Shift-N` | new session (a group of tabs), in the same folder (Windows Terminal and kitty; also byobu's `Ctrl-Shift-F2`) |
+| `Ctrl-Shift-T` / `F8` | new tab in the same folder (Windows Terminal and kitty send `Ctrl-Shift-T` through; their own new tab is `Ctrl-T`. Terminator can't: there it opens Terminator's own tab, so use `F8`) |
+| `Ctrl-Shift-N` | new session (a group of tabs), in the same folder (Windows Terminal and kitty; in Terminator use byobu's `Ctrl-Shift-F2`) |
 | `F2` | rename the tab (swapped with byobu's `F8`) |
 | `Ctrl-W` `Ctrl-W` | close tab; the second `Ctrl-W` or `y` confirms, any other key cancels (in vim: passed to vim) |
 | `Ctrl-PgUp` / `Ctrl-PgDn` | previous / next tab |
 | `Alt-1` … `Alt-8`, `Alt-9` | go to tab N; `Alt-9` goes to the last tab |
 | `Ctrl-Shift-PgUp` / `Ctrl-Shift-PgDn` | move the current tab left / right (`Ctrl-Alt-Left/Right` switch workspaces in GNOME and Hyprland) |
+| `Alt-Left/Right/Up/Down` | move to the pane in that direction; `Alt-Left` from the leftmost pane goes to the sidebar |
+| `Alt-S` | open and enter the sidebar, or hide it (below) |
 | `Alt-D` | tab popup for every session (below); `Alt-D` again closes it |
 | `Ctrl-S` | save tabs now (in vim, nano and Claude Code: passed to the app) |
 | `Ctrl-F7` | start / stop logging this pane to `~/logs/` |
@@ -38,6 +40,24 @@ In the `Alt-D` popup:
 | `Alt-M` | move the selected tab to another session, or to a new one (type a name) |
 | `Ctrl-W` `Ctrl-W` | close the selected tab |
 | `Esc` / `Alt-D` | close the popup |
+
+In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Codex sessions and subagents, then byobu's sessions and tabs). Every new terminal has it, and it opens by itself in those at least 110 columns wide. To start byobu without it on one machine: `touch ~/.config/byobu/no-sidebar`. Keys:
+
+| Key | Does |
+|---|---|
+| `Up` / `Down`, `j` / `k`, `g` / `G`, `PgUp` / `PgDn` | move |
+| `Alt-Up` / `Alt-Down` | to Projects / to Spaces |
+| `Alt-Right` / `Esc` | back to the terminal |
+| `Space`, `Left` / `Right` | fold / unfold |
+| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; open somewhere else (Herdr, Happier, the web): say where; project: new session there; tab: go to it |
+| `n` / `c` / `F8` | new Claude session / new Codex session / plain new tab in the selected project |
+| `F2` | rename the selected tab or byobu session |
+| `Ctrl-W` `Ctrl-W` | close the selected tab, or the pane of the selected session |
+| `/` | search projects and sessions |
+| `a` | only sessions that need you, and back |
+| click, wheel | open or fold, move |
+
+A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
 
 ### zsh (`linux/zsh/zshrc`)
 
@@ -141,7 +161,7 @@ Not in COSMIC: Hyprland's restore menu (`Super-U`), directional resize (`Super-S
 
 Inside byobu, these keys reach byobu first, so apps in a tab never see them:
 - `Ctrl-Shift-T`, `Ctrl-Shift-N`, `F2`, `F8`, `Ctrl-W` (except in vim), `Ctrl-S` (except vim, nano, Claude Code)
-- `Alt-D` (zsh: delete word; use `Ctrl-Delete`), `Alt-1`…`Alt-9`, `Alt-Up/Down/Left/Right`, `Ctrl-PgUp/PgDn`, `Ctrl-Shift-PgUp/PgDn`
+- `Alt-D` (zsh: delete word; use `Ctrl-Delete`), `Alt-S` (zsh: spell-check the word), `Alt-1`…`Alt-9`, `Alt-Up/Down/Left/Right`, `Ctrl-PgUp/PgDn`, `Ctrl-Shift-PgUp/PgDn`
 - `F1`…`F9` and their Shift/Ctrl/Alt forms: vim's `F2` (NERDTree), `F8` (ctags) and `F9` only work outside byobu. Use `:NERDTreeToggle` inside it
 - `Shift-arrows`, `Alt-Shift-arrows` (pane moves and resizes)
 - `F12`: byobu's prefix (`Ctrl-A` is left to apps: zsh start of line)
@@ -176,9 +196,7 @@ Byobu runs tmux with the prefix `F12` (this repo; byobu's "emacs mode", so `Ctrl
 | `Alt-F9` | type in every pane of the tab at once (toggle) |
 | `Shift-F9` / `Ctrl-F9` | run a command in every pane / every tab |
 | `Ctrl-Shift-F2` / `Ctrl-Shift-N` | new session |
-| `Alt-Up` / `Alt-Down` | previous / next session |
 | `Ctrl-F8` | rename session |
-| `Alt-Left` / `Alt-Right` | previous / next tab |
 | `Alt-PgUp` / `Alt-PgDn` | scroll back / forward (enters copy mode) |
 | `Shift-F7` | save the scrollback to a file and open it |
 | `Shift-F5` | cycle the status bar's colors |

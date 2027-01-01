@@ -15,6 +15,10 @@ set -g allow-rename off
 setw -g monitor-activity on
 set -g visual-activity off
 set -g set-clipboard on
+# Terminator and other VTE terminals ignore that (OSC 52): on a Linux desktop, copy through X too
+if '! grep -qi microsoft /proc/version' {
+  set -s copy-command 'if [ -n "$DISPLAY" ] && command -v xclip >/dev/null; then xclip -sel c >/dev/null 2>&1; else cat >/dev/null; fi'
+}
 set -g escape-time 10
 # Byobu attaches each new terminal as a grouped session; give each one its own window
 set-hook -g session-created 'if -F "#{session_grouped}" "new-window"'
@@ -75,7 +79,7 @@ bind -n MouseDown1Status {
   if -F '#{==:#{mouse_status_range},close}' { confirm-before -p 'Close pane? (y/n)' kill-pane } } } } } }
 }
 
-# Browser-style tab keys (byobu's F-keys and Alt-arrows still work).
+# Browser-style tab keys (byobu's F-keys still work).
 # Ctrl-Shift-T: new tab (Windows Terminal sends it as ESC[116;6u; Ctrl-T is WT's own new tab).
 # In vim, Ctrl-W passes through to vim; elsewhere it asks before closing.
 set -g @in-vim '#{m/r:^(n?vim?|vimdiff|view)$,#{pane_current_command}}'
@@ -114,6 +118,12 @@ bind -n M-6 select-window -t :6
 bind -n M-7 select-window -t :7
 bind -n M-8 select-window -t :8
 bind -n M-9 select-window -t :$
+# Alt-arrows move between panes, and stop at the edges; byobu's defaults for them (previous/next tab and session) are on
+# Ctrl-PgUp/PgDn and Alt-d. Left of the leftmost pane is the sidebar, in a terminal that has it (bin/sidebar.py)
+bind -n M-Left if -F '#{pane_at_left}' { run-shell -b '$HOME/.config/byobu/bin/sidebar.py left #{client_pid}' } { select-pane -L }
+bind -n M-Right if -F '#{pane_at_right}' '' { select-pane -R }
+bind -n M-Up if -F '#{pane_at_top}' '' { select-pane -U }
+bind -n M-Down if -F '#{pane_at_bottom}' '' { select-pane -D }
 # Alt-d: find tabs in every session by name, folder or pane text; also new/rename/move/close them (bin/tab-search)
 bind -n M-d display-popup -E -w 90% -h 80% -b rounded -S 'fg=#b893ce' -T '#[fg=#ff7edb,bold] tabs ' '$HOME/.config/byobu/bin/tab-search'
 # Ctrl-F7: toggle logging this pane to ~/logs (F7 is scrollback, Shift-F7 saves it)

@@ -1,0 +1,18 @@
+# Local plugin: numbers and names the tabs, and the Ctrl-W prompt. `herdr plugin link ~/.config/herdr/plugin`
+id = "dotfiles.byobu"
+name = "Byobu-like tabs"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Tab names from the running program, activity marks, close prompt"
+platforms = ["linux"]
+
+[[startup]]
+command = ["sh", "-c", "exec ~/.config/herdr/kit.py labels"]
+
+[[panes]]
+id = "close"
+title = "Close"
+placement = "popup"
+width = 30
+height = 3
+command = ["sh", "-c", "exec ~/.config/herdr/kit.py confirm"]

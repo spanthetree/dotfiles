@@ -232,7 +232,6 @@ retire_old_setup() {
   done
   # Old pathogen vim repo; vim-plug manages ~/.vim/plugged now
   if [[ -d $HOME/.vim/bundle && -d $HOME/.vim/.git ]]; then backup "$HOME/.vim"; fi
-  retire_terminator
   retire_split
   return 0
 }
@@ -248,17 +247,6 @@ retire_split() {
   local f
   for f in "${SPLIT_LINKS[@]}"; do unlink_ours "$HOME/$f"; done
 }
-# Terminator support was dropped (kitty and Windows Terminal remain): its config link into this repo would dangle.
-# Remove it and put back the config it replaced, if there was one.
-retire_terminator() {
-  local t="$HOME/.config/terminator/config"
-  ours "$t" || return 0
-  command rm -f "$t"
-  restore .config/terminator/config
-  rmdir "$HOME/.config/terminator" 2>/dev/null || true
-  log "Terminator: config link removed (no longer part of these dotfiles)"
-}
-
 # repo path, then where it is linked under $HOME
 LINKS=(
   linux/zsh/zshrc                     .zshrc
@@ -274,12 +262,16 @@ LINKS=(
   linux/byobu/keybindings.tmux        .config/byobu/keybindings.tmux
   linux/byobu/backend                 .config/byobu/backend
   linux/byobu/bin                     .config/byobu/bin
+  linux/herdr/config.toml             .config/herdr/config.toml
+  linux/herdr/kit.py                  .config/herdr/kit.py
+  linux/herdr/plugin                  .config/herdr/plugin
   linux/vim/vimrc                     .vimrc
   linux/trippy/trippy.toml            .config/trippy/trippy.toml
   linux/termscp/theme.toml            .config/termscp/theme.toml
   linux/tealdeer/config.toml          .config/tealdeer/config.toml
   linux/kitty/dotfiles.conf           .config/kitty/dotfiles.conf
   linux/kitty/theme.conf              .config/kitty/theme.conf
+  linux/terminator/config             .config/terminator/config
   linux/hypr/dotfiles.lua             .config/hypr/dotfiles.lua
   linux/hypr/windows.sh               .config/hypr/dotfiles-windows.sh
   linux/desktop/record.sh             .config/hypr/dotfiles-record.sh
@@ -309,6 +301,7 @@ unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
 link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (nothing: it does). Also used by --check
   local d=$1
   if [[ $d == .config/kitty/* ]] && ! have kitty; then echo kitty  # kitty: packages.yaml, on a desktop
+  elif [[ $d == .config/terminator/* ]] && ! have terminator; then echo terminator  # not installed by this repo
   elif [[ $d == .config/hypr/* || ($d == .config/systemd/user/*.service.d/* && $d != .config/systemd/user/happier-*) ]] && ! have Hyprland; then echo hyprland
   elif [[ $d == .config/hyprshell/* && ! -x $HOME/.local/bin/hyprshell ]]; then echo hyprshell  # built only on GTK 4.18+
   elif [[ $d == .config/wayle/* && ! -x $HOME/.local/bin/wayle ]]; then echo wayle  # packages.yaml, under Hyprland
@@ -370,6 +363,30 @@ patch_windows_terminal() {
   mkdir -p "$BACKUP"
   cp "$settings" "$BACKUP/windows-terminal-settings.json"
   python3 -I "$DOT/windows/terminal/merge.py" "$settings" "$DOT/windows/terminal/settings.patch.json" "${WSL_DISTRO_NAME:-}"
+}
+
+# The Herdr app (on Windows under WSL): a layout named "dotfiles" and its theme, both ours by name. Copied: Windows apps
+# can't follow WSL's links, and the app writes to its layouts. Which layout is shown stays the user's choice.
+herdr_app_dir() {  # its settings folder; fails where the app isn't installed
+  local home=$HOME app=$HOME/.local/bin/herdr-app
+  if is_wsl; then
+    have cmd.exe || return 1
+    home=$(wslpath "$(win_env USERPROFILE)") app=$(wslpath "$(win_env LOCALAPPDATA)")/Programs/herdr-app
+  fi
+  [[ -e $app || -d $home/.config/herdr-app/layouts ]] && printf '%s/.config/herdr-app' "$home"
+}
+configure_herdr_app() {
+  local dir f src dest changed='' mod=mods/claude-rc; dir=$(herdr_app_dir) || return 0
+  # What a file needs goes before it: the layout names the theme and the mod, and without mod.json the app docks main.js
+  for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json; do
+    src=$DOT/linux/herdr-app/$f dest=$dir/$f
+    [[ $f == */* ]] || dest=$dir/${f%.json}s/dotfiles.json
+    cmp -s "$src" "$dest" && continue
+    if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-${f##*/}"; fi  # the app can edit it
+    mkdir -p "${dest%/*}"; cp "$src" "$dest"; changed=1
+  done
+  [[ -n $changed ]] && log "Herdr app: layout \"dotfiles\", its theme and mod copied; Ctrl-Shift-L in the app switches layouts"
+  return 0
 }
 
 # WSL2 mirrored networking: WSL shares Windows' interfaces, so nmap/tcpdump see the real LAN. hostAddressLoopback:
@@ -1335,11 +1352,10 @@ uninstall_configs() {
   done
   command rm -rf "$HOME/.antidote" "$HOME/.zsh_plugins.zsh" "$HOME/.tmux/plugins/tmux-resurrect" \
     "$HOME/.tmux/plugins/tmux-continuum" "$HOME/.vim/plugged" "$HOME/.vim/autoload/plug.vim"
-  rmdir "$HOME/.vim/autoload" "$HOME/.vim" "$HOME/.tmux/plugins" "$HOME/.tmux" "$HOME/.config/byobu" "$HOME/.config/terminator" 2>/dev/null || true
+  rmdir "$HOME/.vim/autoload" "$HOME/.vim" "$HOME/.tmux/plugins" "$HOME/.tmux" "$HOME/.config/byobu" "$HOME/.config/herdr" "$HOME/.config/terminator" 2>/dev/null || true
   log "removed plugins (antidote, tmux-resurrect, tmux-continuum, vim-plug)"
   # what the links and the old-setup cleanup moved aside
   for ((i = 1; i < ${#LINKS[@]}; i += 2)); do restore "${LINKS[i]}"; done
-  retire_terminator
   for i in .zlogin .zlogout .zpreztorc .vim; do restore "$i"; done
 }
 
@@ -1374,6 +1390,11 @@ uninstall_system() {
     if [[ -z ${argv//[[:space:]\{\}]/} ]]; then command rm -f "$VSCODE_ARGV"  # only our key: we created it
     else printf '%s\n' "$argv" >| "$VSCODE_ARGV"; fi
     log "VS Code: password-store removed from argv.json"
+  fi
+  local app
+  if app=$(herdr_app_dir) && [[ -f $app/layouts/dotfiles.json || -f $app/themes/dotfiles.json || -d $app/mods/claude-rc ]]; then
+    command rm -rf "$app/layouts/dotfiles.json" "$app/themes/dotfiles.json" "$app/mods/claude-rc"
+    log "Herdr app: layout, theme and mod removed"
   fi
   is_wsl && have cmd.exe || return 0
   local appdata profile settings f b
@@ -1504,6 +1525,7 @@ section plugins
 bootstrap_plugins
 section system
 patch_windows_terminal
+configure_herdr_app
 configure_wsl
 configure_git
 configure_ghq

@@ -1,0 +1,141 @@
+# Herdr, set up to feel like linux/byobu (see docs/herdr.md). Linked to ~/.config/herdr/config.toml.
+# kit.py beside it does what settings can't; the tab names and the Ctrl-W prompt come from plugin/.
+# Reload after an edit: F5. Check it: herdr config check
+onboarding = false
+
+[update]
+version_check = false
+manifest_check = false
+
+[terminal]
+new_cwd = "follow"
+
+[advanced]
+# In bytes, not lines: 20000 lines (byobu's history-limit) of a 150-column pane
+scrollback_limit_bytes = 28000000
+
+# SynthWave '84, on the terminal's own background. Tabs: accent = the current one, overlay1 = the others
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "reset"
+surface_dim = "#111018"
+surface0 = "#1d1928"
+surface1 = "#34294f"
+selection_bg = "#34294f"
+overlay0 = "#a99bbd"
+overlay1 = "#b893ce"
+text = "#f4eaff"
+subtext0 = "#a99bbd"
+accent = "#ff7edb"
+mauve = "#b893ce"
+green = "#72f1b8"
+yellow = "#fede5d"
+red = "#fe4450"
+blue = "#36f9f6"
+teal = "#36f9f6"
+peach = "#fede5d"
+
+[ui]
+tab_bar_position = "bottom"
+prompt_new_tab_name = false
+sidebar_start_collapsed = true
+sidebar_collapsed_mode = "hidden"
+window_title = "{workspace}: {tab}"
+# The status and the key hints are two rows of our own below: kit.py launch
+
+[ui.toast]
+delivery = "herdr"
+
+[keys]
+prefix = "f12"
+# ctrl+alt+shift+f5..f8 stand for Ctrl-PgUp/PgDn and Ctrl-Shift-PgUp/PgDn, which Herdr can't bind: kit.py launch
+# turns those into these. It also turns Alt-9 into "last tab", and uses ctrl+alt+1..9 to jump for Alt-D.
+# ctrl+alt+shift+f9 is a click on "close". Alt-PgUp/PgDn become F7 and the page key
+new_tab = ["ctrl+shift+t", "f8", "prefix+c"]
+rename_tab = ["f2", "prefix+comma"]
+previous_tab = ["ctrl+alt+shift+f5", "f3", "alt+left", "prefix+p"]
+next_tab = ["ctrl+alt+shift+f6", "f4", "alt+right", "prefix+n"]
+move_tab_previous = ["ctrl+alt+shift+f7", "ctrl+shift+f3"]
+move_tab_next = ["ctrl+alt+shift+f8", "ctrl+shift+f4"]
+switch_tab = "alt+1..9"
+switch_workspace = "ctrl+alt+1..9"
+new_workspace = ["ctrl+shift+n", "ctrl+shift+f2"]
+rename_workspace = ["ctrl+f8", "prefix+shift+w"]
+previous_workspace = "alt+up"
+next_workspace = "alt+down"
+split_vertical = ["ctrl+f2", "prefix+percent"]
+split_horizontal = ["shift+f2", "prefix+double_quote"]
+cycle_pane_previous = "shift+f3"
+cycle_pane_next = ["shift+f4", "prefix+tab"]
+focus_pane_left = ["shift+left", "prefix+h"]
+focus_pane_down = ["shift+down", "prefix+j"]
+focus_pane_up = ["shift+up", "prefix+k"]
+focus_pane_right = ["shift+right", "prefix+l"]
+resize_pane_left = "alt+shift+left"
+resize_pane_down = "alt+shift+down"
+resize_pane_up = "alt+shift+up"
+resize_pane_right = "alt+shift+right"
+close_pane = "ctrl+f6"
+zoom = ["shift+f11", "prefix+z"]
+reload_config = ["f5", "prefix+shift+r"]
+detach = ["f6", "prefix+d"]
+copy_mode = ["f7", "prefix+["]
+edit_scrollback = ["shift+f7", "prefix+e"]
+
+[[keys.command]]
+key = "ctrl+w"
+type = "shell"
+command = "exec ~/.config/herdr/kit.py close"
+description = "close the tab, or Ctrl-W in vim"
+
+[[keys.command]]
+key = ["ctrl+alt+shift+f9", "prefix+x"]
+type = "shell"
+command = "exec ~/.config/herdr/kit.py close click"
+description = "close the tab"
+
+[[keys.command]]
+key = ["ctrl+f3", "prefix+{"]
+type = "shell"
+command = "exec ~/.config/herdr/kit.py swap -1"
+description = "swap with the previous pane"
+
+[[keys.command]]
+key = ["ctrl+f4", "prefix+}"]
+type = "shell"
+command = "exec ~/.config/herdr/kit.py swap 1"
+description = "swap with the next pane"
+
+[[keys.command]]
+key = ["alt+f11", "prefix+!"]
+type = "shell"
+command = "exec ~/.config/herdr/kit.py breakout"
+description = "pane to its own tab"
+
+[[keys.command]]
+key = "ctrl+s"
+type = "shell"
+command = "exec ~/.config/herdr/kit.py save"
+description = "tabs are saved by themselves; Ctrl-S in vim, nano, claude"
+
+[[keys.command]]
+key = "alt+d"
+type = "popup"
+command = "exec ~/.config/herdr/kit.py tabs"
+width = "90%"
+height = "80%"
+description = "find tabs"
+
+[[keys.command]]
+key = "ctrl+f7"
+type = "shell"
+command = "exec ~/.config/herdr/kit.py log"
+description = "log this pane to ~/logs"
+
+[[keys.command]]
+key = "prefix+shift+f"
+type = "popup"
+command = "exec ~/.config/herdr/kit.py hints"
+width = "70%"
+height = "60%"
+description = "copy a URL, path, IP or hash"

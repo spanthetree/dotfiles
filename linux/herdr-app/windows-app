@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# windows-app install|installed|uninstall: the Herdr app on Windows, from WSL (packages.yaml). It isn't in winget, so
+# with Herdr's own installer: per user, no admin; the app then updates itself. herdr-core stays on uninstall, as with
+# Herdr's own: terminals run in it.
+set -euo pipefail
+cd /mnt/c  # Windows programs complain about a WSL folder
+appdata=$(cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+dir=$(wslpath "$appdata")/Programs/herdr-app
+ps() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass "$@" </dev/null; }
+case ${1:-} in
+  installed) [[ -e $dir/herdr-app.exe || $(uname -m) != x86_64 ]] ;;  # x64 only: nothing to install elsewhere
+  install)
+    ps -Command 'irm https://releases.herdr.dev/app/install.ps1 -ErrorAction Stop | iex'
+    [[ -e $dir/herdr-app.exe ]] ;;
+  uninstall)
+    [[ -e $dir ]] || exit 0
+    # apps up to 0.1.21 came without their uninstaller: the same script, from Herdr's repo
+    if [[ ! -e $dir/uninstall.ps1 ]]; then
+      curl -fsSL https://raw.githubusercontent.com/herdrdev/herdr-app/68723d07aba8ce0413e67e716d6a81e73c5e4e39/distribution/uninstall.ps1 -o "$dir/uninstall.ps1"
+    fi
+    ps -File "$appdata\\Programs\\herdr-app\\uninstall.ps1" -Quiet ;;
+  *) sed -n '2,4s/^# //p' "$0" >&2; exit 2 ;;
+esac
