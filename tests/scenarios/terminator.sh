@@ -50,8 +50,16 @@ tmux send-keys 'clear; echo copied-in-byobu' Enter; sleep 1
 tmux copy-mode; tmux send-keys -X cursor-up; tmux send-keys -X select-line; tmux send-keys -X copy-pipe-and-cancel
 want "clipboard" eval 'timeout 2 xclip -o -sel c 2>/dev/null | grep -q .'
 
-step "uninstall"
+step "a re-run reloads the running byobu, and keeps its tabs"
+tmux list-windows -aF '#S #I #W #{pane_pid}' >/tmp/tabs
 cd /d || exit 1
+tmux unbind -n M-Left
+run
+ok "the key is back" eval 'tmux list-keys -T root | grep -q "M-Left .*sidebar.py left"'
+sleep 3
+ok "same tabs" eval 'tmux list-windows -aF "#S #I #W #{pane_pid}" | diff /tmp/tabs -'
+
+step "uninstall"
 pkill terminator || true
 ./install.cmd --uninstall --yes --no-fx </dev/null
 no "config link gone" test -L ~/.config/terminator/config

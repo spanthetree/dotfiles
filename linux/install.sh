@@ -110,6 +110,12 @@ fix_tmux_env() {
   ((changed)) && log "byobu: new tabs no longer get pyenv/rbenv/old Go settings (open shells: exec zsh -l)"
   return 0
 }
+# A running byobu keeps its old keys and look until its config is read again: do what F5 does
+reload_byobu() {
+  have tmux && tmux show-environment -g BYOBU_CONFIG_DIR >/dev/null 2>&1 || return 0
+  tmux source-file /usr/share/byobu/profiles/tmuxrc >/dev/null 2>&1 || true  # fails on an optional file that is missing
+  log "byobu: reloaded in the running sessions"
+}
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
 fix_hypr_signature  # before anything runs hyprpm or hyprctl
@@ -1523,6 +1529,7 @@ retire_old_setup
 link_configs
 section plugins
 bootstrap_plugins
+reload_byobu  # after the configs and tmux's plugins
 section system
 patch_windows_terminal
 configure_herdr_app
