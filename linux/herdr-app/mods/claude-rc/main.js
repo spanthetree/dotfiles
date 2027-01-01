@@ -1,4 +1,4 @@
-// Every project with Claude Remote Control, here and on each connected machine, with its sessions underneath.
+// Projects with Claude Remote Control or live Codex threads, here and on each connected machine.
 // The data comes from sessions.py, which runs in WSL when the app is on Windows, and is sent to other machines.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -47,11 +47,10 @@ export default class ClaudeRc extends View {
     });
   }
 
-  newSession(project) {
-    const argv = ["claude", "--remote-control"];
+  openTab(project, argv, folder = project.folder) {
     const space = spaces().find(s => (s.machine || null) === project.machine && s.folder === project.folder);
-    if (space) run("tab.new", { space: space.id, folder: project.folder, argv });
-    else run("space.new", { name: project.name, folder: project.folder, argv, machine: project.machine ?? "" });
+    if (space) run("tab.new", { space: space.id, folder, argv });
+    else run("space.new", { name: project.name, folder, argv, machine: project.machine ?? "" });
   }
 
   // Only the session itself can archive its Remote Control side. Resuming it here while that
@@ -95,17 +94,21 @@ export default class ClaudeRc extends View {
     return slot.child(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim));
   }
 
-  session(t, s, inset) {
+  session(t, s, inset, p) {
     const id = `rc-session-${s.key}`;
     const over = this.hovered === id;
-    const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : null;
-    const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : "In another terminal";
+    const resume = s.codex && s.shared && !s.terminal
+      ? () => this.openTab(p, ["codex", "resume", "--remote", "unix://", s.id], s.cwd) : null;
+    const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : resume;
+    const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : resume ? "Continue in Herdr" : "In another terminal";
     return h_flex().id(id).h(28).pl(26 + inset).pr(8).gap(4).rounded(7).flex_none().items_center()
       .hover(el => el.bg(t.hover)).on_hover(this.hover(id))
       .tooltip([s.title, s.waiting, where].filter(Boolean).join(" · "))
       .when(Boolean(go), el => el.cursor_pointer().on_click((_e, cx) => go(cx)))
       .child(div().flex_1().min_w(0).truncate().text_color(s.blank ? t.dim : s.status === "idle" ? t.muted : t.foreground)
         .child(s.blank ? "Ready, nothing said yet" : s.title))
+      .when(over && Boolean(resume), el => el.child(
+        this.button(t, `${id}-continue`, "terminal", "Continue in Herdr", resume)))
       .when(over && s.remote && !s.blank && s.status === "idle" && Boolean(s.url), el => el.child(
         this.button(t, `${id}-continue`, "terminal", "Continue in Herdr", cx => this.continueInHerdr(s, cx))))
       .when(over && Boolean(s.url), el => el.child(
@@ -125,11 +128,13 @@ export default class ClaudeRc extends View {
         .on_click((_e, cx) => this.setOpen([p.key], !open, cx))
         .child(icon(`chevron-${open ? "down" : "right"}`, 12).text_color(t.dim))
         .child(div().flex_1().min_w(0).truncate().text_color(real.length ? t.foreground : t.muted).child(p.name))
+        .when(this.hovered === id, el => el.child(
+          this.button(t, `${id}-codex`, "terminal", "New Codex session", () => this.openTab(p, ["codex"]))))
         .child(this.hovered === id
-          ? this.button(t, `${id}-new`, "plus", "New session", () => this.newSession(p))
+          ? this.button(t, `${id}-new`, "plus", "New Claude session", () => this.openTab(p, ["claude", "--remote-control"]))
           : div().flex_none().text_size(11.5).text_color(needs && !open ? t.blocked : t.dim)
             .child(needs && !open ? "Needs you" : count)),
-      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s, inset))
+      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s, inset, p))
         : [h_flex().h(28).pl(26 + inset).flex_none().items_center().text_color(t.dim).child("No sessions")]),
     ];
   }
@@ -140,7 +145,7 @@ export default class ClaudeRc extends View {
     const has = p => p.sessions.some(s => !s.blank);
     const list = offline ? [] : [...(projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
     const note = offline ? "Not connected" : error ? `Can't read the sessions: ${error}`
-      : !projects ? "Loading" : list.length ? null : "No Remote Control sessions";
+      : !projects ? "Loading" : list.length ? null : "No sessions";
     const key = machineKey(name);
     const inset = titled ? 18 : 0; // under the machine's name
     const open = !titled || (this.open[key] ?? true);
