@@ -44,7 +44,7 @@ Under WSL it also:
 - on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking). Then tools with their own certificate list (uv, Node, the AWS CLI, pip) are pointed at the system's, by `linux/tls-env.sh` from zsh
 
 On a Linux desktop (not WSL) it also:
-- installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Departure Mono Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
+- installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Terminess Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
 - where Terminator is already installed, links this repo's config for it (`linux/terminator`); your own config is moved to the backup folder and comes back with `--uninstall`
 - installs the Herdr app with the same layout as on Windows (see [herdr](herdr.md#the-app))
 - installs the Happier desktop app (x86_64), beside the `happier` command every machine gets. `happier setup` signs in and starts its daemon
