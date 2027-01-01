@@ -1,5 +1,5 @@
 # shellcheck shell=bash  # sourced by tests/lib.sh
-# Happier's desktop app (packages.yaml), the real one
+# Happier's desktop app (packages.yaml), the real one. On Windows: happier-windows.sh
 sed -i "/^def is_wsl/,/^$/c def is_wsl(): return False\n" linux/packages.py   # a container shares /proc/version with its host
 pick happier-app
 

@@ -750,10 +750,10 @@ linux:
   # links a PATH setting for its daemon where `happier` exists. Its own installer checks the release's signature;
   # NO_PATH_UPDATE: it would add PATH lines to ~/.zshrc and ~/.zprofile, links into this repo. No daemon and no sign-in:
   # `happier setup` does both, per machine. No update here (it downloads 120 MB each time): `happier self update`.
-  # The uninstall takes its daemon service too, and keeps the sign-in and settings in ~/.happier
+  # --retry-all-errors: a flaky DNS lookup too. The uninstall takes its daemon service too, and keeps the sign-in and settings in ~/.happier
   - name: happier
-    script: set -o pipefail; curl -fsSL https://happier.dev/install | HAPPIER_NO_PATH_UPDATE=1 HAPPIER_NONINTERACTIVE=1 HAPPIER_WITH_DAEMON=0 bash
-    uninstall: set -o pipefail; curl -fsSL https://happier.dev/install | HAPPIER_NONINTERACTIVE=1 bash -s -- --uninstall
+    script: set -o pipefail; curl --retry 3 --retry-all-errors -fsSL https://happier.dev/install | HAPPIER_NO_PATH_UPDATE=1 HAPPIER_NONINTERACTIVE=1 HAPPIER_WITH_DAEMON=0 bash
+    uninstall: set -o pipefail; curl --retry 3 --retry-all-errors -fsSL https://happier.dev/install | HAPPIER_NONINTERACTIVE=1 bash -s -- --uninstall
 
   - name: happier-app          # its desktop app: the .deb from the release (x86_64 only). The apt package is `happier`
     when: desktop
@@ -762,16 +762,22 @@ linux:
       set -eo pipefail
       [ "$(dpkg --print-architecture)" = amd64 ] || exit 0
       url=https://github.com/happier-dev/happier/releases/download
-      v=$(curl -fsSL "$url/ui-desktop-stable/latest.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')
+      v=$(curl --retry 3 --retry-all-errors -fsSL "$url/ui-desktop-stable/latest.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')
       [ "$(dpkg-query -W -f='${Version}' happier 2>/dev/null)" = "$v" ] && exit 0
       tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; chmod 755 "$tmp"; cd "$tmp"   # apt's _apt user reads the .deb
       deb=happier-ui-desktop-linux-x86_64-v$v.deb
-      curl -fsSLO "$url/ui-desktop-v$v/$deb" -O "$url/ui-desktop-v$v/$deb.sha256"
+      curl --retry 3 --retry-all-errors -fsSLO "$url/ui-desktop-v$v/$deb" -O "$url/ui-desktop-v$v/$deb.sha256"
       sha256sum -c --quiet "$deb.sha256"
       sudo apt-get install -y -qq "./$deb"
       "$DOT/linux/apt-deps" own happier
     update: *happier-app
     uninstall: '"$DOT/linux/apt-deps" remove happier'
+
+  - name: happier-app-windows  # the same app on Windows; here, not under `windows:`, as it isn't in winget
+    when: wsl
+    skip_if: '! command -v powershell.exe || "$DOT/linux/happier-windows-app" installed'
+    script: '"$DOT/linux/happier-windows-app" install'
+    uninstall: '"$DOT/linux/happier-windows-app" uninstall'
 
   - name: agents-dotfiles      # https://github.com/spanthetree/agents-dotfiles: rules, skills, MCP, plugins for all three
     skip_if: '"$DOT/linux/repo-setup" installed spanthetree/agents-dotfiles'

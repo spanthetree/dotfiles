@@ -66,3 +66,11 @@ jobs:
           app=linux/herdr-app/windows-app
           ! $app installed; $app install; $app installed; $app uninstall; ! $app installed || exit 1
           [[ ! -e $(cygpath "$LOCALAPPDATA")/Programs/herdr-app ]]
+      - name: the Happier app, installed and uninstalled (linux/happier-windows-app, the same way)
+        shell: bash
+        env: {MSYS_NO_PATHCONV: 1}
+        run: |
+          mkdir -p /mnt/c ~/bin; printf '#!/bin/sh\ncygpath -m "$1"\n' > ~/bin/wslpath; export PATH=~/bin:$PATH
+          app=linux/happier-windows-app
+          ! $app installed; $app install; $app installed; $app uninstall; ! $app installed || exit 1
+          [[ ! -e $(cygpath "$LOCALAPPDATA")/Happier ]]

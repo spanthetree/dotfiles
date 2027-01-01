@@ -169,7 +169,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | Claude Code | AI coding CLI | https://github.com/anthropics/claude-code |
 | Codex | AI coding CLI | https://github.com/openai/codex |
 | OpenCode | AI coding CLI (and desktop app on Windows) | https://opencode.ai |
-| Happier | Claude Code, Codex and OpenCode sessions from the desktop, phone and browser: CLI, and desktop app on a Linux desktop (x86_64) | https://happier.dev |
+| Happier | Claude Code, Codex and OpenCode sessions from the desktop, phone and browser: CLI, and desktop app on Windows and a Linux desktop (x86_64) | https://happier.dev |
 | Claude Desktop | desktop app (Windows) | https://claude.ai/download |
 
 ## Linux desktop
