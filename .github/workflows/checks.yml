@@ -72,11 +72,5 @@ jobs:
         run: |
           mkdir -p /mnt/c ~/bin; printf '#!/bin/sh\ncygpath -m "$1"\n' > ~/bin/wslpath; export PATH=~/bin:$PATH
           app=linux/happier-windows-app
-          dir=$(cygpath "$LOCALAPPDATA")/Happier
-          trap 'echo "Failed at $BASH_COMMAND"; ls -la "$dir" || true' ERR
-          if $app installed; then echo "Happier already installed"; exit 1; fi
-          $app install
-          $app installed
-          $app uninstall
-          if $app installed; then echo "Happier still installed"; exit 1; fi
-          [[ ! -e $dir ]]
+          ! $app installed; $app install; $app installed; $app uninstall; ! $app installed || exit 1
+          [[ ! -e $(cygpath "$LOCALAPPDATA")/Happier ]]

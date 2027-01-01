@@ -26,11 +26,6 @@ case ${1:-} in
   uninstall)
     [[ -e $dir/uninstall.exe ]] || exit 0
     run 'Happier\uninstall.exe'
-    # The Windows uninstaller can hand cleanup to a process that outlives Start-Process.
-    for _ in {1..15}; do
-      [[ -e $dir/happier-desktop.exe ]] || exit 0
-      sleep 1
-    done
     [[ ! -e $dir/happier-desktop.exe ]] ;;
   *) sed -n '2,4s/^# //p' "$0" >&2; exit 2 ;;
 esac
