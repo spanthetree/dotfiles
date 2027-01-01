@@ -1,8 +1,11 @@
 #!/bin/sh
 # Restore saved tabs into byobu's startup session once per tmux server start.
 # Replaces continuum's auto-restore, which skips when Windows Terminal starts several byobu clients at once
-# (it takes their tmux clients for another server). Config reloads don't re-run it: only within 60s of start.
+# (it takes their tmux clients for another server). Config reloads (F5, the installer) don't re-run it: a second run
+# could close sessions opened since.
 [ $(( $(date +%s) - $(tmux display -p '#{start_time}') )) -lt 60 ] || exit 0
+[ -z "$(tmux show -gqv @tabs-restored)" ] || exit 0
+tmux set -g @tabs-restored 1
 for last in ~/.local/share/tmux/resurrect/last ~/.tmux/resurrect/last; do [ -e "$last" ] && break; done
 [ -e "$last" ] || exit 0
 sleep 2  # resurrect.tmux loads in the background; let it set its options first
