@@ -59,6 +59,17 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 
 A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
 
+### kitty (`linux/kitty/dotfiles.conf`)
+
+kitty's own tabs, outside byobu's. Its other default shortcuts are off.
+
+| Key | Does |
+|---|---|
+| `Ctrl-T` | new kitty tab |
+| `Ctrl-Shift-W` | close the kitty tab |
+| `Ctrl-Tab` / `Ctrl-Shift-Tab` | next / previous kitty tab |
+| `Ctrl-Shift-C` / `Ctrl-Shift-V` | copy / paste |
+
 ### zsh (`linux/zsh/zshrc`)
 
 | Key | Does |
