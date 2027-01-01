@@ -51,6 +51,17 @@ keys M-Left; want "left again: the sidebar" in_sidebar
 keys M-Right; want "right: byobu" in_byobu
 tmux kill-pane -a
 
+step "Ctrl-Shift-T and Ctrl-Shift-N, as kitty and Windows Terminal send them"
+raw $'\e[116;6u'; want "new tab" is '#{session_windows}' 2
+tmux kill-window; want "  closed" is '#{session_windows}' 1
+keys M-Left; want "in the sidebar" in_sidebar
+raw $'\e[116;6u'; want "new tab from there" is '#{session_windows}' 2
+want "  and focus is in it" in_byobu
+tmux kill-window
+first=$(tmux display -p '#{session_name}')
+raw $'\e[110;6u'; want "new session" eval '[[ $(tmux list-clients -F "#{session_name}") != "$first" ]]'
+new=$(tmux list-clients -F '#{session_name}'); tmux switch-client -t "=$first"; tmux kill-session -t "=$new"
+
 step "hide and show"
 keys M-s; want "Alt-S hides it when it is open" wide 142
 keys M-s; want "Alt-S shows it" wide 107

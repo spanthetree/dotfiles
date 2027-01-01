@@ -36,4 +36,8 @@ bind -n M-s {
 }
 # Alt-Right: from the sidebar back to byobu. byobu's Alt-Left at its left edge comes the other way (profile.tmux)
 bind -n M-Right if -F '#{==:#{pane_id},%0}' { send-keys M-Right } { select-pane -t %0 }
+# Ctrl-Shift-T and -N: tmux drops the Shift on its way to a program that hasn't asked for extended keys, and byobu's tmux
+# hasn't. So pass on what kitty and Windows Terminal send for them
+bind -n C-S-t select-pane -t %0 \; send-keys -t %0 -l "\e[116;6u"
+bind -n C-S-n select-pane -t %0 \; send-keys -t %0 -l "\e[110;6u"
 bind -n MouseDown1Pane select-pane -t = \; send-keys -M
