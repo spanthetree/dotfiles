@@ -46,6 +46,7 @@ On a Linux desktop (not WSL) it also:
 - installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Departure Mono Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
 - where Terminator is already installed, links this repo's config for it (`linux/terminator`); your own config is moved to the backup folder and comes back with `--uninstall`
 - installs the Herdr app with the same layout as on Windows (see [herdr](herdr.md#the-app))
+- installs the Happier desktop app (x86_64), beside the `happier` command every machine gets. `happier setup` signs in and starts its daemon
 - installs Beeper, unless software that could read its chats is found: then it asks first (see [packages](packages.md))
 - sets up Japanese input with `Ctrl-Space`: ibus + Mozc on GNOME (the input-source switch moves there from `Super-Space`), fcitx5 + Mozc under Hyprland and COSMIC
 - adds this repo's layer to Hyprland wherever Hyprland is installed (below), however it got there
