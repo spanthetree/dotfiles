@@ -169,6 +169,7 @@ vim plugins (all on GitHub): [ack.vim](https://github.com/mileszs/ack.vim), [vim
 | Claude Code | AI coding CLI | https://github.com/anthropics/claude-code |
 | Codex | AI coding CLI | https://github.com/openai/codex |
 | OpenCode | AI coding CLI (and desktop app on Windows) | https://opencode.ai |
+| Happier | Claude Code, Codex and OpenCode sessions from the desktop, phone and browser: CLI, and desktop app on Windows and a Linux desktop (x86_64) | https://happier.dev |
 | Claude Desktop | desktop app (Windows) | https://claude.ai/download |
 
 ## Linux desktop
@@ -178,7 +179,7 @@ Only on a Linux desktop (not WSL). Hyprland and COSMIC only with `install.cmd --
 | Software | What | Link |
 |---|---|---|
 | kitty | terminal | https://sw.kovidgoyal.net/kitty/ |
-| JetBrainsMono, FantasqueSansM, DepartureMono, Terminess Nerd Fonts | fonts with icons: kitty uses Departure Mono (retro-futuristic pixel); Terminess (Terminus) to switch to | https://www.nerdfonts.com |
+| JetBrainsMono, FantasqueSansM, DepartureMono, Terminess Nerd Fonts | fonts with icons: kitty uses Terminess (Terminus); Departure Mono (retro-futuristic pixel) to switch to | https://www.nerdfonts.com |
 | fcitx5 + Mozc, ibus + Mozc | Japanese input: Hyprland and COSMIC, GNOME | https://fcitx-im.org · https://github.com/google/mozc |
 | slurp, wf-recorder | screen recording: area picker, recorder (Hyprland) | https://github.com/emersion/slurp · https://github.com/ammen99/wf-recorder |
 | Spotify | music | https://www.spotify.com/download/linux/ |

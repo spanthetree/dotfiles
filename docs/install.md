@@ -38,14 +38,16 @@ Output: themed section headers, and a spinner with elapsed time on each step (`â
 Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first), and makes this distro the default profile, unless the default is a WSL profile already. Windows Terminal lists a new distro only once it has started after the distro was installed: on a first install, re-run `./install.cmd --no-packages` after opening it
 - installs the Herdr app on Windows, and copies its keys and a layout named "dotfiles" into it, with its theme and Projects card, and shows that layout (see [herdr](herdr.md#the-app))
+- installs the Happier desktop app on Windows, beside the `happier` command in WSL. Each signs in by itself
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Also `hostAddressLoopback=true`, so Windows reaches servers in WSL by the PC's own LAN address or name, not just `localhost`. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget, and starts PowerToys if it isn't running
 - on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking). Then tools with their own certificate list (uv, Node, the AWS CLI, pip) are pointed at the system's, by `linux/tls-env.sh` from zsh
 
 On a Linux desktop (not WSL) it also:
-- installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Departure Mono Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
+- installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Terminess Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
 - where Terminator is already installed, links this repo's config for it (`linux/terminator`); your own config is moved to the backup folder and comes back with `--uninstall`
 - installs the Herdr app with the same keys and layout as on Windows (see [herdr](herdr.md#the-app))
+- installs the Happier desktop app (x86_64), beside the `happier` command every machine gets. `happier setup` signs in and starts its daemon
 - installs Beeper, unless software that could read its chats is found: then it asks first (see [packages](packages.md))
 - sets up Japanese input with `Ctrl-Space`: ibus + Mozc on GNOME (the input-source switch moves there from `Super-Space`), fcitx5 + Mozc under Hyprland and COSMIC
 - adds this repo's layer to Hyprland wherever Hyprland is installed (below), however it got there
@@ -195,6 +197,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.suzieq/inventory.yml` | devices for SuzieQ to poll (`sq-poller -I ~/.suzieq/inventory.yml`) |
 | `~/.config/GeoIP.conf` | MaxMind account ID and license key for trippy's GeoIP data; written by the installer when you enter them |
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
+| `~/.config/byobu/sidebar-hosts` | ssh hosts whose Claude and Codex sessions the [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) lists too, one a line |
 | `~/.config/byobu/no-sidebar` | touch it to start byobu without its [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) |
 | `~/.config/herdr/autolaunch` | touch it to start Herdr instead (see [herdr](herdr.md)) |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |
