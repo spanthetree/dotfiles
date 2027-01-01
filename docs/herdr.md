@@ -33,7 +33,9 @@ The Herdr app is a separate program from the `herdr` in the terminal, with its o
 
 ### The Projects card
 
-Every project with Claude Code's Remote Control, on this computer and on each machine connected in the app (Settings > Machines), with its Claude sessions underneath. A project is listed when it has a running `claude-rc@<folder>` user service (`claude remote-control`, kept running by systemd; this repo doesn't set those up), or a session with Remote Control on. It reads them every 10 seconds while the window is visible. Nothing is installed on the other machines.
+Projects lists Claude Remote Control and live Codex sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Nothing is installed on the other machines.
+
+A running `claude-rc@<folder>` user service also keeps its project visible without a session. Codex sessions appear under the closest such folder or their working directory.
 
 | On | Does |
 |---|---|
@@ -41,13 +43,17 @@ Every project with Claude Code's Remote Control, on this computer and on each ma
 | a machine | fold or unfold its projects; shown when there is more than one |
 | a project | fold or unfold its sessions |
 | `+` on a project | new session: `claude --remote-control` in a new tab there, on the project's machine |
-| a session | show its terminal if it runs in Herdr, otherwise open it on claude.ai |
-| the terminal button, on an idle session started remotely | continue in Herdr: copies `/herdr-teleport` and opens the session on claude.ai, where you paste it. Needs that skill, from [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) |
+| the terminal button on a project | start Codex in a new tab on that machine |
+| a session in Herdr | focus its terminal |
+| a Codex session on the shared server, or its terminal button | continue the same thread in Herdr on that machine with `codex resume --remote unix:// <id>` |
+| a Claude session with a web link outside Herdr | open it on claude.ai |
+| the terminal button, on an idle Claude session started remotely | continue in Herdr: copies `/herdr-teleport` and opens the session on claude.ai, where you paste it. Needs that skill, from [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles) |
 | the arrow button | open on claude.ai |
 
 - **Marks:** a spinner is working, "Needs you" is waiting for an answer, a ring is idle.
-- **Needs:** `python3`, `claude` and systemd user services on each machine, in WSL when the app is on Windows.
-- **Not shown:** closed sessions, and Codex. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) lists both.
+- **Needs:** `python3` on each machine (in WSL on Windows). Claude services use systemd. Codex detection reads open rollout files in `~/.codex/sessions` through Linux `/proc`.
+- **Codex limits:** Standalone sessions outside Herdr are view-only. Codex shows working or idle. The web link and teleport command are Claude-only.
+- **Not shown:** closed sessions and Codex subagents. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) also lists closed sessions.
 
 ## Compared with byobu
 

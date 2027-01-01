@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
+- Herdr Projects lists live Codex sessions on this computer and connected machines. Open an existing pane, continue a shared server thread or start Codex in a project.
+
 - [Herdr](https://github.com/herdrdev/herdr) beside byobu: installed and set up with byobu's keys, tab names, `Alt-D` list, and coloured status and clickable hint rows. byobu stays the default; Herdr starts by itself only where `~/.config/herdr/autolaunch` exists. See [Herdr](docs/herdr.md).
 - The [Herdr app](docs/herdr.md#the-app), on Windows (from WSL) and on a Linux desktop, with byobu-like keys and a layout named "dotfiles": SynthWave '84 colours, gaps between panes, and Spaces, Projects and Agents as cards of their own. Projects lists every running `claude-rc@` service with its Claude sessions, and other sessions with Remote Control on, here and on the machines connected in the app, with buttons to fold a project, a machine or all of them.
 - A sidebar for byobu: every project with its Claude and Codex sessions (working, needs you, idle, closed) and their subagents, and byobu's sessions and tabs. `Alt-S` shows or hides it; go to, resume, start, rename and close from the keyboard or mouse. On in every new terminal; `touch ~/.config/byobu/no-sidebar` turns it off on one machine. See [hotkeys](docs/hotkeys.md#byobu-linuxbyobuprofiletmux).
@@ -24,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- Happier on Windows can now be uninstalled from a fresh user profile with no startup registry key.
 - byobu's sidebar no longer hangs or changes its width when the terminal is resized.
 - byobu on a Linux desktop: selected text reaches the clipboard in terminals that ignore OSC 52, such as Terminator and GNOME Terminal.
 - A GitHub binary that is running no longer makes its update fail ("text file busy").

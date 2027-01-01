@@ -9,7 +9,8 @@ cat >/tmp/bin/powershell.exe <<'SH'
 #!/bin/sh
 d=/tmp/win/Happier
 case "$*" in
-  *uninstall.exe*) rm -r $d ;;
+  *'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'*) touch /tmp/run-key ;;
+  *uninstall.exe*) test -f /tmp/run-key || exit 1; rm -r $d ;;
   *happier-ui-desktop-windows*) mkdir -p $d; touch $d/happier-desktop.exe $d/uninstall.exe ;;
 esac
 SH

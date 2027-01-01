@@ -25,6 +25,12 @@ case ${1:-} in
     [[ -e $dir/happier-desktop.exe ]] ;;
   uninstall)
     [[ -e $dir/uninstall.exe ]] || exit 0
+    # auto-launch 0.5 fails on a fresh profile if the Run key itself is absent.
+    powershell.exe -NoProfile -NonInteractive -Command '
+      $ErrorActionPreference = "Stop"
+      $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+      if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
+    ' </dev/null
     run 'Happier\uninstall.exe'
     [[ ! -e $dir/happier-desktop.exe ]] ;;
   *) sed -n '2,4s/^# //p' "$0" >&2; exit 2 ;;
