@@ -386,14 +386,16 @@ herdr_app_dir() {  # its settings folder; fails where the app isn't installed
   [[ -e $app || -d $home/.config/herdr-app/layouts ]] && printf '%s/.config/herdr-app' "$home"
 }
 configure_herdr_app() {
-  local dir kind src dest changed=''; dir=$(herdr_app_dir) || return 0
-  for kind in theme layout; do  # the theme first: the layout names it
-    src=$DOT/linux/herdr-app/$kind.json dest=$dir/${kind}s/dotfiles.json
+  local dir f src dest changed='' mod=mods/claude-rc; dir=$(herdr_app_dir) || return 0
+  # What a file needs goes before it: the layout names the theme and the mod, and without mod.json the app docks main.js
+  for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json; do
+    src=$DOT/linux/herdr-app/$f dest=$dir/$f
+    [[ $f == */* ]] || dest=$dir/${f%.json}s/dotfiles.json
     cmp -s "$src" "$dest" && continue
-    if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-$kind.json"; fi  # the app can edit it
+    if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-${f##*/}"; fi  # the app can edit it
     mkdir -p "${dest%/*}"; cp "$src" "$dest"; changed=1
   done
-  [[ -n $changed ]] && log "Herdr app: layout \"dotfiles\" copied; Ctrl-Shift-L in the app switches layouts"
+  [[ -n $changed ]] && log "Herdr app: layout \"dotfiles\", its theme and mod copied; Ctrl-Shift-L in the app switches layouts"
   return 0
 }
 
@@ -1401,8 +1403,9 @@ uninstall_system() {
     log "VS Code: password-store removed from argv.json"
   fi
   local app
-  if app=$(herdr_app_dir) && [[ -f $app/layouts/dotfiles.json || -f $app/themes/dotfiles.json ]]; then
-    command rm -f "$app/layouts/dotfiles.json" "$app/themes/dotfiles.json"; log "Herdr app: layout and theme removed"
+  if app=$(herdr_app_dir) && [[ -f $app/layouts/dotfiles.json || -f $app/themes/dotfiles.json || -d $app/mods/claude-rc ]]; then
+    command rm -rf "$app/layouts/dotfiles.json" "$app/themes/dotfiles.json" "$app/mods/claude-rc"
+    log "Herdr app: layout, theme and mod removed"
   fi
   is_wsl && have cmd.exe || return 0
   local appdata profile settings f b

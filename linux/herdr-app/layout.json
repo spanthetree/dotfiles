@@ -256,6 +256,23 @@
                   "radius": 11
                 },
                 {
+                  "id": "claude-rc",
+                  "type": "block",
+                  "content": {
+                    "mod": "claude-rc"
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90,
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "radius": 11
+                },
+                {
                   "id": "agents-card",
                   "type": "column",
                   "resizable": false,

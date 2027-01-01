@@ -1,0 +1,137 @@
+// Every project served by a claude-rc@ unit, with its Claude sessions underneath.
+// The data comes from sessions.py, which runs in WSL when the app is on Windows.
+import { View, div, svg } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { appHome, checking, exec, notify, run, spaces, theme, window } from "herdr";
+
+const icon = (name, size) => svg(name.includes("/") ? name : `mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+const EXTERNAL = "mods/claude-rc/external.svg";
+
+export default class ClaudeRc extends View {
+  init(_props, cx) {
+    this.projects = null;
+    this.error = null;
+    // Folder -> open (true) or folded (false), where the person chose one.
+    try { this.open = JSON.parse(localStorage.getItem("open") ?? "{}") ?? {}; } catch { this.open = {}; }
+    this.refresh(cx);
+    if (!checking()) cx.timer.every(10000, cx => { if (window()?.visible) this.refresh(cx); });
+  }
+
+  refresh(cx) {
+    if (this.busy) return;
+    this.busy = true;
+    cx.spawn(async cx => {
+      try {
+        const script = `${appHome()}/mods/claude-rc/sessions.py`;
+        const r = await exec("sh", ["-c", 'exec python3 -I "$(wslpath -u "$1" 2>/dev/null || printf %s "$1")"', "sh", script]);
+        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop() || `exit code ${r.code}`);
+        this.projects = JSON.parse(r.stdout);
+        this.error = null;
+      } catch (e) {
+        this.error = String(e?.message ?? e);
+      } finally {
+        this.busy = false;
+        cx.notify();
+      }
+    });
+  }
+
+  newSession(project) {
+    const argv = ["claude", "--remote-control"];
+    const space = spaces().find(s => !s.machine && s.folder === project.folder);
+    if (space) run("tab.new", { space: space.id, folder: project.folder, argv });
+    else run("space.new", { name: project.name, folder: project.folder, argv, machine: "" });
+  }
+
+  // Only the session itself can archive its Remote Control side. Resuming it here while that
+  // is still running would make a second copy, so the person runs the move from inside it.
+  continueInHerdr(session, cx) {
+    cx.write_to_clipboard("/herdr-teleport");
+    cx.open_url(session.url);
+    notify({ title: "Paste /herdr-teleport into the session",
+      body: "It's copied. Send it on claude.ai and approve the archive: the session then opens here.", timeout: 12000 });
+  }
+
+  toggle(project, open, cx) {
+    this.open[project.folder] = !open;
+    localStorage.setItem("open", JSON.stringify(this.open));
+    cx.notify();
+  }
+
+  hover(id) {
+    return (over, cx) => {
+      if (over) this.hovered = id;
+      else if (this.hovered === id) this.hovered = null;
+      cx.notify();
+    };
+  }
+
+  button(t, id, glyph, label, action) {
+    return h_flex().id(id).size(20).flex_none().items_center().justify_center().rounded(5).text_color(t.dim)
+      .hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer().tooltip(label)
+      .on_click((_e, cx) => { cx.stop_propagation(); action(cx); }).child(icon(glyph, 13));
+  }
+
+  mark(t, session) {
+    if (session.status === "waiting") return h_flex().h(18).px(6).flex_none().items_center().rounded(5)
+      .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child("Needs you");
+    const slot = h_flex().w(14).flex_none().items_center().justify_center();
+    if (session.status === "busy") return slot.child(icon("spinner", 12).text_color(t.working).spin(900));
+    return slot.child(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim));
+  }
+
+  session(t, s) {
+    const id = `rc-session-${s.id}`;
+    const over = this.hovered === id;
+    const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : null;
+    const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : "In another terminal";
+    return h_flex().id(id).h(28).pl(26).pr(8).gap(4).rounded(7).flex_none().items_center()
+      .hover(el => el.bg(t.hover)).on_hover(this.hover(id))
+      .tooltip([s.title, s.waiting, where].filter(Boolean).join(" · "))
+      .when(Boolean(go), el => el.cursor_pointer().on_click((_e, cx) => go(cx)))
+      .child(div().flex_1().min_w(0).truncate().text_color(s.blank ? t.dim : s.status === "idle" ? t.muted : t.foreground)
+        .child(s.blank ? "Ready, nothing said yet" : s.title))
+      .when(over && s.remote && !s.blank && s.status === "idle" && Boolean(s.url), el => el.child(
+        this.button(t, `${id}-continue`, "terminal", "Continue in Herdr", cx => this.continueInHerdr(s, cx))))
+      .when(over && Boolean(s.url), el => el.child(
+        this.button(t, `${id}-open`, EXTERNAL, "Open on claude.ai", cx => cx.open_url(s.url))))
+      .child(this.mark(t, s));
+  }
+
+  project(t, p) {
+    const id = `rc-project-${p.folder}`;
+    const real = p.sessions.filter(s => !s.blank);
+    const open = this.open[p.folder] ?? real.length > 0;
+    const needs = real.some(s => s.status === "waiting");
+    const count = real.length ? String(real.length) : p.sessions.length ? "ready" : "";
+    return [
+      h_flex().id(id).h(28).px(8).gap(6).rounded(7).flex_none().items_center().cursor_pointer()
+        .hover(el => el.bg(t.hover)).on_hover(this.hover(id)).tooltip(p.folder)
+        .on_click((_e, cx) => this.toggle(p, open, cx))
+        .child(icon(`chevron-${open ? "down" : "right"}`, 12).text_color(t.dim))
+        .child(div().flex_1().min_w(0).truncate().text_color(real.length ? t.foreground : t.muted).child(p.name))
+        .child(this.hovered === id
+          ? this.button(t, `${id}-new`, "plus", "New session", () => this.newSession(p))
+          : div().flex_none().text_size(11.5).text_color(needs && !open ? t.blocked : t.dim)
+            .child(needs && !open ? "Needs you" : count)),
+      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s))
+        : [h_flex().h(28).pl(26).flex_none().items_center().text_color(t.dim).child("No sessions")]),
+    ];
+  }
+
+  render() {
+    const t = theme();
+    const has = p => p.sessions.some(s => !s.blank);
+    const list = [...(this.projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
+    return v_flex().size_full().min_h(0).text_size(13)
+      .child(h_flex().h(30).mt(1).mx(8).px(8).gap(6).flex_none().items_center()
+        .text_size(11.5).font_medium().text_color(t.dim).child("Projects")
+        .when(list.length > 0, el => el.child(div().opacity(0.8).child(String(list.length)))))
+      .when(Boolean(this.error), el => el.child(div().px(16).pb(6).text_size(12).text_color(t.blocked)
+        .child(`Can't read the sessions: ${this.error}`)))
+      .when(!this.error && this.projects?.length === 0, el => el.child(div().px(16).text_size(12).text_color(t.dim)
+        .child("No claude-rc services are running.")))
+      .child(v_flex().id("rc-projects").flex_1().min_h(0).px(8).pb(6).overflow_y_scrollbar().mode("hover")
+        .children(list.flatMap(p => this.project(t, p))));
+  }
+}

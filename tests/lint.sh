@@ -20,6 +20,7 @@ if command -v zsh >/dev/null; then check "zsh syntax" zsh -n linux/zsh/zshrc lin
 else echo "skip  zsh syntax (no zsh)"; fi
 check "python syntax" /usr/bin/python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' "${py[@]}"
 check "Herdr kit" /usr/bin/python3 -I linux/herdr/kit.py test
+check "Herdr app mod" /usr/bin/python3 -I linux/herdr-app/mods/claude-rc/sessions.py --check
 check "packages.yaml loads" /usr/bin/python3 -I -c 'import yaml; d = yaml.safe_load(open("packages.yaml")); assert d["linux"] and d["windows"]'
 check "Windows Terminal merge" /usr/bin/python3 -I windows/terminal/test_merge.py
 # packages.yaml: block style only. Windows' parser (powershell-yaml) misreads an inline {...} entry whose quoted
