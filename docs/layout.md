@@ -44,6 +44,7 @@ Everything for Linux/WSL is in `linux/`, everything for Windows in `windows/`. T
 | `linux/vim/vimrc` | `~/.vimrc`; plugins via vim-plug into `~/.vim/plugged` |
 | `windows/terminal/` | `settings.patch.json` merged into Windows Terminal's `settings.json` from WSL (scheme + defaults only), by `merge.py` |
 | `linux/herdr-app/` | `layout.json`, `theme.json` and `mods/claude-rc/` (the Projects card), copied to `layouts/dotfiles.json`, `themes/dotfiles.json` and `mods/claude-rc/` in the Herdr app's `~/.config/herdr-app` (under WSL, Windows' `%USERPROFILE%\.config\herdr-app`). `windows-app` installs and removes the app on Windows, from WSL. See [herdr](herdr.md#the-app) |
+| `linux/happier-windows-app` | installs and removes the Happier desktop app on Windows, from WSL |
 | `linux/git/delta.gitconfig` | included from `~/.gitconfig`: delta as git pager (identity stays per machine) |
 | `linux/install.sh`, `linux/install-fx.sh`, `linux/packages.py` | Linux/WSL installer, its look, and the package installer (also installs the Windows apps from WSL) |
 | `linux/apt-deps` | for `packages.yaml`'s script steps: `install` adds only missing apt packages and records them, `own` records ones a step installed from a `.deb`, `remove` removes only recorded ones that apt can remove without taking anything else (never essential ones; one still needed stays as a dependency) |
