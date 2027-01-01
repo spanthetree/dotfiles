@@ -118,7 +118,11 @@ linux:
     skip_if: test -x ~/.local/bin/tldr
     # its pages: fetched on the first run, current on each one after. With the repo's config (its TLS setting): on a
     # first install, ~/.config/tealdeer isn't linked yet when this runs
-    post: TEALDEER_CONFIG_DIR="$DOT/linux/tealdeer" ~/.local/bin/tldr --quiet --update
+    # Pages already there: a failed refresh (no network, flaky DNS) is fine, tldr retries by itself. None yet: 3 tries
+    post: |
+      update() { TEALDEER_CONFIG_DIR="$DOT/linux/tealdeer" ~/.local/bin/tldr --quiet --update; }
+      if [ -n "$(ls -A ~/.cache/tealdeer/tldr-pages 2>/dev/null)" ]; then update || true; exit 0; fi
+      update || { sleep 3; update; } || { sleep 6; update; }
     uninstall: rm -rf ~/.local/bin/tldr ~/.cache/tealdeer
 
   # tmux hint-mode copy (linux/byobu/profile.tmux): F12 F labels URLs, paths, IPs, hashes on screen; type the label to
@@ -609,18 +613,10 @@ linux:
     github: vdjagilev/nmap-formatter
     asset: nmap-formatter-linux-{arch}.tar.gz
 
-  - name: rustscan             # fast port discovery, then nmap on what's open. Its release is a tar.gz inside a zip
+  - name: rustscan             # fast port discovery, then nmap on what's open
+    github: bee-san/RustScan
+    asset: "{m}-linux-rustscan.tar.gz"
     skip_if: test -x ~/.local/bin/rustscan
-    script: &rustscan |   # also its update: a no-op when it's the latest release
-      set -e
-      tag=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/bee-san/RustScan/releases/latest | sed 's|.*/||')
-      [ "$(~/.local/bin/rustscan --version 2>/dev/null)" = "rustscan ${tag#v}" ] && exit 0
-      tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-      curl -fsSLo "$tmp/r.zip" "https://github.com/bee-san/RustScan/releases/download/$tag/$(uname -m)-linux-rustscan.tar.gz.zip"
-      unzip -q "$tmp/r.zip" -d "$tmp" && tar -xzf "$tmp/$(uname -m)-linux-rustscan.tar.gz" -C "$tmp"
-      install -m 755 "$tmp/rustscan" ~/.local/bin/rustscan
-    update: *rustscan
-    uninstall: rm -f ~/.local/bin/rustscan
 
   - arp-scan                   # who's on this LAN (sudo arp-scan -l)
   - lldpd                      # LLDP/CDP neighbours: `lldpcli show neighbors` (runs as a service)

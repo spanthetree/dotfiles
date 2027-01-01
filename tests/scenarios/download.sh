@@ -42,3 +42,18 @@ step "a 404 fails at once"
 t0=$SECONDS
 no "fails" eval "fetch missing 2>/dev/null"
 ok "without retrying" test $((SECONDS - t0)) -lt 3
+
+step "tldr's pages (packages.yaml's post step), with a network that fails"
+post=$(/usr/bin/python3 -I -c "import yaml; print(next(p['post'] for p in yaml.safe_load(open('/repo/packages.yaml'))['linux'] if isinstance(p, dict) and p.get('name') == 'tldr'))")
+mkdir -p ~/.local/bin
+# a stand-in tldr: counts its runs, works from run number $TLDR_OK on
+printf '%s\n' '#!/bin/sh' 'echo x >>/tmp/tldr-runs' '[ "$(wc -l </tmp/tldr-runs)" -ge "$TLDR_OK" ]' >~/.local/bin/tldr
+chmod +x ~/.local/bin/tldr
+tldr_post() { : >/tmp/tldr-runs; DOT=/repo TLDR_OK=$1 bash -c "$post"; }
+tldr_runs() { test "$(wc -l </tmp/tldr-runs)" -eq "$1"; }
+ok "no pages yet: works on the third try" tldr_post 3
+ok "three runs" tldr_runs 3
+no "no pages yet, never works: fails" tldr_post 99
+mkdir -p ~/.cache/tealdeer/tldr-pages/pages.en
+ok "pages there, refresh fails: fine" tldr_post 99
+ok "one run only" tldr_runs 1

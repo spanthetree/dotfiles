@@ -79,3 +79,18 @@ py=$(~/.local/bin/uv tool dir)/httpstat/bin/python
 command rm -f "$py" && ln -s /nonexistent/python3 "$py"
 pk
 ok "httpstat's Python runs again" "$py" -c ''
+
+step "RustScan: from the old script entry (2.4.1, no tag recorded) to its GitHub release"
+pick rustscan
+mkdir -p ~/.local/bin "$STATE"
+printf '#!/bin/sh\necho rustscan 2.4.1\n' >~/.local/bin/rustscan; chmod +x ~/.local/bin/rustscan
+echo '{"rustscan": {"kind": "script", "uninstall": "rm -f ~/.local/bin/rustscan"}}' >|"$STATE/linux.json"
+pk
+no "the old one is replaced" grep -q 'rustscan 2.4.1' ~/.local/bin/rustscan
+ok "the new one runs" grep -q '^rustscan [3-9]' <<<"$(~/.local/bin/rustscan --version)"
+ok "recorded with its tag" grep -q '"tag"' "$STATE/linux.json"
+yaml <<'Y'
+linux: []
+Y
+pk --yes
+no "dropped from packages.yaml: removed" test -e ~/.local/bin/rustscan
