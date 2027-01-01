@@ -61,6 +61,7 @@ def cut(text, n):
 
 
 def wrap(text, n, lines):
+    n = max(1, n)  # tmux can squeeze the pane to one column while the terminal is resized
     out = []
     while text and len(out) < lines - 1 and width(text) > n:
         head = text[:n]
@@ -830,6 +831,7 @@ def left(client):
 def check():
     assert cut("abcdef", 4) == "abc…" and cut("日本語", 5) == "日本…" and width("é日") == 3
     assert wrap("one two three four", 9, 2) == ["one two", "three fo…"] and wrap("", 5, 2) == ["", ""]
+    assert wrap("one two", -1, 2) == ["o", "…"]
     assert clean("a\x1b[31mb\n c") == "a [31mb c"
     assert [age(s) for s in (5, 90, 7200, 200000)] == ["now", "1m", "2h", "2d"]
     assert describe(['{"cut', '{"type":"user","cwd":"/a","entrypoint":"cli"}', '{"type":"user","cwd":"/b"}',

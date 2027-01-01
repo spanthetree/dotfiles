@@ -69,6 +69,13 @@ want "  and enters it" in_sidebar
 want "  drawn again" shows PROJECTS
 keys Escape; want "Esc: back to byobu" in_byobu
 
+step "resizing the terminal"
+tty_ resize-window -x 60 -y 40; want "narrow: the sidebar keeps its width" wide 25
+tty_ resize-window -x 30 -y 40; sleep 1
+tty_ resize-window -x 142 -y 40; want "wide again: the same width" wide 107
+keys M-Left a; want "  and it takes keys" shows "Esc clears"
+keys Escape Escape; want "  Esc: back to byobu" in_byobu
+
 step "tabs"
 first=$(tmux display -p '#{window_index}')
 tmux new-window -n second; second=$(tmux display -p '#{window_index}')
