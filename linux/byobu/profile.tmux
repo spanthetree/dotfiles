@@ -15,6 +15,10 @@ set -g allow-rename off
 setw -g monitor-activity on
 set -g visual-activity off
 set -g set-clipboard on
+# Terminator and other VTE terminals ignore that (OSC 52): on a Linux desktop, copy through X too
+if '! grep -qi microsoft /proc/version' {
+  set -s copy-command 'if [ -n "$DISPLAY" ] && command -v xclip >/dev/null; then xclip -sel c >/dev/null 2>&1; else cat >/dev/null; fi'
+}
 set -g escape-time 10
 # Byobu attaches each new terminal as a grouped session; give each one its own window
 set-hook -g session-created 'if -F "#{session_grouped}" "new-window"'

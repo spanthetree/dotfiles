@@ -14,8 +14,8 @@ Browser-style tab keys. Byobu's own F-keys still work; its Alt-arrows (previous 
 
 | Key | Does |
 |---|---|
-| `Ctrl-Shift-T` / `F8` | new tab in the same folder (Windows Terminal and kitty send `Ctrl-Shift-T` through; their own new tab is `Ctrl-T`) |
-| `Ctrl-Shift-N` | new session (a group of tabs), in the same folder (Windows Terminal and kitty; also byobu's `Ctrl-Shift-F2`) |
+| `Ctrl-Shift-T` / `F8` | new tab in the same folder (Windows Terminal and kitty send `Ctrl-Shift-T` through; their own new tab is `Ctrl-T`. Terminator can't: there it opens Terminator's own tab, so use `F8`) |
+| `Ctrl-Shift-N` | new session (a group of tabs), in the same folder (Windows Terminal and kitty; in Terminator use byobu's `Ctrl-Shift-F2`) |
 | `F2` | rename the tab (swapped with byobu's `F8`) |
 | `Ctrl-W` `Ctrl-W` | close tab; the second `Ctrl-W` or `y` confirms, any other key cancels (in vim: passed to vim) |
 | `Ctrl-PgUp` / `Ctrl-PgDn` | previous / next tab |

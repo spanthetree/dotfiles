@@ -232,7 +232,6 @@ retire_old_setup() {
   done
   # Old pathogen vim repo; vim-plug manages ~/.vim/plugged now
   if [[ -d $HOME/.vim/bundle && -d $HOME/.vim/.git ]]; then backup "$HOME/.vim"; fi
-  retire_terminator
   retire_split
   return 0
 }
@@ -248,17 +247,6 @@ retire_split() {
   local f
   for f in "${SPLIT_LINKS[@]}"; do unlink_ours "$HOME/$f"; done
 }
-# Terminator support was dropped (kitty and Windows Terminal remain): its config link into this repo would dangle.
-# Remove it and put back the config it replaced, if there was one.
-retire_terminator() {
-  local t="$HOME/.config/terminator/config"
-  ours "$t" || return 0
-  command rm -f "$t"
-  restore .config/terminator/config
-  rmdir "$HOME/.config/terminator" 2>/dev/null || true
-  log "Terminator: config link removed (no longer part of these dotfiles)"
-}
-
 # repo path, then where it is linked under $HOME
 LINKS=(
   linux/zsh/zshrc                     .zshrc
@@ -283,6 +271,7 @@ LINKS=(
   linux/tealdeer/config.toml          .config/tealdeer/config.toml
   linux/kitty/dotfiles.conf           .config/kitty/dotfiles.conf
   linux/kitty/theme.conf              .config/kitty/theme.conf
+  linux/terminator/config             .config/terminator/config
   linux/hypr/dotfiles.lua             .config/hypr/dotfiles.lua
   linux/hypr/windows.sh               .config/hypr/dotfiles-windows.sh
   linux/desktop/record.sh             .config/hypr/dotfiles-record.sh
@@ -312,6 +301,7 @@ unlink_ours() {  # unlink_ours <path>: remove it if it's a link into this repo
 link_skip() {  # link_skip <link under $HOME>: why this machine doesn't get it (nothing: it does). Also used by --check
   local d=$1
   if [[ $d == .config/kitty/* ]] && ! have kitty; then echo kitty  # kitty: packages.yaml, on a desktop
+  elif [[ $d == .config/terminator/* ]] && ! have terminator; then echo terminator  # not installed by this repo
   elif [[ $d == .config/hypr/* || ($d == .config/systemd/user/*.service.d/* && $d != .config/systemd/user/happier-*) ]] && ! have Hyprland; then echo hyprland
   elif [[ $d == .config/hyprshell/* && ! -x $HOME/.local/bin/hyprshell ]]; then echo hyprshell  # built only on GTK 4.18+
   elif [[ $d == .config/wayle/* && ! -x $HOME/.local/bin/wayle ]]; then echo wayle  # packages.yaml, under Hyprland
@@ -1366,7 +1356,6 @@ uninstall_configs() {
   log "removed plugins (antidote, tmux-resurrect, tmux-continuum, vim-plug)"
   # what the links and the old-setup cleanup moved aside
   for ((i = 1; i < ${#LINKS[@]}; i += 2)); do restore "${LINKS[i]}"; done
-  retire_terminator
   for i in .zlogin .zlogout .zpreztorc .vim; do restore "$i"; done
 }
 
