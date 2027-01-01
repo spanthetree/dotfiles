@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
+- byobu's sidebar no longer hangs or changes its width when the terminal is resized.
 - byobu on a Linux desktop: selected text reaches the clipboard in terminals that ignore OSC 52, such as Terminator and GNOME Terminal.
 - A GitHub binary that is running no longer makes its update fail ("text file busy").
 - `tldr`'s pages: a failed refresh (no network, flaky DNS) no longer shows as a failed setup step when pages are already there, and the first download is tried three times.
