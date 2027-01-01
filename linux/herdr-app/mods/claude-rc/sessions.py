@@ -1,4 +1,5 @@
-"""Prints every claude-rc@ project with its running Claude sessions, as JSON for main.js.
+"""Prints every claude-rc@ project with its running Claude sessions, and the folders of other sessions with Remote
+Control on, as JSON for main.js. main.js also sends this file to other machines, so it uses nothing beside it.
 
 Self-check: python3 -I sessions.py --check
 """
@@ -26,6 +27,11 @@ def project_for(cwd, folders):
     """The closest project folder that holds cwd."""
     inside = [f for f in folders if cwd == f or cwd.startswith(f.rstrip("/") + "/")]
     return max(inside, key=len, default=None)
+
+
+def folder_for(cwd, folders, remote):
+    """Where a session is listed: its service's project, else its own folder if it has Remote Control on."""
+    return project_for(cwd, folders) or (cwd.split("/.claude/worktrees/")[0] or None if remote else None)
 
 
 def read(path):
@@ -92,6 +98,7 @@ def main():
         ["systemctl", "--user", "list-units", "--output=json", "--state=active,activating", "claude-rc@*.service"],
         capture_output=True, text=True, check=True).stdout
     projects = {folder_of(u["unit"]): [] for u in json.loads(units)}
+    services = list(projects)
     for path in (Path.home() / ".claude/sessions").glob("*.json"):
         try:
             s = json.loads(read(path))
@@ -101,14 +108,14 @@ def main():
         if not alive(pid, s.get("procStart")):
             continue
         served = folder_of(read(f"/proc/{pid}/cgroup"))
-        folder = served or project_for(s.get("cwd", ""), projects)
-        if folder not in projects:
+        bridge = s.get("bridgeSessionId") or ""
+        folder = served or folder_for(s.get("cwd", ""), services, bool(bridge))
+        if not folder:
             continue
         title, first, talked = transcript(s.get("sessionId", ""))
         chosen = s.get("name") if s.get("nameSource") != "derived" else None
-        bridge = s.get("bridgeSessionId") or ""
         terminal = re.search(r"(?:^|\0)HC_TERMINAL_ID=([^\0]+)", read(f"/proc/{pid}/environ"))
-        projects[folder].append({
+        projects.setdefault(folder, []).append({
             "id": s["sessionId"],
             "title": (chosen or title or first or s.get("name") or "Untitled")[:120],
             "status": s.get("status"),
@@ -129,6 +136,9 @@ def check():
     assert project_for("/h/Software/git/app/.claude/worktrees/x", folders) == "/h/Software/git/app"
     assert project_for("/h/Software/git/app2", folders) == "/h/Software"
     assert project_for("/tmp", folders) is None
+    assert folder_for("/h/Software/git/app/src", folders, False) == "/h/Software/git/app"
+    assert folder_for("/h/x/.claude/worktrees/y", folders, True) == "/h/x"
+    assert folder_for("/h/x", folders, False) is None
     said = '{"type":"user","message":{"content":[{"type":"text","text":"add  homes"}]}}'
     assert describe(['{"cut', '{"type":"user","isMeta":true,"message":{"content":"x"}}', said]) == (None, "add homes")
     assert describe(['{"type":"custom-title","customTitle":"Mine"}', '{"type":"ai-title","aiTitle":"Auto"}'])[0] == "Mine"

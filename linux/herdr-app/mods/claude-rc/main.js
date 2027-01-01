@@ -1,36 +1,47 @@
-// Every project served by a claude-rc@ unit, with its Claude sessions underneath.
-// The data comes from sessions.py, which runs in WSL when the app is on Windows.
+// Every project with Claude Remote Control, here and on each connected machine, with its sessions underneath.
+// The data comes from sessions.py, which runs in WSL when the app is on Windows, and is sent to other machines.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, checking, exec, notify, run, spaces, theme, window } from "herdr";
+import { appHome, checking, exec, machines, notify, readTextFile, run, spaces, theme, window } from "herdr";
 
 const icon = (name, size) => svg(name.includes("/") ? name : `mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const EXTERNAL = "mods/claude-rc/external.svg";
+const machineKey = name => `machine:${name ?? ""}`;
 
 export default class ClaudeRc extends View {
   init(_props, cx) {
-    this.projects = null;
-    this.error = null;
-    // Folder -> open (true) or folded (false), where the person chose one.
+    this.found = new Map(); // machine (null: this one) -> { projects, error, busy }
+    // Project or machine key -> open (true) or folded (false), where the person chose one.
     try { this.open = JSON.parse(localStorage.getItem("open") ?? "{}") ?? {}; } catch { this.open = {}; }
     this.refresh(cx);
     if (!checking()) cx.timer.every(10000, cx => { if (window()?.visible) this.refresh(cx); });
   }
 
   refresh(cx) {
-    if (this.busy) return;
-    this.busy = true;
+    for (const m of machines()) if (!m.name || m.layout === "ready") this.ask(m.name, cx);
+  }
+
+  ask(machine, cx) {
+    const found = this.found.get(machine) ?? {};
+    if (found.busy) return;
+    found.busy = true;
+    this.found.set(machine, found);
     cx.spawn(async cx => {
       try {
         const script = `${appHome()}/mods/claude-rc/sessions.py`;
-        const r = await exec("sh", ["-c", 'exec python3 -I "$(wslpath -u "$1" 2>/dev/null || printf %s "$1")"', "sh", script]);
+        const r = machine
+          ? await exec("python3", ["-I", "-c", await readTextFile(script)], { on: machine })
+          : await exec("sh", ["-c", 'exec python3 -I "$(wslpath -u "$1" 2>/dev/null || printf %s "$1")"', "sh", script]);
         if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop() || `exit code ${r.code}`);
-        this.projects = JSON.parse(r.stdout);
-        this.error = null;
+        // Folders, terminals and sessions are only unique on their own machine
+        const at = machine ? `${machine}/` : "";
+        found.projects = JSON.parse(r.stdout).map(p => ({ ...p, machine, key: at + p.folder,
+          sessions: p.sessions.map(s => ({ ...s, key: at + s.id, terminal: s.terminal && at + s.terminal })) }));
+        found.error = null;
       } catch (e) {
-        this.error = String(e?.message ?? e);
+        found.error = String(e?.message ?? e);
       } finally {
-        this.busy = false;
+        found.busy = false;
         cx.notify();
       }
     });
@@ -38,9 +49,9 @@ export default class ClaudeRc extends View {
 
   newSession(project) {
     const argv = ["claude", "--remote-control"];
-    const space = spaces().find(s => !s.machine && s.folder === project.folder);
+    const space = spaces().find(s => (s.machine || null) === project.machine && s.folder === project.folder);
     if (space) run("tab.new", { space: space.id, folder: project.folder, argv });
-    else run("space.new", { name: project.name, folder: project.folder, argv, machine: "" });
+    else run("space.new", { name: project.name, folder: project.folder, argv, machine: project.machine ?? "" });
   }
 
   // Only the session itself can archive its Remote Control side. Resuming it here while that
@@ -52,8 +63,12 @@ export default class ClaudeRc extends View {
       body: "It's copied. Send it on claude.ai and approve the archive: the session then opens here.", timeout: 12000 });
   }
 
-  toggle(project, open, cx) {
-    this.open[project.folder] = !open;
+  isOpen(project) {
+    return this.open[project.key] ?? project.sessions.some(s => !s.blank);
+  }
+
+  setOpen(keys, open, cx) {
+    for (const key of keys) this.open[key] = open;
     localStorage.setItem("open", JSON.stringify(this.open));
     cx.notify();
   }
@@ -80,12 +95,12 @@ export default class ClaudeRc extends View {
     return slot.child(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim));
   }
 
-  session(t, s) {
-    const id = `rc-session-${s.id}`;
+  session(t, s, inset) {
+    const id = `rc-session-${s.key}`;
     const over = this.hovered === id;
     const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : null;
     const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : "In another terminal";
-    return h_flex().id(id).h(28).pl(26).pr(8).gap(4).rounded(7).flex_none().items_center()
+    return h_flex().id(id).h(28).pl(26 + inset).pr(8).gap(4).rounded(7).flex_none().items_center()
       .hover(el => el.bg(t.hover)).on_hover(this.hover(id))
       .tooltip([s.title, s.waiting, where].filter(Boolean).join(" · "))
       .when(Boolean(go), el => el.cursor_pointer().on_click((_e, cx) => go(cx)))
@@ -98,40 +113,67 @@ export default class ClaudeRc extends View {
       .child(this.mark(t, s));
   }
 
-  project(t, p) {
-    const id = `rc-project-${p.folder}`;
+  project(t, p, inset) {
+    const id = `rc-project-${p.key}`;
     const real = p.sessions.filter(s => !s.blank);
-    const open = this.open[p.folder] ?? real.length > 0;
+    const open = this.isOpen(p);
     const needs = real.some(s => s.status === "waiting");
     const count = real.length ? String(real.length) : p.sessions.length ? "ready" : "";
     return [
-      h_flex().id(id).h(28).px(8).gap(6).rounded(7).flex_none().items_center().cursor_pointer()
+      h_flex().id(id).h(28).pl(8 + inset).pr(8).gap(6).rounded(7).flex_none().items_center().cursor_pointer()
         .hover(el => el.bg(t.hover)).on_hover(this.hover(id)).tooltip(p.folder)
-        .on_click((_e, cx) => this.toggle(p, open, cx))
+        .on_click((_e, cx) => this.setOpen([p.key], !open, cx))
         .child(icon(`chevron-${open ? "down" : "right"}`, 12).text_color(t.dim))
         .child(div().flex_1().min_w(0).truncate().text_color(real.length ? t.foreground : t.muted).child(p.name))
         .child(this.hovered === id
           ? this.button(t, `${id}-new`, "plus", "New session", () => this.newSession(p))
           : div().flex_none().text_size(11.5).text_color(needs && !open ? t.blocked : t.dim)
             .child(needs && !open ? "Needs you" : count)),
-      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s))
-        : [h_flex().h(28).pl(26).flex_none().items_center().text_color(t.dim).child("No sessions")]),
+      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s, inset))
+        : [h_flex().h(28).pl(26 + inset).flex_none().items_center().text_color(t.dim).child("No sessions")]),
+    ];
+  }
+
+  machine(t, { name, layout }, titled) {
+    const { projects, error } = this.found.get(name) ?? {};
+    const offline = Boolean(name) && layout === "unavailable";
+    const has = p => p.sessions.some(s => !s.blank);
+    const list = offline ? [] : [...(projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
+    const note = offline ? "Not connected" : error ? `Can't read the sessions: ${error}`
+      : !projects ? "Loading" : list.length ? null : "No Remote Control sessions";
+    const key = machineKey(name);
+    const inset = titled ? 18 : 0; // under the machine's name
+    const open = !titled || (this.open[key] ?? true);
+    const needs = list.some(p => p.sessions.some(s => !s.blank && s.status === "waiting"));
+    return [
+      ...(titled ? [h_flex().id(key).h(26).px(8).gap(6).rounded(7).flex_none().items_center().cursor_pointer()
+        .text_size(11.5).text_color(t.dim).hover(el => el.bg(t.hover)).tooltip(open ? "Collapse" : "Expand")
+        .on_click((_e, cx) => this.setOpen([key], !open, cx))
+        .child(icon(`chevron-${open ? "down" : "right"}`, 12))
+        .child(div().flex_1().min_w(0).truncate().child(name ?? "This computer"))
+        .when(!open, el => el.child(div().flex_none().text_color(needs ? t.blocked : t.dim)
+          .child(needs ? "Needs you" : offline ? "Not connected" : String(list.length))))] : []),
+      ...(!open ? [] : note ? [div().pl(8 + inset).pr(8).pb(6).flex_none().text_size(12).text_color(error && !offline ? t.blocked : t.dim).child(note)] : []),
+      ...(open ? list.flatMap(p => this.project(t, p, inset)) : []),
     ];
   }
 
   render() {
     const t = theme();
-    const has = p => p.sessions.some(s => !s.blank);
-    const list = [...(this.projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
+    const all = machines();
+    const listed = all.flatMap(m => this.found.get(m.name)?.projects ?? []);
+    const titled = all.length > 1;
+    const anyOpen = listed.some(p => (!titled || (this.open[machineKey(p.machine)] ?? true)) && this.isOpen(p));
+    // Collapsing leaves the machines open, so their projects stay in view; expanding opens both
+    const keys = [...listed.map(p => p.key), ...(anyOpen ? [] : all.map(m => machineKey(m.name)))];
     return v_flex().size_full().min_h(0).text_size(13)
       .child(h_flex().h(30).mt(1).mx(8).px(8).gap(6).flex_none().items_center()
         .text_size(11.5).font_medium().text_color(t.dim).child("Projects")
-        .when(list.length > 0, el => el.child(div().opacity(0.8).child(String(list.length)))))
-      .when(Boolean(this.error), el => el.child(div().px(16).pb(6).text_size(12).text_color(t.blocked)
-        .child(`Can't read the sessions: ${this.error}`)))
-      .when(!this.error && this.projects?.length === 0, el => el.child(div().px(16).text_size(12).text_color(t.dim)
-        .child("No claude-rc services are running.")))
+        .when(listed.length > 0, el => el.child(div().opacity(0.8).child(String(listed.length)))
+          .child(div().flex_1())
+          .child(this.button(t, "rc-fold-all", `chevron-${anyOpen ? "down" : "right"}`, anyOpen ? "Collapse all" : "Expand all",
+            cx => this.setOpen(keys, !anyOpen, cx)))))
       .child(v_flex().id("rc-projects").flex_1().min_h(0).px(8).pb(6).overflow_y_scrollbar().mode("hover")
-        .children(list.flatMap(p => this.project(t, p))));
+        .children(all.flatMap(m => this.machine(t, m, titled))));
   }
 }

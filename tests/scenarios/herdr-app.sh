@@ -8,6 +8,7 @@ wsl_is() {
 }
 run() { ./install.cmd --no-packages --no-fx </dev/null; }
 
+apt-get install -y -qq jq >/dev/null 2>&1
 wsl_is false
 app=~/.config/herdr-app
 mod=mods/claude-rc
@@ -29,15 +30,24 @@ run
 ok "layout copied" cmp linux/herdr-app/layout.json $app/layouts/dotfiles.json
 ok "theme copied" cmp linux/herdr-app/theme.json $app/themes/dotfiles.json
 ok "mod copied" diff -r linux/herdr-app/$mod $app/$mod
+ok "keys copied" cmp linux/herdr-app/keys.json $app/keys.json
+ok "theme and gaps set" jq -e '.theme == "dotfiles" and .layouts.main.pane_gaps == "8"' $app/settings.json
+ok "layout shown" jq -e '.layout == "dotfiles"' $app/shared.json
 ok "the layout uses that theme" grep -q '"theme": "dotfiles"' $app/layouts/dotfiles.json
 ok "the layout shows the mod" grep -q '"mod": "claude-rc"' $app/layouts/dotfiles.json
 
 step "an edited copy is replaced, and kept"
 echo '{"edited": 1}' >|$app/layouts/dotfiles.json
 echo '// edited' >>$app/$mod/main.js
+echo '{"global": {}}' >|$app/keys.json
+echo '{"zoom": 1.2, "theme": "mine"}' >|$app/settings.json
+echo '{"layout": "main", "x": 1}' >|$app/shared.json
 run
 ok "layout back" cmp linux/herdr-app/layout.json $app/layouts/dotfiles.json
 ok "mod back" cmp linux/herdr-app/$mod/main.js $app/$mod/main.js
+ok "keys back" cmp linux/herdr-app/keys.json $app/keys.json
+ok "zoom and a chosen theme stay" jq -e '.zoom == 1.2 and .theme == "mine"' $app/settings.json
+ok "a chosen layout stays" jq -e '.layout == "main" and .x == 1' $app/shared.json
 ok "the edits backed up" eval 'grep -q edited ~/.dotfiles-backup/*/herdr-app-layout.json && grep -q edited ~/.dotfiles-backup/*/herdr-app-main.js'
 
 step "Linux: --uninstall"
@@ -46,6 +56,8 @@ echo '{}' >|$app/layouts/mine.json
 no "app gone" test -e ~/.local/bin/herdr-app -o -e ~/.local/share/herdr-app -o -e ~/.local/share/applications/herdr-app.desktop
 no "layout, theme and mod gone" test -e $app/layouts/dotfiles.json -o -e $app/themes/dotfiles.json -o -e $app/$mod
 ok "the user's own files stay" test -f $app/layouts/mine.json
+ok "the earlier keys are back" jq -e '.global == {}' $app/keys.json
+ok "a chosen theme stays" jq -e '.theme == "mine"' $app/settings.json
 ok "herdr-core stays" test -x ~/.local/bin/herdr-core
 
 # Windows' side: cmd.exe knows two folders, and prints other variables as written, as it does unset ones
@@ -83,9 +95,15 @@ ok "layout copied" cmp linux/herdr-app/layout.json $app/layouts/dotfiles.json
 ok "theme copied" cmp linux/herdr-app/theme.json $app/themes/dotfiles.json
 ok "mod copied" diff -r linux/herdr-app/$mod $app/$mod
 
+ok "keys copied" cmp linux/herdr-app/keys.json $app/keys.json
+ok "layout shown" jq -e '.layout == "dotfiles"' $app/shared.json
+
 step "WSL: --uninstall"
-echo '{"zoom": 1.2}' >$app/settings.json
+\rm -rf ~/.dotfiles-backup  # the Linux half's keys
+jq '.zoom = 1.2' $app/settings.json >/tmp/s && cat /tmp/s >|$app/settings.json
 ./install.cmd --uninstall --yes --no-fx </dev/null
 no "app gone" test -e /tmp/win/local/Programs/herdr-app
 no "layout, theme and mod gone" test -e $app/layouts/dotfiles.json -o -e $app/themes/dotfiles.json -o -e $app/$mod
-ok "settings stay" test -f $app/settings.json
+ok "settings stay, without ours" jq -e '.zoom == 1.2 and (has("theme") | not) and .layouts.main == {}' $app/settings.json
+no "keys gone" test -e $app/keys.json
+no "layout no longer chosen" grep -q dotfiles $app/shared.json

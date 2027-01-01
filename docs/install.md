@@ -37,7 +37,7 @@ Output: themed section headers, and a spinner with elapsed time on each step (`â
 
 Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first), and makes this distro the default profile, unless the default is a WSL profile already. Windows Terminal lists a new distro only once it has started after the distro was installed: on a first install, re-run `./install.cmd --no-packages` after opening it
-- installs the Herdr app on Windows, and copies a layout named "dotfiles" into it, with its theme and Projects card (see [herdr](herdr.md#the-app))
+- installs the Herdr app on Windows, and copies its keys and a layout named "dotfiles" into it, with its theme and Projects card, and shows that layout (see [herdr](herdr.md#the-app))
 - installs the Happier desktop app on Windows, beside the `happier` command in WSL. Each signs in by itself
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Also `hostAddressLoopback=true`, so Windows reaches servers in WSL by the PC's own LAN address or name, not just `localhost`. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget, and starts PowerToys if it isn't running
@@ -46,7 +46,7 @@ Under WSL it also:
 On a Linux desktop (not WSL) it also:
 - installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Terminess Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
 - where Terminator is already installed, links this repo's config for it (`linux/terminator`); your own config is moved to the backup folder and comes back with `--uninstall`
-- installs the Herdr app with the same layout as on Windows (see [herdr](herdr.md#the-app))
+- installs the Herdr app with the same keys and layout as on Windows (see [herdr](herdr.md#the-app))
 - installs the Happier desktop app (x86_64), beside the `happier` command every machine gets. `happier setup` signs in and starts its daemon
 - installs Beeper, unless software that could read its chats is found: then it asks first (see [packages](packages.md))
 - sets up Japanese input with `Ctrl-Space`: ibus + Mozc on GNOME (the input-source switch moves there from `Super-Space`), fcitx5 + Mozc under Hyprland and COSMIC
