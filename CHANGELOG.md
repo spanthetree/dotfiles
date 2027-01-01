@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - The [Herdr app](docs/herdr.md#the-app), on Windows (from WSL) and on a Linux desktop, with a layout named "dotfiles": SynthWave '84 colours, gaps between panes, and Spaces, Projects and Agents as cards of their own. Projects lists every running `claude-rc@` service with its Claude sessions.
 - A sidebar for byobu: every project with its Claude and Codex sessions (working, needs you, idle, closed) and their subagents, and byobu's sessions and tabs. `Alt-S` shows or hides it; go to, resume, start, rename and close from the keyboard or mouse. On in every new terminal; `touch ~/.config/byobu/no-sidebar` turns it off on one machine. See [hotkeys](docs/hotkeys.md#byobu-linuxbyobuprofiletmux).
 - Terminator, where it is already installed: a SynthWave '84 config (`linux/terminator/config`) that starts byobu and leaves it `Alt-arrows`, `Ctrl-PgUp/PgDn` and `Ctrl-Shift-PgUp/PgDn`. Your own config is backed up, and `--uninstall` puts it back.
+- kitty: `Ctrl-Shift-W` closes kitty's own tab, `Ctrl-Tab` / `Ctrl-Shift-Tab` go to the next / previous one. `Ctrl-Shift-PgUp/PgDn` still go to byobu.
 
 ### Changed
 
