@@ -14,13 +14,21 @@ rows = [row, dict(row, id="elsewhere", machineId="away"), dict(row, id="noresume
         dict(row, id="wait123", pendingBlockedCount=1, agentId="claude")]
 print(json.dumps(dict(data=dict(sessions=rows, hasNext=first, nextCursor="next"))))
 PY
-chmod +x ~/.local/bin/happier
+cat > ~/.local/bin/ghq <<'SH'
+#!/bin/sh
+[ "$*" = "list -p" ] && echo "$GHQ_ROOT/idle project"
+SH
+chmod +x ~/.local/bin/{ghq,happier}
 python3 -I linux/herdr-app/mods/claude-rc/sessions.py > /tmp/herdr.json
 python3 -I - <<'PY'
 import json, runpy, shlex, pathlib, os
 ns = runpy.run_path("linux/byobu/bin/sidebar.py")
 rows = ns["happier_sessions"]()
-assert sorted(rows, key=lambda s: s["id"]) == sorted(json.load(open("/tmp/herdr.json"))[0]["sessions"], key=lambda s: s["id"])
+projects = {p["folder"]: p for p in json.load(open("/tmp/herdr.json"))}
+idle = ns["Data"]().ghq()[0]
+assert idle.endswith("/idle project") and projects[idle]["sessions"] == []
+assert projects[idle]["happierExe"] == str(pathlib.Path.home() / ".local/bin/happier")
+assert sorted(rows, key=lambda s: s["id"]) == sorted(projects["/tmp/a b"]["sessions"], key=lambda s: s["id"])
 assert [s["status"] for s in rows] == ["idle", "closed", "waiting"]
 # One terminal-launched session appears in the native scanner and on the relay.
 locks = pathlib.Path.home() / ".happier/tmp/session-runner-locks"
@@ -50,6 +58,16 @@ assert ns["build"]({"/tmp/a b":[thread]}, {}, None, set(), "past123")[0][1]["obj
 ui = object.__new__(ns["UI"])
 calls = []
 ui.tab = ui.ssh = lambda *args: calls.append(args)
+ui.confirm = ui.input = None
+ui.row = lambda: dict(kind="project", obj=idle, project=idle)
+for key, cmd in [("\r", "happier claude"), ("n", "happier claude"), ("c", "happier codex"),
+                 ("N", "claude"), ("C", "codex"), ("\x1b[19~", None)]:
+    ui.far = {}
+    ui.press(key)
+    assert calls.pop() == (idle, cmd)
+    ui.far = {idle: ("far", idle)}
+    ui.press(key)
+    assert calls.pop() == ("far", ns["there"](idle, cmd))
 for s in rows:
     action = "resume" if s["id"] == "past123" else "attach"
     assert s["argv"][-2:] == [action, s["id"]]

@@ -34,7 +34,7 @@ if SCANNER:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(SCANNER.parent))
 from sessions import (UUID, HAPPY_ID, alive, clean, codex_files, codex_status, describe, happier_command,
-                      happier_sessions, live_claude, merge_happier, ancestor, read)
+                      ghq_projects, happier_sessions, live_claude, merge_happier, ancestor, read)
 
 HOME = Path.home()
 DAY = 86400
@@ -238,13 +238,7 @@ class Data:
     def ghq(self):
         if time.monotonic() - self.repos_at > 60:
             self.repos_at = time.monotonic()
-            exe = shutil.which("ghq") or str(HOME / ".local/bin/ghq")
-            env = {"GHQ_ROOT": str(HOME / "Software"), **os.environ}
-            try:
-                out = subprocess.run([exe, "list", "-p"], capture_output=True, text=True, env=env, timeout=10).stdout
-                self.repos = [os.path.realpath(p) for p in out.splitlines()]
-            except (OSError, subprocess.TimeoutExpired):
-                self.repos = []
+            self.repos = ghq_projects()
         return self.repos
 
     def refresh_happier(self):
@@ -674,7 +668,7 @@ class UI:
                 else:
                     self.tab(s["cwd"], command)
         elif r["kind"] == "project":
-            self.start(r["obj"], "claude")
+            self.start(r["obj"], "happier claude")
         elif r["kind"] == "tab":
             self.go(s)
         elif r["kind"] == "space":
@@ -727,7 +721,7 @@ class UI:
                 self.move(-3 if button == 64 else 3)
             elif button == 0 and down and y in self.hits:
                 self.key, self.input, self.confirm = self.hits[y], None, None
-                # a click folds a project; only Enter and n start something
+                # a click folds a project; only keys start sessions
                 self.fold() if self.row()["kind"] in ("project", "fold") or ("default" in self.row() and x < 4) else self.enter()
             return
         self.message = ""
@@ -744,8 +738,9 @@ class UI:
                 "\x1b[H": lambda: self.move(-9999), "\x1b[1~": lambda: self.move(-9999), "g": lambda: self.move(-9999),
                 "\x1b[F": lambda: self.move(9999), "\x1b[4~": lambda: self.move(9999), "G": lambda: self.move(9999),
                 "\x1b[D": lambda: self.fold(False), "h": lambda: self.fold(False), "\x1b[C": lambda: self.fold(True),
-                "l": lambda: self.fold(True), " ": self.fold, "\r": self.enter, "n": lambda: self.new("claude"),
-                "c": lambda: self.new("codex"), "\x1b[19~": lambda: self.new(None), "\x1bOQ": self.rename, "r": self.rename,
+                "l": lambda: self.fold(True), " ": self.fold, "\r": self.enter, "n": lambda: self.new("happier claude"),
+                "c": lambda: self.new("happier codex"), "N": lambda: self.new("claude"),
+                "C": lambda: self.new("codex"), "\x1b[19~": lambda: self.new(None), "\x1bOQ": self.rename, "r": self.rename,
                 "\x17": self.close, "x": self.close, "/": self.search, "a": self.only_waiting, "\x1b": self.escape,
                 # Alt-Up / Alt-Down: to the other list
                 "\x1b[1;3A": lambda: self.jump(self.top), "\x1b[1;3B": lambda: self.jump(self.bottom)}
@@ -808,6 +803,7 @@ class UI:
             lines = wrap(r["what"], w, 2) + ["subagent · " + ("working" if r["status"] == "working" else "done")]
         elif r["kind"] == "project":
             lines = wrap(r["obj"].replace(str(HOME), "~", 1), w, 2)
+            lines += ["Happier  n Claude · c Codex", "Native   N Claude · C Codex"]
         elif r["kind"] == "host":
             lines = [cut(s.host, w)] + wrap(s.error, w, 3)
         elif r["kind"] == "tab":

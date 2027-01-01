@@ -14,7 +14,8 @@ printf '{"pid":%s,"sessionId":"%s","cwd":"%s","procStart":"%s","entrypoint":"cli
   $$ "$id" "$PWD" "$(sed 's/.*) //' /proc/$$/stat | cut -d' ' -f20)" > ~/.claude/sessions/$$.json
 echo "claude $*"; sleep 1000
 SH
-chmod +x ~/.local/bin/claude
+printf '%s\n' '#!/bin/sh' 'echo "happier $*"; sleep 1000' > ~/.local/bin/happier
+chmod +x ~/.local/bin/{claude,happier}
 old=11111111-1111-4111-8111-111111111111
 printf '%s\n' '{"type":"user","cwd":"/root/Software/app","entrypoint":"cli","message":{"content":"hi"}}' \
   '{"type":"custom-title","customTitle":"Fix the login page"}' > ~/.claude/projects/-root-Software-app/$old.jsonl
@@ -105,6 +106,8 @@ keys g j Enter; want "Enter on an open session goes to its tab" is '#{pane_curre
 ok "  without a second copy" test "$(tmux list-windows | wc -l)" = "$tabs"
 keys M-Left; raw $'\e[<0;5;2M'; raw $'\e[<0;5;2m'; want "a click folds a project" eval '! shows "● Claude · Started here"'
 keys Enter; want "Enter on a project: a new session there" test "$(tmux list-windows | wc -l)" != "$tabs"
+
+want "project defaults to Happier Claude" shows "happier claude"
 
 step "another machine's sessions (sidebar-hosts): a user of its own behind an sshd"
 useradd -m -s /bin/bash far

@@ -33,19 +33,20 @@ The Herdr app is a separate program from the `herdr` in the terminal, with its o
 
 ### The Projects card
 
-Projects lists Claude Remote Control, live Codex threads and Happier sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Nothing is installed on the other machines.
+Projects lists local repositories, live Claude and Codex sessions and Happier sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Nothing is installed on the other machines.
 
 Rows start with the agent name. A leading `H ·` identifies Happier. Hover for the full title, owner and action.
 
-A running `claude-rc@<folder>` user service also keeps its project visible without a session. Codex sessions appear under the closest such folder or their working directory.
+Both sidebars use `ghq list -p` on each host, so idle repositories stay visible even with Claude Remote Control disabled. Running `claude-rc@<folder>` services can add folders outside that list. Pair Happier on each host for the default launch buttons. Expand a project for native launches, including when Happier is offline.
 
 | On | Does |
 |---|---|
 | the arrow in the "Projects" row | collapse all projects, or expand everything when none is open |
 | a machine | fold or unfold its projects; shown when there is more than one |
 | a project | fold or unfold its sessions |
-| `+` on a project | new session: `claude --remote-control` in a new tab there, on the project's machine |
-| the terminal button on a project | start Codex in a new tab on that machine |
+| `+` on a project | start `happier claude` on the project's machine |
+| the terminal button on a project | start `happier codex` on that machine |
+| terminal / `+` in the expanded **Native** row | start `codex` / `claude --remote-control` directly |
 | a row marked `H ·` | focus an existing Herdr terminal, attach to a live Happier session or resume a stopped one (`↻`) in its folder on its original machine |
 | a session in Herdr | focus its terminal |
 | a Codex session on the shared server, or its terminal button | continue the same thread in Herdr on that machine with `codex resume --remote unix:// <id>` |

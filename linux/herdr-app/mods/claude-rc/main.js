@@ -1,4 +1,4 @@
-// Projects with Claude Remote Control, live Codex threads or Happier sessions, here and on each connected machine.
+// ghq projects and agent sessions, here and on each connected machine.
 // The data comes from sessions.py, which runs in WSL when the app is on Windows, and is sent to other machines.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -131,13 +131,17 @@ export default class ClaudeRc extends View {
         .child(icon(`chevron-${open ? "down" : "right"}`, 12).text_color(t.dim))
         .child(div().flex_1().min_w(0).truncate().text_color(real.length ? t.foreground : t.muted).child(p.name))
         .when(this.hovered === id, el => el.child(
-          this.button(t, `${id}-codex`, "terminal", "New Codex session", () => this.openTab(p, ["codex"]))))
+          this.button(t, `${id}-codex`, "terminal", "New Happier Codex session", () => this.openTab(p, [p.happierExe, "codex"]))))
         .child(this.hovered === id
-          ? this.button(t, `${id}-new`, "plus", "New Claude session", () => this.openTab(p, ["claude", "--remote-control"]))
+          ? this.button(t, `${id}-new`, "plus", "New Happier Claude session", () => this.openTab(p, [p.happierExe, "claude"]))
           : div().flex_none().text_size(11.5).text_color(needs && !open ? t.blocked : t.dim)
             .child(needs && !open ? "Needs you" : count)),
-      ...(!open ? [] : p.sessions.length ? p.sessions.map(s => this.session(t, s, inset, p))
-        : [h_flex().h(28).pl(26 + inset).flex_none().items_center().text_color(t.dim).child("No sessions")]),
+      ...(open ? [
+        ...p.sessions.map(s => this.session(t, s, inset, p)),
+        h_flex().h(26).pl(26 + inset).gap(6).items_center().text_color(t.dim).text_size(11.5).child("Native")
+          .child(this.button(t, `${id}-native-codex`, "terminal", "New native Codex session", () => this.openTab(p, ["codex"])))
+          .child(this.button(t, `${id}-native-claude`, "plus", "New native Claude session", () => this.openTab(p, ["claude", "--remote-control"]))),
+      ] : []),
     ];
   }
 

@@ -29,7 +29,7 @@ def project_for(cwd, folders):
 
 
 def folder_for(cwd, folders, remote):
-    """Where a session is listed: its service's project, else its own folder if it has Remote Control on."""
+    """Where a session is listed: the closest project, else its own folder if it has Remote Control on."""
     return project_for(cwd, folders) or (cwd.split("/.claude/worktrees/")[0] or None if remote else None)
 
 
@@ -165,7 +165,7 @@ def codex_files():
     return names, terminals, files
 
 
-def codex_sessions(projects, services):
+def codex_sessions(projects, folders):
     names, terminals, files = codex_files()
     for path, (pid, terminal, shared) in files.items():
         try:
@@ -178,7 +178,7 @@ def codex_sessions(projects, services):
                 status = codex_status(stream)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
-        projects.setdefault(project_for(cwd, services) or cwd, []).append({
+        projects.setdefault(project_for(cwd, folders) or cwd, []).append({
             "id": sid, "pid": pid, "agent": "Codex", "title": clean(names.get(sid) or sid[:8])[:120],
             "status": status, "terminal": terminals.get(sid) or terminal,
             "codex": True, "shared": shared, "cwd": cwd,
@@ -274,6 +274,10 @@ def merge_happier(native, relay):
     return remaining.values()
 
 
+def happier_exe():
+    return shutil.which("happier") or str(Path.home() / ".local/bin/happier")
+
+
 def happier_sessions():
     """Only this machine on its selected relay. Each SSH host runs its own scan."""
     home = Path(os.environ.get("HAPPIER_HOME_DIR") or Path.home() / ".happier")
@@ -281,7 +285,7 @@ def happier_sessions():
     try:
         settings = json.loads(read(home / "settings.json"))
         machine = settings["machineIdByServerId"][settings["activeServerId"]]
-        exe = shutil.which("happier") or str(Path.home() / ".local/bin/happier")
+        exe = happier_exe()
         if not isinstance(machine, str) or not machine:
             return []
         args = [exe, "session", "list", "--json", "--limit", "100"]
@@ -306,6 +310,17 @@ def happier_sessions():
     return list(result.values())
 
 
+def ghq_projects():
+    home = Path.home()
+    exe = shutil.which("ghq") or str(home / ".local/bin/ghq")
+    env = {"GHQ_ROOT": str(home / "Software"), **os.environ}
+    try:
+        out = subprocess.run([exe, "list", "-p"], capture_output=True, text=True, env=env, timeout=10, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [os.path.realpath(path) for path in out.stdout.splitlines() if os.path.isabs(path)]
+
+
 def main():
     try:
         units = subprocess.run(
@@ -313,12 +328,15 @@ def main():
             capture_output=True, text=True, check=True).stdout
     except (FileNotFoundError, subprocess.CalledProcessError):
         units = "[]"
-    projects = {folder_of(u["unit"]): [] for u in json.loads(units)}
-    services = list(projects)
+    projects = {path: [] for path in ghq_projects()}
+    for unit in json.loads(units):
+        if folder := folder_of(unit["unit"]):
+            projects.setdefault(os.path.realpath(folder), [])
+    folders = list(projects)
     for s, pid in live_claude():
         served = folder_of(read(f"/proc/{pid}/cgroup"))
         bridge = s.get("bridgeSessionId") or ""
-        folder = served or folder_for(s.get("cwd", ""), services, bool(bridge))
+        folder = os.path.realpath(served) if served else folder_for(s.get("cwd", ""), folders, bool(bridge))
         if not folder:
             continue
         title, first, talked = transcript(s.get("sessionId", ""))
@@ -333,12 +351,13 @@ def main():
             "terminal": None if served else terminal_of(pid),
             "url": f"https://claude.ai/code/{bridge}" if re.fullmatch(r"session_\w+", bridge) else None,
         })
-    codex_sessions(projects, services)
+    codex_sessions(projects, folders)
     native = (s for group in projects.values() for s in group)
     for row in merge_happier(native, happier_sessions()):
-        folder = project_for(row["cwd"], services) or row["cwd"]
+        folder = project_for(row["cwd"], folders) or row["cwd"]
         projects.setdefault(folder, []).append(row)
-    print(json.dumps([{"folder": f, "name": Path(f).name, "sessions": sorted(s, key=lambda x: x["title"].lower())}
+    exe = happier_exe()
+    print(json.dumps([{"folder": f, "happierExe": exe, "name": Path(f).name, "sessions": sorted(s, key=lambda x: x["title"].lower())}
                       for f, s in projects.items()]))
 
 

@@ -49,8 +49,9 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude, Codex 
 | `Alt-Up` / `Alt-Down` | to Projects / to Spaces |
 | `Alt-Right` / `Esc` | back to the terminal |
 | `Space`, `Left` / `Right` | fold / unfold |
-| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; on the web: open it in the browser; open in Herdr: say where; project: new session there; tab: go to it |
-| `n` / `c` / `F8` | new Claude session / new Codex session / plain new tab in the selected project |
+| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; on the web: open it in the browser; open in Herdr: say where; project: start `happier claude`; tab: go to it |
+| `n` / `c` / `F8` | start `happier claude` / `happier codex` / a plain tab in the selected project |
+| `N` / `C` | start native `claude` / `codex` in the selected project |
 | `F2` | rename the selected tab or byobu session |
 | `Ctrl-W` `Ctrl-W` | close the selected tab, or the pane of the selected session |
 | `/` | search projects and sessions |
