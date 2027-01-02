@@ -32,9 +32,10 @@ from pathlib import Path
 SCANNER = Path(__file__).resolve().parents[2] / "agents/sessions.py"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SCANNER.parent))
-from sessions import DAY, RECENT, HAPPY_ID, UUID, Scanner, byobu, claude_url, clean, dump, inner, launch_commands, read, resume_command
+from sessions import DAY, HAPPY_ID, UUID, Scanner, byobu, claude_url, clean, dump, inner, launch_commands, live_sessions, read, resume_command
 
 LAUNCH = {key: shlex.join(argv) for key, argv in launch_commands().items()}
+PROJECT_KEYS = ["Happier  n Claude · c Codex", "Native   N Claude · C Codex"]
 HOME = Path.home()
 HOSTS = HOME / ".config/byobu/sidebar-hosts"
 COLORS = {"pink": "#ff7edb", "purple": "#b893ce", "text": "#f4eaff", "dim": "#a99bbd", "muted": "#6a5a7a",
@@ -232,24 +233,14 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
         mark, color = MARKS[top]
         yield {"key": p, "kind": "project", "obj": p, "project": p, "default": top != "closed",
                "parts": [("purple", " ▾ " if opened else " ▸ ", 0), ("dim" if quiet else "purple", name, not quiet)],
-               "right": None if opened or not sessions else ("muted", age(now - sessions[0]["at"])) if top == "closed" else
+               "right": None if opened or not sessions else
                         ("pulse" if top == "working" else color, mark)}
         if not opened:
             return
-        few = [s for s in sessions if s["status"] != "closed"]
-        few += [s for s in sessions if s["status"] == "closed" and (quiet or now - s["at"] < RECENT)][:3]
-        for s in sessions if filtered else few:
+        for s in sessions:
             yield from session_rows(p, s)
-        if not filtered and len(few) < len(sessions):
-            key, rest = p + "\0older", sessions[len(few):]
-            opened = is_open(key, False)
-            yield {"key": key, "kind": "fold", "obj": None, "project": p, "default": False,
-                   "parts": [("muted", "  ▾ " if opened else "  ▸ ", 0), ("muted", f"{len(rest)} older", 0)], "right": None}
-            if opened:
-                for s in rest:
-                    yield from session_rows(p, s)
 
-    busy, recent, quiet = [], [], []
+    busy, quiet = [], []
     for p, sessions in sorted(projects.items(), key=lambda kv: os.path.basename(kv[0]).lower()):
         if filtered:
             named = hit(os.path.basename(p)) and not attention
@@ -257,13 +248,14 @@ def build(projects, spaces, current, toggled, query="", attention=False, now=Non
                 os.path.basename(p), s["title"], s["id"] if s.get("happier") else "", s["agent"], WORDS[s["status"]], s.get("where"), s.get("host"))]
             if not sessions and not named:
                 continue
-        live = any(s["status"] != "closed" for s in sessions)
-        (busy if live else recent if any(now - s["at"] < RECENT for s in sessions) else quiet).append((p, sessions))
-    top = [r for p, s in busy + recent for r in project_rows(p, s, False)]
+        else:
+            sessions = live_sessions(sessions)
+        (busy if sessions else quiet).append((p, sessions))
+    top = [r for p, s in busy for r in project_rows(p, s, False)]
     if quiet and not filtered:
         opened = is_open("quiet", False)
         top.append({"key": "quiet", "kind": "fold", "obj": None, "project": None, "default": False, "right": None,
-                    "parts": [("muted", " ▾ " if opened else " ▸ ", 0), ("dim", f"{len(quiet)} quiet projects", 0)]})
+                    "parts": [("muted", " ▾ " if opened else " ▸ ", 0), ("dim", f"Quiet projects · {len(quiet)}", 0)]})
     if filtered or is_open("quiet", False):
         top += [r for p, s in quiet for r in project_rows(p, s, True)]
 
@@ -565,7 +557,7 @@ class UI:
             lines = wrap(r["what"], w, 2) + ["subagent · " + ("working" if r["status"] == "working" else "done")]
         elif r["kind"] == "project":
             lines = wrap(r["obj"].replace(str(HOME), "~", 1), w, 2)
-            lines += ["Happier  n Claude · c Codex", "Native   N Claude · C Codex"]
+            lines += PROJECT_KEYS
         elif r["kind"] == "host":
             lines = [cut(s.host, w)] + wrap(s.error, w, 3)
         elif r["kind"] == "tab":
@@ -591,6 +583,8 @@ class UI:
                      ("dim", " closes, else cancel", 0)], None, w, pulse)]
         elif self.message:
             foot += [text("yellow", " " + t) for t in wrap(self.message, w - 2, 2)]
+        elif h < 30 and (self.row() or {}).get("kind") == "project":
+            foot += [text("cyan", " " + hint) for hint in PROJECT_KEYS]
         else:
             foot += [paint([(c, m + " ", 0) if i % 2 == 0 else ("dim", m, 0) for i, (c, m) in enumerate(
                          [("pulse", " ●"), (0, "work "), ("yellow", "◐"), (0, "needs you "), ("cyan", "◌"), (0, "idle")])], None, w, pulse),
@@ -704,8 +698,11 @@ def check():
                 "/p/old": []}
     def keys(*a, **k):
         return [[r["key"] for r in rows] for rows in build(projects, {"main": [tab]}, "main", *a, now=now, **k)]
-    assert keys(set()) == [["/p/app", "l", "l/0", "c0", "c1", "c2", "/p/app\0older", "quiet"], ["space:main", "tab:main:1"]]
+    assert keys(set()) == [["/p/app", "l", "l/0", "quiet"], ["space:main", "tab:main:1"]]
     assert keys({"/p/app", "quiet"})[0] == ["/p/app", "quiet", "/p/old"]
+    projects["/p/old"] = projects["/p/app"][1:]
+    assert keys({"quiet", "/p/old"})[0] == ["/p/app", "l", "l/0", "quiet", "/p/old"]
+    projects["/p/old"] = []
     assert keys(set(), query="closed 4") == [["/p/app", "c4"], []] and keys(set(), attention=True) == [[], []]
     for rows in build(projects, {"main": [tab]}, "main", set(), now=now):
         for r in rows:

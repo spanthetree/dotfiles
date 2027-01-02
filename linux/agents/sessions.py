@@ -221,6 +221,11 @@ def claude_url(bridge):
     return f"https://claude.ai/code/{bridge}" if re.fullmatch(r"session_\w+", bridge or "") else None
 
 
+def live_sessions(rows):
+    """Both sidebars hide history unless explicitly searched in Byobu."""
+    return [s for s in rows if s["status"] != "closed"]
+
+
 def happier_row(row, machine):
     if not isinstance(row, dict) or row.get("machineId") != machine or row.get("archivedAt") is not None:
         return None
@@ -500,7 +505,7 @@ class Scanner:
         projects = {p: [] for p in self.ghq()}
         if desktop:
             projects.update((p, []) for p in service_folders())
-            self.happier = happier_sessions()
+            self.happier = live_sessions(happier_sessions())
         elif time.monotonic() >= self.refresh_at and self.refreshing.acquire(False):
             # The relay must not block keyboard input or local discovery.
             self.refresh_at = time.monotonic() + 10

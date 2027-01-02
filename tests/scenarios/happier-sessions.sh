@@ -32,7 +32,9 @@ exe = str(pathlib.Path.home() / ".local/bin/happier")
 assert projects[idle]["launch"] == {"codex": [exe, "codex"], "claude": [exe, "claude"],
                                     "nativeClaude": ["claude", "--remote-control"], "nativeCodex": ["codex"]}
 desktop = {s["id"]: s for s in projects["/tmp/a b"]["sessions"]}
-assert {r["id"]: dict(r, argv=sessions.resume_command(r, desktop=True)) for r in rows} == desktop
+assert {r["id"]: dict(r, argv=sessions.resume_command(r, desktop=True)) for r in sessions.live_sessions(rows)} == desktop
+assert set(desktop) == {"live123", "wait123"}
+assert [r["key"] for r in ns["build"]({"/tmp/a b": rows}, {}, None, set())[0]] == ["/tmp/a b", "live123", "wait123"]
 assert [s["status"] for s in rows] == ["idle", "closed", "waiting"]
 # One terminal-launched session appears in the native scanner and on the relay.
 locks = pathlib.Path.home() / ".happier/tmp/session-runner-locks"
@@ -83,7 +85,8 @@ for key, cmd in [("\r", "happier claude"), ("n", "happier claude"), ("c", "happi
     assert calls.pop() == ("far", ns["there"](idle, cmd))
 for s in rows:
     action = "resume" if s["id"] == "past123" else "attach"
-    assert desktop[s["id"]]["argv"][-2:] == [action, s["id"]]
+    if action == "attach":
+        assert desktop[s["id"]]["argv"][-2:] == [action, s["id"]]
     ui.row = lambda: dict(kind="session", obj=s)
     ui.enter()
     folder, cmd = calls.pop()
