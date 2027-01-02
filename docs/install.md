@@ -61,7 +61,7 @@ On every system it adds three lines at the end of `~/.ssh/config` that include t
 
 1. asks you to sign in to GitHub with `gh`, only when git can't read the repo yet. git then uses that sign-in for https; a credential helper you set up yourself is left alone
 2. clones the repo to its ghq path, `~/Software/<host>/<owner>/<repo>`, or fast-forwards a clean clone that's already there
-3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki's `agents/` folder: rules, skills and MCP servers added to the shared ones)
+3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki checkout root, from which agents-dotfiles reads the `agents/` folder)
 4. links `~/.config/dotfiles/private-patterns` to the wiki's `dotfiles/private-patterns`, when it has that file: one list for the [privacy check before commits](development.md#privacy-check-before-commits) on all your machines. A different list already on the machine stays, with a warning
 
 Files you wrote there yourself are backed up first. The choice is kept in `~/.config/dotfiles/env`, so later runs need no flag. If the sign-in or the clone fails, the rest of the machine is still set up, and the next run tries again.
@@ -198,7 +198,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.suzieq/inventory.yml` | devices for SuzieQ to poll (`sq-poller -I ~/.suzieq/inventory.yml`) |
 | `~/.config/GeoIP.conf` | MaxMind account ID and license key for trippy's GeoIP data; written by the installer when you enter them |
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
-| `~/.config/byobu/sidebar-hosts` | ssh hosts whose Claude and Codex sessions the [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) lists too, one a line |
+| `~/.config/byobu/sidebar-hosts` | one SSH host per line for remote repositories and sessions in the [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) |
 | `~/.config/byobu/no-sidebar` | touch it to start byobu without its [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) |
 | `~/.config/herdr/autolaunch` | touch it to start Herdr instead (see [herdr](herdr.md)) |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |

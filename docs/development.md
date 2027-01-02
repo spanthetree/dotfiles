@@ -15,6 +15,8 @@ CI runs all of these on every pull request and on `main` ([`.github/workflows/ch
 - Windows installer helpers: `powershell -ExecutionPolicy Bypass -File windows\test_install.ps1`.
 - Secrets: CI runs gitleaks over the whole history.
 
+For changes to project discovery or launch keys, run `tests/run.sh sidebar happier-sessions herdr-app`. The fixtures exercise SSH, idle repositories, native launch keys and relay results. The real CLI install and uninstall use `tests/run.sh happier`. Use `tests/run.sh happier-app happier-windows` for migration from managed desktop installs and `tests/run.sh upstream` for tracking-branch comparisons. Desktop clicks and phone control require separate manual checks.
+
 ## Privacy check before commits
 
 The repo is public. `.githooks/pre-commit` (turned on by the installer: `core.hooksPath` in this clone) stops a commit that adds a secret gitleaks recognises, an email address (other than noreply and example ones), or a line matching one of your own patterns in `~/.config/dotfiles/private-patterns`: one extended regex per line, case-insensitive, `#` for comments. Put your name, email, hostnames, employer, internal domains and home IPs there. That file is never in the repo: it stays on your machine, or is a link to your private wiki's `dotfiles/private-patterns` ([`--env`](install.md#one-wiki-per-machine---env)). The same hook runs in the project-wiki and agents-dotfiles checkouts, which are public too; a checkout with hooks of its own is left alone. A checked false alarm: `git commit --no-verify`.
