@@ -5,6 +5,10 @@ echo '{"activeServerId":"test","machineIdByServerId":{"test":"here"}}' > ~/.happ
 cat > ~/.local/bin/happier <<'PY'
 #!/usr/bin/python3 -I
 import json, sys
+if sys.argv[1:3] == ["session", "set-title"]:
+    with open("/tmp/titles", "a") as f:
+        print(json.dumps(sys.argv[3:]), file=f)
+    sys.exit()
 assert sys.argv[1:5] == ["session", "list", "--json", "--limit"]
 row = dict(machineId="here", path="/tmp/a b", active=True, id="live123", agentId="codex", updatedAt=1000)
 first = "--cursor" not in sys.argv
@@ -121,6 +125,26 @@ with patch.object(sessions, "codex_files", return_value=source), patch.object(se
     assert [s["id"] for s in sessions.Scanner().projects()[idle]] == [cid]
     closed = next(s for s in scanner.projects({})[idle] if s["id"] == sid)
     assert sessions.resume_command(closed) == ["codex", "resume", sid]
+    # Live native names publish once per change. Skip Claude prompt previews and Codex placeholders.
+    import threading
+    claude.update(entrypoint="sdk-cli", nameSource="derived", name="Prompt preview")
+    assert not list(scanner.claude(None))
+    source[2][path] = (pid, None, False)
+    for agent, relay_id in [("Codex", "live123"), ("Claude", "wait123")]:
+        scanner.happier = [dict(next(r for r in rows if r["id"] == relay_id), runner=pid)]
+        source[0][sid] = "Happier session live123"
+        scanner.projects({})
+        for title in ("First", "First", "Renamed & quoted"):
+            if agent == "Claude":
+                claude.update(name=title, nameSource="custom")
+            else:
+                source[0][sid] = title
+            scanner.projects({})
+            for t in threading.enumerate():
+                if t is not threading.current_thread():
+                    t.join()
+    assert [json.loads(line) for line in open("/tmp/titles")] == [
+        [relay_id, title] for relay_id in ("live123", "wait123") for title in ("First", "Renamed & quoted")]
 pathlib.Path("/root/.local/bin/happier").write_text("#!/bin/sh\nexit 1\n")
 assert sessions.happier_sessions() == []
 PY
