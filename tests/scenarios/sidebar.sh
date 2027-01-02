@@ -133,7 +133,7 @@ printf '# a comment\nfar@localhost\nnobody@localhost\n' > ~/.config/byobu/sideba
 side() { local s; for s in /tmp/tmux-0/byobu-sidebar-*; do tmux -S "$s" "$@"; done; }
 side kill-pane -t :.0; keys M-s; want "the sidebar again" shows PROJECTS
 want "its session, in the same project here" eval 'screen | grep -q "Claude · From the .*localhost"'
-want "a project only it has" shows far-only
+no "a remote project with only closed history stays folded away" shows far-only
 want "one that refuses: offline" eval 'screen | grep -q "localhost  *offline"'
 keys / ; raw phone; keys Down Down Enter Enter
 want "Enter on a Remote Control session: its page" grep -qx 'https://claude.ai/code/session_abc' /tmp/opened
@@ -142,7 +142,9 @@ want "Enter on one in a tab there: that tab" shows "claude --resume 44444444"
 ok "  live, not a copy" test "$(pgrep -u far -fc '^/bin/bash .*bin/claude')" = 1
 ok "  in a view of its own" eval '[[ $(as_far "tmux list-clients" | wc -l) == 1 && $(as_far "tmux list-sessions" | wc -l) == 2 ]]'
 tmux kill-window; want "  gone with its tab here" eval '[[ $(as_far "tmux list-sessions" | wc -l) == 1 ]]'
-keys M-Left Escape M-Left / ; raw "far and closed"; keys Down Enter Enter
+keys M-Left Escape M-Left / ; raw "far and closed"
+want "search reveals the remote project" shows far-only
+keys Down Enter Enter
 want "Enter on a closed one: resumed there" pgrep -u far -f 'claude --resume 33333333'
 tmux kill-window; want "  and ends with its tab" eval '! pgrep -u far -f "claude --resume 33333333"'
 as_far 'tmux kill-server'

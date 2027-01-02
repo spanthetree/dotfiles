@@ -60,12 +60,14 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude, Codex 
 
 A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
 
-**Agent labels:** `Claude ·` and `Codex ·` identify native sessions. `H · Claude ·` and `H · Codex ·` identify Happier sessions. Search for `happier` with `/`. On an `H ·` row, `Enter` focuses its Byobu tab if present. Otherwise it runs `happier attach` for a live session or `happier resume` for a stopped, resumable one on the original host. Each host needs a paired CLI. Search includes older resumable Happier sessions. Archived sessions are hidden.
+The default view shows live sessions only. Use `/` to search closed native and resumable Happier sessions. Archived Happier sessions stay hidden.
+
+**Agent labels:** `Claude ·` and `Codex ·` identify native sessions. `H · Claude ·` and `H · Codex ·` identify Happier sessions. Search for `happier` with `/`. On an `H ·` row, `Enter` focuses its Byobu tab if present. Otherwise it runs `happier attach` for a live session or `happier resume` for a stopped, resumable one on the original host. Each host needs a paired CLI.
 
 **Other machines.** Put one SSH host per line in `~/.config/byobu/sidebar-hosts` and open a new terminal. Each host needs `/usr/bin/python3` and a noninteractive SSH login. Test with `ssh -o BatchMode=yes <host> true`. The sidebar sends its scanner over SSH and retries disconnected hosts every 30 seconds.
 
 - Install `ghq` on the host to list idle repositories under **quiet projects**. Search by repository name with `/`. Matching paths under each home directory share a project row. New launches on a shared row run locally. A remote-only project launches there.
-- Remote rows include live sessions, native sessions closed in the last seven days and older Happier sessions that the relay still marks resumable. Pair Happier on each host for those rows and the default launch keys.
+- Remote search includes native sessions closed in the last seven days and older Happier sessions that the relay still marks resumable. Pair Happier on each host for those rows and the default launch keys.
 - On a session, `Enter` uses its original host. It can show a remote Byobu tab over SSH, attach or resume through Happier, open a native Claude web link or resume a closed native thread.
 
 ### kitty (`linux/kitty/dotfiles.conf`)

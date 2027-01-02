@@ -63,7 +63,7 @@ export default class ClaudeRc extends View {
   }
 
   isOpen(project) {
-    return this.open[project.key] ?? project.sessions.some(s => !s.blank && s.status !== "closed");
+    return this.open[project.key] ?? project.sessions.some(s => !s.blank);
   }
 
   setOpen(keys, open, cx) {
@@ -90,7 +90,6 @@ export default class ClaudeRc extends View {
     if (session.status === "waiting") return h_flex().h(18).px(6).flex_none().items_center().rounded(5)
       .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child("Needs you");
     const slot = h_flex().w(14).flex_none().items_center().justify_center();
-    if (session.status === "closed") return slot.text_color(t.dim).child("↻");
     if (session.status === "working") return slot.child(icon("spinner", 12).text_color(t.working).spin(900));
     return slot.child(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim));
   }
@@ -98,7 +97,7 @@ export default class ClaudeRc extends View {
   session(t, s, inset, p) {
     const id = `rc-session-${s.key}`;
     const over = this.hovered === id;
-    const action = s.happier ? (s.status === "closed" ? "Resume in Happier" : "Attach with Happier") : "Continue in Herdr";
+    const action = s.happier ? "Attach with Happier" : "Continue in Herdr";
     const resume = s.argv && !s.terminal ? () => this.openTab(p, s.argv, s.cwd) : null;
     const go = s.terminal ? () => run("pane.focus", { terminal: s.terminal }) : s.url ? cx => cx.open_url(s.url) : resume;
     const where = s.terminal ? "In Herdr: click to show it" : s.url ? "Click to open on claude.ai" : resume ? action : "In another terminal";
@@ -106,7 +105,7 @@ export default class ClaudeRc extends View {
       .hover(el => el.bg(t.hover)).on_hover(this.hover(id))
       .tooltip([s.happier ? "Happier" : "Native", s.agent, s.title, s.waiting, where].filter(Boolean).join(" · "))
       .when(Boolean(go), el => el.cursor_pointer().on_click((_e, cx) => go(cx)))
-      .child(div().flex_1().min_w(0).truncate().text_color(s.blank || s.status === "closed" ? t.dim : s.status === "idle" ? t.muted : t.foreground)
+      .child(div().flex_1().min_w(0).truncate().text_color(s.blank ? t.dim : s.status === "idle" ? t.muted : t.foreground)
         .child(`${s.happier ? "H · " : ""}${s.agent} · ${s.blank ? "Ready, nothing said yet" : s.title}`))
       .when(over && Boolean(resume), el => el.child(
         this.button(t, `${id}-continue`, "terminal", action, resume)))
@@ -119,6 +118,10 @@ export default class ClaudeRc extends View {
 
   project(t, p, inset) {
     const id = `rc-project-${p.key}`;
+    const launch = (label, claude, codex) => h_flex().flex_none().items_center().text_size(11.5).text_color(t.muted)
+      .child(label[0])
+      .child(this.button(t, `${id}-${claude}`, "plus", `New ${label} Claude session`, () => this.openTab(p, p.launch[claude])))
+      .child(this.button(t, `${id}-${codex}`, "terminal", `New ${label} Codex session`, () => this.openTab(p, p.launch[codex])));
     const real = p.sessions.filter(s => !s.blank);
     const open = this.isOpen(p);
     const needs = real.some(s => s.status === "waiting");
@@ -129,25 +132,18 @@ export default class ClaudeRc extends View {
         .on_click((_e, cx) => this.setOpen([p.key], !open, cx))
         .child(icon(`chevron-${open ? "down" : "right"}`, 12).text_color(t.dim))
         .child(div().flex_1().min_w(0).truncate().text_color(real.length ? t.foreground : t.muted).child(p.name))
-        .when(this.hovered === id, el => el.child(
-          this.button(t, `${id}-codex`, "terminal", "New Happier Codex session", () => this.openTab(p, p.launch.codex))))
         .child(this.hovered === id
-          ? this.button(t, `${id}-new`, "plus", "New Happier Claude session", () => this.openTab(p, p.launch.claude))
+          ? h_flex().flex_none().gap(6).child(launch("Happier", "claude", "codex")).child(launch("Native", "nativeClaude", "nativeCodex"))
           : div().flex_none().text_size(11.5).text_color(needs && !open ? t.blocked : t.dim)
             .child(needs && !open ? "Needs you" : count)),
-      ...(open ? [
-        ...p.sessions.map(s => this.session(t, s, inset, p)),
-        h_flex().h(26).pl(26 + inset).gap(6).items_center().text_color(t.dim).text_size(11.5).child("Native")
-          .child(this.button(t, `${id}-native-codex`, "terminal", "New native Codex session", () => this.openTab(p, p.launch.nativeCodex)))
-          .child(this.button(t, `${id}-native-claude`, "plus", "New native Claude session", () => this.openTab(p, p.launch.nativeClaude))),
-      ] : []),
+      ...(open ? p.sessions.map(s => this.session(t, s, inset, p)) : []),
     ];
   }
 
   machine(t, { name, layout }, titled) {
     const { projects, error } = this.found.get(name) ?? {};
     const offline = Boolean(name) && layout === "unavailable";
-    const has = p => p.sessions.some(s => !s.blank && s.status !== "closed");
+    const has = p => p.sessions.some(s => !s.blank);
     const list = offline ? [] : [...(projects ?? [])].sort((a, b) => has(b) - has(a) || a.name.localeCompare(b.name));
     const note = offline ? "Not connected" : error ? `Can't read the sessions: ${error}`
       : !projects ? "Loading" : list.length ? null : "No sessions";

@@ -33,21 +33,20 @@ The Herdr app is a separate program from the `herdr` in the terminal, with its o
 
 ### The Projects card
 
-Projects lists local repositories, live Claude and Codex sessions and Happier sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Herdr sends the scanner to each connected machine. Run `happier setup` on each one where you want Happier sessions. Byobu’s SSH host list and Herdr’s Machines list are configured separately.
+Projects lists local repositories, live native and Happier sessions on this computer and each connected machine (Settings > Machines). It refreshes every 10 seconds while the window is visible. Herdr sends the scanner to each connected machine. Run `happier setup` on each one where you want Happier sessions. Byobu’s SSH host list and Herdr’s Machines list are configured separately.
 
 Rows start with the agent name. A leading `H ·` identifies Happier. Hover for the full title, owner and action.
 
-Both sidebars use `ghq list -p` on each host, so idle repositories stay visible even with Claude Remote Control disabled. Running `claude-rc@<folder>` services can add folders outside that list. Pair Happier on each host for the default launch buttons. Expand a project for native launches, including when Happier is offline.
+Both sidebars use `ghq list -p` on each host, so idle repositories stay visible even with Claude Remote Control disabled. Running `claude-rc@<folder>` services can add folders outside that list. Pair Happier on each host for the default launch buttons. Hover over the project title for both launch groups, even when folded. Native launches work when Happier is offline.
 
 | On | Does |
 |---|---|
 | the arrow in the "Projects" row | collapse all projects, or expand everything when none is open |
 | a machine | fold or unfold its projects; shown when there is more than one |
 | a project | fold or unfold its sessions |
-| `+` on a project | start `happier claude` on the project's machine |
-| the terminal button on a project | start `happier codex` on that machine |
-| terminal / `+` in the expanded **Native** row | start `codex` / `claude --remote-control` directly |
-| a row marked `H ·` | focus an existing Herdr terminal, attach to a live Happier session or resume a stopped one (`↻`) in its folder on its original machine |
+| **H** · `+` / terminal | start `happier claude` / `happier codex` on the project's machine |
+| **N** · `+` / terminal | start `claude --remote-control` / `codex` directly on that machine |
+| a row marked `H ·` | focus its Herdr terminal or attach with Happier on its original machine |
 | a session in Herdr | focus its terminal |
 | a Codex session on the shared server, or its terminal button | continue the same thread in Herdr on that machine with `codex resume --remote unix:// <id>` |
 | a Claude session with a web link outside Herdr | open it on claude.ai |
@@ -57,9 +56,9 @@ Both sidebars use `ghq list -p` on each host, so idle repositories stay visible 
 - **Marks:** a spinner is working, "Needs you" is waiting for an answer, a ring is idle.
 - **Needs:** `python3` on each machine (in WSL on Windows). Claude services use systemd. Codex detection reads open rollout files in `~/.codex/sessions` through Linux `/proc`.
 - **Codex limits:** Standalone sessions outside Herdr are view-only. Codex shows working or idle. The web link and teleport command are Claude-only.
-- **Happier:** Requires a paired CLI on each host. The two sidebars share a scanner. It asks the selected relay for this machine’s active and resumable sessions, skipping archived ones. The scanner matches a live agent to the Happier process that launched it and keeps its native title. After exit, Byobu can still match the default `Happier session <id>` title to a resumable Codex session in the same folder. Renamed history may appear separately. Closing an attached Codex client leaves the host running. In the original `happier codex` terminal, closing Codex returns to Happier remote mode. Press `Ctrl-C` twice there to stop hosting.
+- **Happier:** Requires a paired CLI on each host. The two sidebars share a scanner. It asks the selected relay for this machine’s active and resumable sessions, skipping archived ones. The scanner matches a live agent to the Happier process that launched it and keeps its native title. Closing an attached Codex client leaves the host running. In the original `happier codex` terminal, closing Codex returns to Happier remote mode. Press `Ctrl-C` twice there to stop hosting.
 - **Missing projects or sessions:** Check that the host is connected, that `ghq list -p` includes the folder and that `happier session list --json` works there. The relay scan has a six-second budget and can return a partial list. Native discovery still works if the relay is unavailable. Reconnecting uses the original checkout on that host. It does not copy files or wake a sleeping machine.
-- **Not shown:** closed native sessions and Codex subagents. byobu's [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) also lists closed sessions.
+- **Not shown:** archived Happier sessions, closed sessions and Codex subagents. Use `/` in [Byobu](hotkeys.md#byobu-linuxbyobuprofiletmux) to find closed sessions.
 
 ## Compared with byobu
 
