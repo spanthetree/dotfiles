@@ -19,16 +19,20 @@ cat > ~/.local/bin/ghq <<'SH'
 [ "$*" = "list -p" ] && echo "$GHQ_ROOT/idle project"
 SH
 chmod +x ~/.local/bin/{ghq,happier}
-python3 -I linux/herdr-app/mods/claude-rc/sessions.py > /tmp/herdr.json
+python3 -I linux/agents/sessions.py > /tmp/herdr.json
 python3 -I - <<'PY'
 import json, runpy, shlex, pathlib, os
 ns = runpy.run_path("linux/byobu/bin/sidebar.py")
-rows = ns["happier_sessions"]()
+import sessions
+rows = sessions.happier_sessions()
 projects = {p["folder"]: p for p in json.load(open("/tmp/herdr.json"))}
-idle = ns["Data"]().ghq()[0]
+idle = sessions.Scanner().ghq()[0]
 assert idle.endswith("/idle project") and projects[idle]["sessions"] == []
-assert projects[idle]["happierExe"] == str(pathlib.Path.home() / ".local/bin/happier")
-assert sorted(rows, key=lambda s: s["id"]) == sorted(projects["/tmp/a b"]["sessions"], key=lambda s: s["id"])
+exe = str(pathlib.Path.home() / ".local/bin/happier")
+assert projects[idle]["launch"] == {"codex": [exe, "codex"], "claude": [exe, "claude"],
+                                    "nativeClaude": ["claude", "--remote-control"], "nativeCodex": ["codex"]}
+desktop = {s["id"]: s for s in projects["/tmp/a b"]["sessions"]}
+assert {r["id"]: dict(r, argv=sessions.resume_command(r, desktop=True)) for r in rows} == desktop
 assert [s["status"] for s in rows] == ["idle", "closed", "waiting"]
 # One terminal-launched session appears in the native scanner and on the relay.
 locks = pathlib.Path.home() / ".happier/tmp/session-runner-locks"
@@ -39,28 +43,28 @@ lock = dict(sessionId="live123", pid=pid, processInstanceFingerprint="linux-proc
 (locks / "live123.json").write_text(json.dumps(lock))
 native = dict(id="thread", agent="Codex", pid=os.getpid(), title="Named", cwd="/tmp/a b", status="working")
 other = dict(native, pid=1, id="other")
-extra = ns["merge_happier"]([other, native], ns["happier_sessions"]())
+extra = sessions.merge_happier([other, native], sessions.happier_sessions())
 assert [r["id"] for r in extra] == ["past123", "wait123"] and not other.get("happier")
-assert native["title"] == "Named" and native["status"] == "working" and native["argv"][-2:] == ["attach", "live123"]
+assert native["title"] == "Named" and native["status"] == "working" and sessions.resume_command(native)[-2:] == ["attach", "live123"]
 render = ns["build"]({"/tmp/a b":[native]}, {}, None, set())[0][1]
 assert "H · Codex · " in ns["paint"](render["parts"], render["right"], 34, 0)
 lock["processInstanceFingerprint"] = "linux-proc:0"
 (locks / "live123.json").write_text(json.dumps(lock))
-assert ns["happier_sessions"]()[0]["runner"] is None
+assert sessions.happier_sessions()[0]["runner"] is None
 stopped = dict(rows[1], agent="Codex")
 thread = dict(id="native", agent="Codex", title="Happier session past123", status="closed", cwd="/tmp/a b")
 wrong = dict(thread, cwd="/elsewhere")
 partial = dict(thread, title="Happier session past12")
-assert not list(ns["merge_happier"]([wrong, partial, thread], [stopped]))
+assert not list(sessions.merge_happier([wrong, partial, thread], [stopped]))
 assert not wrong.get("happier") and not partial.get("happier")
-assert thread["id"] == "past123" and thread["argv"][-2:] == ["resume", "past123"]
+assert thread["id"] == "past123" and sessions.resume_command(thread)[-2:] == ["resume", "past123"]
 assert ns["build"]({"/tmp/a b":[thread]}, {}, None, set(), "past123")[0][1]["obj"]["happier"]
 ui = object.__new__(ns["UI"])
 calls = []
 ui.tab = ui.ssh = lambda *args: calls.append(args)
 ui.confirm = ui.input = None
 remote = ns["Remote"]("far")
-line = ns["snapshot"]({idle: [], "/stale": [dict(status="closed", at=0)]}, [idle])
+line = sessions.snapshot({idle: [], "/stale": [dict(status="closed", at=0)]}, [idle])
 remote.projects = ns["adopt"]("far", line)
 assert len(remote.projects) == 1
 inventory = {}
@@ -79,7 +83,7 @@ for key, cmd in [("\r", "happier claude"), ("n", "happier claude"), ("c", "happi
     assert calls.pop() == ("far", ns["there"](idle, cmd))
 for s in rows:
     action = "resume" if s["id"] == "past123" else "attach"
-    assert s["argv"][-2:] == [action, s["id"]]
+    assert desktop[s["id"]]["argv"][-2:] == [action, s["id"]]
     ui.row = lambda: dict(kind="session", obj=s)
     ui.enter()
     folder, cmd = calls.pop()
@@ -88,6 +92,32 @@ for s in rows:
     s = ns["adopt"]("far", line)["/tmp/a b"][1][0]
     ui.enter()
     assert calls.pop() == ("far", ns["there"](folder, cmd))
+# Both clients use the same native records. Only Byobu includes closed native history.
+from unittest.mock import patch
+home = pathlib.Path.home()
+sid = "11111111-1111-4111-8111-111111111111"
+cid = "22222222-2222-4222-8222-222222222222"
+cwd = idle + "/src"
+path = home / ".codex/sessions/rollout-live.jsonl"
+path.parent.mkdir(parents=True)
+path.write_text(json.dumps(dict(payload=dict(id=sid, cwd=cwd, source="cli"))) + '\n{"type":"task_started"}\n')
+claude = dict(sessionId=cid, cwd=cwd, name="Review", status="busy")
+source = ({sid: "Build"}, {}, {path: (pid, None, True)})
+with patch.object(sessions, "codex_files", return_value=source), patch.object(sessions, "live_claude", return_value=[(claude, pid)]):
+    scanner = sessions.Scanner()
+    scanner.refresh_at = float("inf")
+    local = scanner.projects({pid: "pane"})[idle]
+    card = sessions.Scanner().projects()[idle]
+    assert {s["id"] for s in local} == {s["id"] for s in card} == {sid, cid}
+    assert all(s["status"] == "working" for s in local + card)
+    assert all(s["pane"] == "pane" for s in local)
+    assert all(sessions.resume_command(s) is None for s in local)
+    shared = next(s for s in card if s["id"] == sid)
+    assert sessions.resume_command(shared, desktop=True) == ["codex", "resume", "--remote", "unix://", sid]
+    source[2].clear()
+    assert [s["id"] for s in sessions.Scanner().projects()[idle]] == [cid]
+    closed = next(s for s in scanner.projects({})[idle] if s["id"] == sid)
+    assert sessions.resume_command(closed) == ["codex", "resume", sid]
 pathlib.Path("/root/.local/bin/happier").write_text("#!/bin/sh\nexit 1\n")
-assert ns["happier_sessions"]() == []
+assert sessions.happier_sessions() == []
 PY

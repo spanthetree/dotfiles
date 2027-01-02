@@ -29,7 +29,8 @@ ok "in the app menu" test -f ~/.local/share/applications/herdr-app.desktop
 run
 ok "layout copied" cmp linux/herdr-app/layout.json $app/layouts/dotfiles.json
 ok "theme copied" cmp linux/herdr-app/theme.json $app/themes/dotfiles.json
-ok "mod copied" diff -r linux/herdr-app/$mod $app/$mod
+ok "mod copied" diff -r -x sessions.py linux/herdr-app/$mod $app/$mod
+ok "shared scanner copied" cmp linux/agents/sessions.py $app/$mod/sessions.py
 ok "keys copied" cmp linux/herdr-app/keys.json $app/keys.json
 ok "theme and gaps set" jq -e '.theme == "dotfiles" and .layouts.main.pane_gaps == "8"' $app/settings.json
 ok "layout shown" jq -e '.layout == "dotfiles"' $app/shared.json
@@ -93,7 +94,8 @@ no "not the Linux one" test -e ~/.local/bin/herdr-app
 run
 ok "layout copied" cmp linux/herdr-app/layout.json $app/layouts/dotfiles.json
 ok "theme copied" cmp linux/herdr-app/theme.json $app/themes/dotfiles.json
-ok "mod copied" diff -r linux/herdr-app/$mod $app/$mod
+ok "mod copied" diff -r -x sessions.py linux/herdr-app/$mod $app/$mod
+ok "shared scanner copied" cmp linux/agents/sessions.py $app/$mod/sessions.py
 
 ok "keys copied" cmp linux/herdr-app/keys.json $app/keys.json
 ok "layout shown" jq -e '.layout == "dotfiles"' $app/shared.json

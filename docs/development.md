@@ -15,6 +15,8 @@ CI runs all of these on every pull request and on `main` ([`.github/workflows/ch
 - Windows installer helpers: `powershell -ExecutionPolicy Bypass -File windows\test_install.ps1`.
 - Secrets: CI runs gitleaks over the whole history.
 
+Edit [the shared scanner](../linux/agents/sessions.py) for session behavior. Byobu handles keys and tmux actions in `linux/byobu/bin/sidebar.py`. Herdr renders the scanner’s JSON in `linux/herdr-app/mods/claude-rc/main.js`. Open a fresh terminal for Byobu changes. Rerun the installer to refresh Herdr’s copy after changing either the scanner or its view.
+
 For changes to project discovery or launch keys, run `tests/run.sh sidebar happier-sessions herdr-app`. The fixtures exercise SSH, idle repositories, native launch keys and relay results. The real CLI install and uninstall use `tests/run.sh happier`. Use `tests/run.sh happier-app happier-windows` for migration from managed desktop installs and `tests/run.sh upstream` for tracking-branch comparisons. Desktop clicks and phone control require separate manual checks.
 
 ## Privacy check before commits

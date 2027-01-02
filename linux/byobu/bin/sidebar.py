@@ -29,19 +29,14 @@ import tty
 import unicodedata
 from pathlib import Path
 
-SCANNER = Path(__file__).resolve().parents[2] / "herdr-app/mods/claude-rc/sessions.py" if __file__ != "<stdin>" else None
-if SCANNER:
-    sys.dont_write_bytecode = True
-    sys.path.insert(0, str(SCANNER.parent))
-from sessions import (UUID, HAPPY_ID, alive, clean, codex_files, codex_status, describe, happier_command,
-                      ghq_projects, happier_sessions, live_claude, merge_happier, ancestor, read)
+SCANNER = Path(__file__).resolve().parents[2] / "agents/sessions.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCANNER.parent))
+from sessions import DAY, RECENT, HAPPY_ID, UUID, Scanner, byobu, claude_url, clean, dump, inner, launch_commands, read, resume_command
 
+LAUNCH = {key: shlex.join(argv) for key, argv in launch_commands().items()}
 HOME = Path.home()
-DAY = 86400
-TMP = tempfile.gettempdir() + "/"
 HOSTS = HOME / ".config/byobu/sidebar-hosts"
-RECENT = 7 * DAY  # a project with nothing newer is quiet
-CHUNK = 64 * 1024
 COLORS = {"pink": "#ff7edb", "purple": "#b893ce", "text": "#f4eaff", "dim": "#a99bbd", "muted": "#6a5a7a",
           "green": "#72f1b8", "yellow": "#fede5d", "cyan": "#36f9f6",
           "pulse0": "#72f1b8", "pulse1": "#4fa583", "pulse2": "#2c5a4e", "pulse3": "#4fa583"}
@@ -87,203 +82,7 @@ def age(seconds):
     return "now"
 
 
-# ---- what is there
-
-def ends(path, chunk=CHUNK):
-    """The first and last part of a file, as lines."""
-    try:
-        with open(path, "rb") as f:
-            data, size = f.read(chunk), f.seek(0, 2)
-            if size > chunk:
-                f.seek(max(chunk, size - chunk))
-                data += b"\n" + f.read()
-    except OSError:
-        return []
-    return data.decode(errors="replace").split("\n")
-
-
-def project_of(cwd):
-    """The repo a folder belongs to (a worktree counts as its main repo), or the folder itself."""
-    path = Path(os.path.realpath(cwd.split("/.claude/worktrees/")[0]))
-    for p in (path, *path.parents):
-        git = p / ".git"
-        if git.is_dir():
-            return str(p)
-        m = re.match(r"gitdir: (.+)/\.git/worktrees/", read(git)) if git.is_file() else None
-        if m:
-            return os.path.realpath(m[1])
-        if git.is_file():
-            return str(p)
-    return str(path)
-
-
-class Data:
-    """Reads sessions and tabs. Files that haven't changed aren't read again."""
-
-    def __init__(self):
-        self.cache = {}
-        self.happier, self.refresh_at = [], 0
-        self.refreshing = threading.Lock()
-        self.roots = {}
-        self.repos, self.repos_at = [], -1e9
-
-    def cached(self, path, mtime, fn):
-        hit = self.cache.get(path)
-        if not hit or hit[0] != mtime:
-            hit = self.cache[path] = (mtime, fn())
-        return hit[1]
-
-    def root(self, cwd):
-        if cwd not in self.roots:
-            self.roots[cwd] = project_of(cwd)
-        return self.roots[cwd]
-
-    def subagents(self, path, started):
-        """[(status, description)] of a live session: the ones at work, and the last two that finished."""
-        found = []
-        for meta in Path(path[:-len(".jsonl")]).glob("subagents/**/*.meta.json"):
-            try:
-                at = os.stat(str(meta)[:-len(".meta.json")] + ".jsonl").st_mtime
-                m = json.loads(read(meta))
-            except (OSError, ValueError):
-                continue
-            if at >= started:
-                found.append((at, "closed" if m.get("finished") else "working",
-                              clean(m.get("description") or m.get("agentType"))))
-        found.sort(reverse=True)
-        return ([(s, d) for _, s, d in found if s == "working"] + [(s, d) for _, s, d in found if s != "working"][:2])
-
-    def claude(self, panes):
-        files = {}
-        for f in (HOME / ".claude/projects").glob("*/*.jsonl"):
-            if UUID.fullmatch(f.stem):
-                files[f.stem] = str(f)
-        live = set()
-        for s, pid in live_claude():
-            sid = s["sessionId"]
-            live.add(sid)
-            remote = "claude-rc@" in read(f"/proc/{pid}/cgroup") or s.get("entrypoint") == "remote-control"
-            if s.get("entrypoint") == "sdk-cli" and not (remote or s.get("bridgeSessionId")):
-                continue  # a script's own claude -p
-            file = files.get(sid)
-            d = self.cached(file, os.stat(file).st_mtime, lambda: describe(ends(file))) if file else {}
-            if remote and not d.get("title"):
-                continue  # waiting for its first message
-            # Remote Control's server may be in a tab, but its sessions can't be used there
-            pane = None if remote or s.get("entrypoint") == "sdk-cli" else ancestor(pid, panes)
-            chosen = clean(s.get("name")) if s.get("nameSource") != "derived" else None
-            yield {"id": sid, "pid": pid, "agent": "Claude", "cwd": s.get("cwd") or d.get("cwd") or "", "pane": pane,
-                   "title": chosen or d.get("title") or clean(s.get("name")) or "New session",
-                   "status": {"busy": "working", "waiting": "waiting"}.get(s.get("status"), "idle"),
-                   "waiting": clean(s.get("waitingFor")), "asked": d.get("lastPrompt"), "at": s.get("startedAt", 0) / 1000,
-                   "where": self.where(s, pid, pane, remote), "bridge": s.get("bridgeSessionId"),
-                   "subs": self.subagents(file, s.get("startedAt", 0) / 1000) if file else []}
-        for sid, file in files.items():
-            if sid in live:
-                continue
-            try:
-                at = os.stat(file).st_mtime
-            except OSError:
-                continue
-            d = self.cached(file, at, lambda: describe(ends(file)))
-            script = d.get("entrypoint") == "sdk-cli" and "bridge-cse" not in file and not d.get("customTitle")
-            if d.get("title") and d.get("cwd") and not script:
-                yield {"id": sid, "agent": "Claude", "cwd": d["cwd"], "title": d["title"], "status": "closed", "at": at,
-                       "asked": d.get("lastPrompt")}
-
-    @staticmethod
-    def where(s, pid, pane, remote):
-        """Where a live session is open, when that isn't one of this byobu's tabs."""
-        if s.get("entrypoint") == "happier":
-            return "Happier"
-        if pane:
-            return None
-        if remote or s.get("entrypoint") == "sdk-cli":
-            return "web"
-        if s.get("entrypoint") == "claude-vscode":
-            return "VS Code"
-        env = read(f"/proc/{pid}/environ")
-        return "Herdr" if re.search(r"(?:^|\0)(HERDR_ENV|HC_TERMINAL_ID)=", env) else "other"
-
-    def codex(self, panes):
-        files = list((HOME / ".codex/sessions").glob("**/*.jsonl"))
-        if not files:
-            return
-        names, _, opened = codex_files()
-        for f in files:
-            file = str(f)
-            try:
-                at = f.stat().st_mtime
-                with open(file, errors="replace") as h:
-                    meta = self.cached(file, 0, lambda: json.loads(h.readline())["payload"])
-                sid, cwd = meta["id"], meta["cwd"]
-            except (OSError, ValueError, KeyError, TypeError):
-                continue
-            # not codex exec, nor the helpers Codex runs for itself
-            if not UUID.fullmatch(sid) or isinstance(meta.get("source"), dict) or meta.get("originator") == "codex_exec":
-                continue
-            s = {"id": sid, "agent": "Codex", "cwd": cwd, "title": clean(names.get(sid)) or "Codex session", "status": "closed",
-                 "at": at}
-            if f in opened:
-                s["pid"] = opened[f][0]
-                s["pane"] = ancestor(s["pid"], panes)
-                try:
-                    with f.open("rb") as stream:
-                        s["status"] = "working" if codex_status(stream) == "busy" else "idle"
-                except OSError:
-                    continue
-                s["where"] = None if s["pane"] else "ChatGPT" if "remote" in meta.get("originator", "") else "other"
-            yield s
-
-    def ghq(self):
-        if time.monotonic() - self.repos_at > 60:
-            self.repos_at = time.monotonic()
-            self.repos = ghq_projects()
-        return self.repos
-
-    def refresh_happier(self):
-        try:
-            self.happier = happier_sessions()
-        finally:
-            self.refreshing.release()
-
-    def load(self, client):
-        """(projects, spaces, the byobu session this terminal shows)"""
-        current, spaces, panes = byobu(client)
-        projects = {p: [] for p in self.ghq()}
-        # Relay latency must never block key presses or the native session list.
-        if time.monotonic() >= self.refresh_at and self.refreshing.acquire(False):
-            self.refresh_at = time.monotonic() + 10
-            threading.Thread(target=self.refresh_happier, daemon=True).start()
-        native = [*self.claude(panes), *self.codex(panes)]
-        extra = merge_happier(native, self.happier)
-        for s in (*native, *extra):
-            root = self.root(s["cwd"])
-            if s.get("happier") or s["status"] != "closed" or root in projects or not root.startswith(TMP):  # not old throwaway folders
-                projects.setdefault(root, []).append(s)
-        for ss in projects.values():
-            ss.sort(key=lambda s: (s["status"] == "closed", -s["at"]))
-        return projects, spaces, current
-
-
-def snapshot(projects, repos):
-    """Include idle repositories, but omit folders with only stale native history."""
-    roots = set(repos)
-    recent = {p: [s for s in ss if s.get("happier") or s["status"] != "closed" or time.time() - s["at"] < RECENT]
-              for p, ss in projects.items()}
-    return json.dumps({"home": str(HOME), "projects": {p: ss for p, ss in recent.items() if ss or p in roots}})
-
-
-def dump():
-    """What another machine's sidebar lists of this one: a JSON line when it changed, else an empty one, which ends this
-    once nobody reads it."""
-    data, last = Data(), None
-    while True:
-        line = snapshot(data.load(None)[0], data.repos)
-        print(line if line != last else "", flush=True)
-        last = line
-        time.sleep(4)
-
+# ---- remote sessions
 
 def short(host):
     name = host.rpartition("@")[2]
@@ -314,8 +113,7 @@ def adopt(host, line):
 
 
 class Remote(threading.Thread):
-    """Another machine's sessions, over an ssh connection that stays open. It runs this same file there, so nothing has to
-    be installed or kept in step."""
+    """Stream the shared scanner over SSH without installing dotfiles on the host."""
 
     def __init__(self, host):
         super().__init__(daemon=True)
@@ -331,19 +129,10 @@ class Remote(threading.Thread):
             time.sleep(30)
 
     def follow(self):
-        # Send both trusted sources on stdin, even to machines without dotfiles.
-        with tempfile.TemporaryFile() as me:
-            me.write(b"import sys, types\nsys.modules['sessions'] = types.ModuleType('sessions')\n")
-            me.write(f"exec({SCANNER.read_bytes()!r}, vars(sys.modules['sessions']))\n".encode())
-            me.write(Path(__file__).read_bytes())
-            me.seek(0)
-            self.stream(me)
-
-    def stream(self, me):
-        with tempfile.TemporaryFile() as err, subprocess.Popen(
+        with SCANNER.open("rb") as source, tempfile.TemporaryFile() as err, subprocess.Popen(
                 ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o",
                  "ServerAliveCountMax=2", self.host, "/usr/bin/python3 -I - dump"],
-                stdin=me, stdout=subprocess.PIPE, stderr=err) as ssh:
+                stdin=source, stdout=subprocess.PIPE, stderr=err) as ssh:
             try:
                 for line in ssh.stdout:
                     if line.startswith(b"{"):  # not what a shell's startup files print
@@ -389,35 +178,8 @@ def browse(url):
     return bool(exe)
 
 
-def inner(*args):
-    """A command to byobu's tmux server (the default one; TMUX here names the outer one)."""
-    env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TMUX_PANE")}
-    return subprocess.run(["tmux", "-u", *args], capture_output=True, text=True, env=env)
-
-
 def outer(*args):
     return subprocess.run(["tmux", "-u", *args], capture_output=True, text=True).stdout.strip()
-
-
-def byobu(client):
-    """(current session, {session: [tab]}, {pane's pid: tab}). byobu attaches every terminal as a grouped copy of one
-    session; a group is listed once, as the copy this terminal shows."""
-    current = next((n for t, n in (x.split("\t") for x in inner(
-        "list-clients", "-F", "#{client_tty}\t#{session_name}").stdout.splitlines()) if t == client), None)
-    rows = [x.split("\t") for x in inner("list-panes", "-a", "-F", "\t".join("#{%s}" % f for f in (
-        "session_name", "session_group", "window_index", "window_name", "pane_current_path", "window_active", "pane_active",
-        "pane_id", "pane_pid"))).stdout.splitlines()]
-    mine = next((g for s, g, *_ in rows if s == current), "")
-    spaces, panes = {}, {}
-    for s, group, index, name, cwd, win_active, pane_active, pane, pid in rows:
-        if group and s != (current if group == mine else group):
-            continue
-        tab = {"session": s, "group": group or s, "index": index, "name": clean(name), "cwd": cwd, "pane": pane,
-               "active": s == current and win_active == "1"}
-        panes[int(pid)] = tab
-        if pane_active == "1":
-            spaces.setdefault(s, []).append(tab)
-    return current, dict(sorted(spaces.items(), key=lambda kv: kv[0] != current)), panes
 
 
 # ---- what is shown
@@ -547,7 +309,7 @@ def scroll(offset, index, size, total):
 
 class UI:
     def __init__(self):
-        self.data = Data()
+        self.data = Scanner()
         self.client = outer("display", "-p", "-t", "%0", "#{pane_tty}")
         self.toggled, self.query, self.attention = set(), "", False
         self.key, self.focused, self.message = None, False, ""
@@ -563,7 +325,8 @@ class UI:
     # -- state
 
     def load(self):
-        self.state = self.data.load(self.client)
+        current, spaces, panes = byobu(self.client)
+        self.state = self.data.projects(panes), spaces, current
         self.far = merge(self.state[0], self.remotes)
         self.rebuild()
 
@@ -654,27 +417,20 @@ class UI:
                 self.go(s["pane"])
             elif s.get("there"):
                 self.ssh(s["host"], attach(s["there"]))
-            elif s.get("happier"):
-                command = shlex.join(happier_command(s["id"], s["status"] != "closed"))
+            elif argv := resume_command(s):
+                command = shlex.join(argv)
                 if s.get("host"):
                     self.ssh(s["host"], there(s["cwd"], command))
                 else:
                     self.tab(s["cwd"], command)
-            elif s["status"] != "closed":  # never a second copy of a session that is running
-                if s.get("bridge") and (s.get("host") or s["where"] == "web"):
-                    url = "https://claude.ai/code/" + s["bridge"]
+            else:
+                if (s.get("host") or s.get("where") == "web") and (url := claude_url(s.get("bridge"))):
                     self.message = "Opened in the browser" if browse(url) else url
                 else:
                     self.message = {"web": "Open on the web: claude.ai/code", "other": "Open in another terminal"}.get(
                         s["where"], f"Open in {s['where']}") + (f" on {short(s['host'])}" if s.get("host") else "")
-            else:
-                command = ("codex resume " if s["agent"] == "Codex" else "claude --resume ") + s["id"]
-                if s.get("host"):
-                    self.ssh(s["host"], there(s["cwd"], command))
-                else:
-                    self.tab(s["cwd"], command)
         elif r["kind"] == "project":
-            self.start(r["obj"], "happier claude")
+            self.start(r["obj"], LAUNCH["claude"])
         elif r["kind"] == "tab":
             self.go(s)
         elif r["kind"] == "space":
@@ -744,9 +500,9 @@ class UI:
                 "\x1b[H": lambda: self.move(-9999), "\x1b[1~": lambda: self.move(-9999), "g": lambda: self.move(-9999),
                 "\x1b[F": lambda: self.move(9999), "\x1b[4~": lambda: self.move(9999), "G": lambda: self.move(9999),
                 "\x1b[D": lambda: self.fold(False), "h": lambda: self.fold(False), "\x1b[C": lambda: self.fold(True),
-                "l": lambda: self.fold(True), " ": self.fold, "\r": self.enter, "n": lambda: self.new("happier claude"),
-                "c": lambda: self.new("happier codex"), "N": lambda: self.new("claude"),
-                "C": lambda: self.new("codex"), "\x1b[19~": lambda: self.new(None), "\x1bOQ": self.rename, "r": self.rename,
+                "l": lambda: self.fold(True), " ": self.fold, "\r": self.enter, "n": lambda: self.new(LAUNCH["claude"]),
+                "c": lambda: self.new(LAUNCH["codex"]), "N": lambda: self.new(LAUNCH["nativeClaude"]),
+                "C": lambda: self.new(LAUNCH["nativeCodex"]), "\x1b[19~": lambda: self.new(None), "\x1bOQ": self.rename, "r": self.rename,
                 "\x17": self.close, "x": self.close, "/": self.search, "a": self.only_waiting, "\x1b": self.escape,
                 # Alt-Up / Alt-Down: to the other list
                 "\x1b[1;3A": lambda: self.jump(self.top), "\x1b[1;3B": lambda: self.jump(self.bottom)}
@@ -938,14 +694,6 @@ def check():
     assert wrap("one two", -1, 2) == ["o", "…"]
     assert clean("a\x1b[31mb\n c") == "a [31mb c"
     assert [age(s) for s in (5, 90, 7200, 200000)] == ["now", "1m", "2h", "2d"]
-    assert describe(['{"cut', '{"type":"user","cwd":"/a","entrypoint":"cli"}', '{"type":"user","cwd":"/b"}',
-                     '{"type":"custom-title","customTitle":"Mine"}', '{"type":"ai-title","aiTitle":"Auto"}']) == {
-        "cwd": "/a", "entrypoint": "cli", "customTitle": "Mine", "aiTitle": "Auto", "title": "Mine"}
-    assert describe(['{"type":"user","isMeta":true,"message":{"content":"x"}}', '{"type":"user","message":{"content":"<cmd>"}}',
-                     '{"type":"user","message":{"content":[{"type":"text","text":"add  homes"}]}}',
-                     '{"type":"last-prompt","lastPrompt":"yes"}'])["title"] == "add homes"
-    assert alive(os.getpid(), read("/proc/self/stat").rsplit(")", 1)[1].split()[19]) and not alive(os.getpid(), 1)
-    assert ancestor(os.getpid(), {os.getpid(): "tab"}) == "tab" and ancestor(os.getpid(), {}) is None
     assert keys_in("a\x1b[A\x1b[<0;3;4M\x1b") == ["a", "\x1b[A", "\x1b[<0;3;4M", "\x1b"]
     assert [scroll(0, 7, 5, 20), scroll(7, 2, 5, 20), scroll(9, None, 5, 6), scroll(0, 0, 5, 2)] == [3, 2, 1, 0]
     now = 100 * DAY

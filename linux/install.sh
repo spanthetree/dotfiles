@@ -389,6 +389,7 @@ configure_herdr_app() {
   # What a file needs goes before it: the layout names the theme and the mod, and without mod.json the app docks main.js
   for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json keys.json; do
     src=$DOT/linux/herdr-app/$f dest=$dir/$f
+    [[ $f != "$mod/sessions.py" ]] || src=$DOT/linux/agents/sessions.py
     [[ $f == */* || $f == keys.json ]] || dest=$dir/${f%.json}s/dotfiles.json
     cmp -s "$src" "$dest" && continue
     if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-${f##*/}"; fi  # the app can edit it
