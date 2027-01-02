@@ -266,14 +266,20 @@ class Data:
         return projects, spaces, current
 
 
+def snapshot(projects, repos):
+    """Include idle repositories, but omit folders with only stale native history."""
+    roots = set(repos)
+    recent = {p: [s for s in ss if s.get("happier") or s["status"] != "closed" or time.time() - s["at"] < RECENT]
+              for p, ss in projects.items()}
+    return json.dumps({"home": str(HOME), "projects": {p: ss for p, ss in recent.items() if ss or p in roots}})
+
+
 def dump():
     """What another machine's sidebar lists of this one: a JSON line when it changed, else an empty one, which ends this
     once nobody reads it."""
     data, last = Data(), None
     while True:
-        projects = {p: [s for s in ss if s.get("happier") or s["status"] != "closed" or time.time() - s["at"] < RECENT]
-                    for p, ss in data.load(None)[0].items()}
-        line = json.dumps({"home": str(HOME), "projects": {p: ss for p, ss in projects.items() if ss}})
+        line = snapshot(data.load(None)[0], data.repos)
         print(line if line != last else "", flush=True)
         last = line
         time.sleep(4)
@@ -301,7 +307,7 @@ def adopt(host, line):
                          "bridge": bridge if re.fullmatch(r"\w+", bridge or "") else None,
                          "there": {k: str(pane[k]) for k in ("group", "index", "pane")} if pane else None,
                          "subs": [(a if a == "working" else "closed", clean(b)) for a, b in s.get("subs", ())]})
-        if kept and root.isprintable():
+        if (kept or sessions == []) and root.startswith("/") and root.isprintable():
             home = d["home"]
             out["~" + root[len(home):] if (root + "/").startswith(home + "/") else root] = (root, kept)
     return out

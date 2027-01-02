@@ -59,13 +59,22 @@ ui = object.__new__(ns["UI"])
 calls = []
 ui.tab = ui.ssh = lambda *args: calls.append(args)
 ui.confirm = ui.input = None
-ui.row = lambda: dict(kind="project", obj=idle, project=idle)
+remote = ns["Remote"]("far")
+line = ns["snapshot"]({idle: [], "/stale": [dict(status="closed", at=0)]}, [idle])
+remote.projects = ns["adopt"]("far", line)
+assert len(remote.projects) == 1
+inventory = {}
+far = ns["merge"](inventory, [remote])
+project = ns["build"](inventory, {}, None, {"quiet"})[0][-1]
+assert far[project["key"]] == ("far", idle)
 for key, cmd in [("\r", "happier claude"), ("n", "happier claude"), ("c", "happier codex"),
                  ("N", "claude"), ("C", "codex"), ("\x1b[19~", None)]:
+    ui.row = lambda: dict(kind="project", obj=idle, project=idle)
     ui.far = {}
     ui.press(key)
     assert calls.pop() == (idle, cmd)
-    ui.far = {idle: ("far", idle)}
+    ui.row = lambda: project
+    ui.far = far
     ui.press(key)
     assert calls.pop() == ("far", ns["there"](idle, cmd))
 for s in rows:

@@ -66,7 +66,8 @@ def describe(lines):
     """What a Claude transcript says about its session. A title someone chose beats a generated one."""
     d = {}
     for line in lines:
-        if "cwd" not in d and '"cwd":' in line or "first" not in d and '"type":"user"' in line or re.search(r'"(customTitle|aiTitle|lastPrompt)":', line):
+        if (("cwd" not in d and '"cwd"' in line) or ("first" not in d and '"user"' in line)
+                or re.search(r'"(customTitle|aiTitle|lastPrompt)"', line)):
             try:
                 row = json.loads(line)
             except ValueError:
@@ -373,6 +374,8 @@ def check():
     assert folder_for("/h/x", folders, False) is None
     said = '{"type":"user","message":{"content":[{"type":"text","text":"add  homes"}]}}'
     assert describe(['{"cut', '{"type":"user","isMeta":true,"message":{"content":"x"}}', said])["first"] == "add homes"
+    spaced = json.dumps({"type": "user", "message": {"content": "Start now"}})
+    assert describe(['{"type":"assistant","cwd":"/repo"}', spaced])["first"] == "Start now"
     assert describe(['{"type":"custom-title","customTitle":"Mine"}', '{"type":"ai-title","aiTitle":"Auto"}'])["title"] == "Mine"
     assert describe(['{"type":"user","message":{"content":"<command-name>/clear"}}'])["title"] is None
     assert alive(os.getpid(), read("/proc/self/stat").rsplit(")", 1)[1].split()[19])
