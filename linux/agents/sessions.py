@@ -268,11 +268,20 @@ def ancestor(pid, owners):
     return None
 
 
+def publish_title(sid, title):
+    try:
+        subprocess.run([happier_exe(), "session", "set-title", sid, title], stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=8, check=True)
+    except (OSError, subprocess.SubprocessError):
+        pass  # The next relay refresh retries any mismatch.
+
+
 def merge_happier(native, relay):
     """Match a live runner or a stopped Codex thread bearing the full relay ID."""
     remaining = {s["id"]: s for s in relay}
     owners = {s["runner"]: s for s in relay if s.get("runner")}
     for s in native:
+        named = s.pop("named", False)
         pid = s.pop("pid", None)
         owner = ancestor(pid, owners) if owners else None
         if s["agent"] == "Codex" and s["status"] == "closed" and s["title"].startswith("Happier session "):
@@ -288,6 +297,10 @@ def merge_happier(native, relay):
         s.update(owner)
         if title and title not in ("Codex session", "New session", "Untitled", "Happier session " + owner["id"]):
             s["title"] = title
+            if named and pid and title != owner["title"] and not title.startswith("--"):
+                # Byobu reuses each relay snapshot over many redraws. Send once per change.
+                owner["title"] = title
+                threading.Thread(target=publish_title, args=(owner["id"], title)).start()
         if status in ("working", "waiting") and owner["status"] != "waiting":
             s["status"] = status
         s.pop("url", None)
@@ -400,7 +413,8 @@ class Scanner:
             remote = bool(served) or s.get("entrypoint") == "remote-control"
             bridge = s.get("bridgeSessionId") or ""
             sdk = s.get("entrypoint") == "sdk-cli"
-            if sdk and not (remote or bridge):
+            if sdk and not (remote or bridge or ancestor(pid, {r["runner"]: r for r in self.happier
+                                                              if r.get("runner") and r["agent"] == "Claude"})):
                 continue
             file = files.get(sid)
             try:
@@ -419,6 +433,7 @@ class Scanner:
             started = s.get("startedAt", 0) / 1000
             row = {"id": sid, "pid": pid, "agent": "Claude", "cwd": cwd, "title": title,
                    "status": {"busy": "working", "waiting": "waiting"}.get(s.get("status"), "idle"),
+                   "named": bool(chosen or d.get("customTitle") or d.get("aiTitle")),
                    "waiting": clean(s.get("waitingFor")), "at": started, "bridge": bridge}
             if history:
                 pane = None if remote or sdk else ancestor(pid, panes)
@@ -480,6 +495,7 @@ class Scanner:
             if path in opened:
                 pid, terminal, shared = opened[path]
                 row["pid"] = pid
+                row["named"] = bool(names.get(sid))
                 if panes is None:
                     row.update(terminal=terminals.get(sid) or terminal, shared=shared)
                 else:
