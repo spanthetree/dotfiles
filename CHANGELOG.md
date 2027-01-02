@@ -6,19 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Added
 
-- Herdr Projects lists live Codex sessions on this computer and connected machines. Open an existing pane, continue a shared server thread or start Codex in a project.
-
+- Byobu and Herdr Projects share session discovery. Both list idle ghq repositories, label Happier sessions with `H ·`, and can focus, attach or resume on the original machine. New project launches default to Happier. Use `N` or `C` in Byobu or the Native row in Herdr for direct launches.
+- On Linux and WSL, `--check` compares managed checkouts with their tracking branches without fetching. It reports local edits and unreachable upstreams too.
 - [Herdr](https://github.com/herdrdev/herdr) beside byobu: installed and set up with byobu's keys, tab names, `Alt-D` list, and coloured status and clickable hint rows. byobu stays the default; Herdr starts by itself only where `~/.config/herdr/autolaunch` exists. See [Herdr](docs/herdr.md).
 - The [Herdr app](docs/herdr.md#the-app), on Windows (from WSL) and on a Linux desktop, with byobu-like keys and a layout named "dotfiles": SynthWave '84 colours, gaps between panes, and Spaces, Projects and Agents as cards of their own. Projects lists every running `claude-rc@` service with its Claude sessions, and other sessions with Remote Control on, here and on the machines connected in the app, with buttons to fold a project, a machine or all of them.
 - A sidebar for byobu: every project with its Claude and Codex sessions (working, needs you, idle, closed) and their subagents, and byobu's sessions and tabs. `Alt-S` shows or hides it; go to, resume, start, rename and close from the keyboard or mouse. On in every new terminal; `touch ~/.config/byobu/no-sidebar` turns it off on one machine. See [hotkeys](docs/hotkeys.md#byobu-linuxbyobuprofiletmux).
 - byobu's sidebar also lists the Claude and Codex sessions of the machines in `~/.config/byobu/sidebar-hosts`, over ssh. `Enter` shows a session's byobu tab from there, opens a Remote Control session on claude.ai, or resumes a closed one on its machine. See [hotkeys](docs/hotkeys.md#byobu-linuxbyobuprofiletmux).
 - Terminator, where it is already installed: a SynthWave '84 config (`linux/terminator/config`) that starts byobu and leaves it `Alt-arrows`, `Ctrl-PgUp/PgDn` and `Ctrl-Shift-PgUp/PgDn`. Your own config is backed up, and `--uninstall` puts it back.
 - kitty: `Ctrl-Shift-W` closes kitty's own tab, `Ctrl-Tab` / `Ctrl-Shift-Tab` go to the next / previous one. `Ctrl-Shift-PgUp/PgDn` still go to byobu.
-- [Happier](https://happier.dev), one app for Claude Code, Codex and OpenCode sessions: its CLI on every Linux and WSL machine, and its desktop app on Windows (from WSL) and on a Linux desktop (x86_64). Sign in and start its daemon with `happier setup`; update the CLI with `happier self update`. `--uninstall` keeps its sign-in and settings in `~/.happier`.
+- The [Happier CLI](https://happier.dev) on Linux and WSL. Pair each machine with `happier setup` and update with `happier self update`. Uninstall keeps sign-in and settings in `~/.happier`.
 - One list of private patterns for the commit hook on every machine: with `--env`, `~/.config/dotfiles/private-patterns` links to the wiki's `dotfiles/private-patterns`. A different list of your own stays. See [install](docs/install.md#one-wiki-per-machine---env).
 - The privacy check before commits also runs in the project-wiki and agents-dotfiles checkouts, unless they have hooks of their own. `--uninstall` turns it off.
 
 ### Changed
+
+- Happier Desktop is no longer installed or updated on Linux or Windows. Previously managed copies follow normal package removal rules. Independent installs stay in place.
 
 - The installer reloads a running byobu, so new keys work at once, without `F5`.
 - byobu: `Alt-arrows` move between panes (and into the sidebar), instead of switching tabs and sessions: `Ctrl-PgUp/PgDn` and `Alt-D` do that.

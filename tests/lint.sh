@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 2
 fail=0
 check() { local what=$1; shift; if out=$("$@" 2>&1); then echo "ok    $what"; else echo "FAIL  $what"; sed 's/^/    /' <<<"$out"; fail=1; fi; }
 # tests/securecrt: sample SecureCRT sessions, not scripts
-mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|happier-windows-app|herdr-app/windows-app|monitoring-check|ssh/tun|ssh/ssh-open|ssh/ssh-askpass-op)$|^linux/byobu/bin/|^\.githooks/|^tests/' | grep -vE '^tests/securecrt/|^linux/byobu/bin/sidebar\.(py|tmux)$')
+mapfile -t sh < <(git ls-files -co --exclude-standard | grep -E '\.sh$|^linux/(apt-deps|repo-setup|happier-windows-app|herdr-app/windows-app|monitoring-check|ssh/tun|ssh/ssh-open|ssh/ssh-askpass-op)$|^linux/byobu/bin/|^\.githooks/|^tests/' | grep -vE '^tests/securecrt/|^linux/byobu/bin/sidebar\.(py|tmux)$')
 mapfile -t py < <(git ls-files -co --exclude-standard '*.py')
 mapfile -t ps < <(git ls-files -co --exclude-standard '*.ps1')
 
@@ -20,7 +20,7 @@ if command -v zsh >/dev/null; then check "zsh syntax" zsh -n linux/zsh/zshrc lin
 else echo "skip  zsh syntax (no zsh)"; fi
 check "python syntax" /usr/bin/python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' "${py[@]}"
 check "Herdr kit" /usr/bin/python3 -I linux/herdr/kit.py test
-check "Herdr app mod" /usr/bin/python3 -I linux/herdr-app/mods/claude-rc/sessions.py --check
+check "shared agent sessions" /usr/bin/python3 -I linux/agents/sessions.py --check
 check "byobu sidebar" /usr/bin/python3 -I linux/byobu/bin/sidebar.py --check
 check "packages.yaml loads" /usr/bin/python3 -I -c 'import yaml; d = yaml.safe_load(open("packages.yaml")); assert d["linux"] and d["windows"]'
 check "Windows Terminal merge" /usr/bin/python3 -I windows/terminal/test_merge.py

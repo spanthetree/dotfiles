@@ -1,37 +1,16 @@
 #!/usr/bin/env bash
-# happier-windows-app install|installed|uninstall: the Happier desktop app on Windows, from WSL (packages.yaml). It isn't
-# in winget, so with the release's own installer: per user, no admin; the app then updates itself. Uninstalling keeps
-# its data, as its own uninstaller does.
+# Old linux.json records call this path to uninstall previously managed Windows copies.
 set -euo pipefail
+[[ ${1:-} == uninstall ]] || exit 2
 cd /mnt/c  # Windows programs complain about a WSL folder
 appdata=$(cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
 dir=$(wslpath "$appdata")/Happier
-run() {  # run <path under %LOCALAPPDATA%>: silently, and wait for it and what it starts
-  powershell.exe -NoProfile -NonInteractive -Command \
-    "\$ErrorActionPreference = 'Stop'; exit (Start-Process (Join-Path \$env:LOCALAPPDATA '$1') /S -Wait -PassThru).ExitCode" </dev/null
-}
-get() { curl --retry 3 --retry-all-errors -fsSL "$@"; }  # all errors: a flaky DNS lookup too
-case ${1:-} in
-  installed) [[ -e $dir/happier-desktop.exe || $(uname -m) != x86_64 ]] ;;  # x64 only: nothing to install elsewhere
-  install)
-    url=https://github.com/happier-dev/happier/releases/download
-    v=$(get "$url/ui-desktop-stable/latest.json" | sed -n 's/^ *"version": "\([^"]*\)".*/\1/p')
-    exe=happier-ui-desktop-windows-x86_64-v$v.exe
-    tmp=$(mktemp -d "$(wslpath "$appdata")/Temp/happier.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
-    get "$url/ui-desktop-v$v/$exe" -o "$tmp/$exe"
-    sum=$(get "$url/ui-desktop-stable/checksums-happier-ui-desktop-v$v.txt" | awk -v f="$exe" '$2 == f {print $1}')
-    echo "$sum  $tmp/$exe" | sha256sum -c --quiet
-    run "Temp\\${tmp##*/}\\$exe"
-    [[ -e $dir/happier-desktop.exe ]] ;;
-  uninstall)
-    [[ -e $dir/uninstall.exe ]] || exit 0
-    # auto-launch 0.5 fails on a fresh profile if the Run key itself is absent.
-    powershell.exe -NoProfile -NonInteractive -Command '
-      $ErrorActionPreference = "Stop"
-      $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-      if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
-    ' </dev/null
-    run 'Happier\uninstall.exe'
-    [[ ! -e $dir/happier-desktop.exe ]] ;;
-  *) sed -n '2,4s/^# //p' "$0" >&2; exit 2 ;;
-esac
+[[ -e $dir/uninstall.exe ]] || exit 0
+powershell.exe -NoProfile -NonInteractive -Command '
+  $ErrorActionPreference = "Stop"
+  # Older auto-launch versions expect this registry key.
+  $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+  if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
+  exit (Start-Process (Join-Path $env:LOCALAPPDATA "Happier\uninstall.exe") /S -Wait -PassThru).ExitCode
+' </dev/null
+[[ ! -e $dir/happier-desktop.exe ]]

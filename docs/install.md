@@ -31,14 +31,16 @@ Update a machine: `git -C ~/dotfiles pull && ~/dotfiles/install.cmd`
 | `--env <owner/repo>` | this machine's private wiki repo, cloned and used by the agents (see [One wiki per machine](#one-wiki-per-machine---env)). Remembered on this machine; `--no-env` forgets it and keeps the clone |
 | `--uninstall` | remove it all (below) |
 | `--no-fx` | plain output with each step's full output (also `NO_FX=1`; the default when output isn't a terminal) |
-| `--check` | change nothing: list what differs from the repo (missing or replaced links, packages a run would install or uninstall, COSMIC settings changed in Settings, the repo's commit hook); exits 1 if anything does. Linux and WSL (from WSL it also checks the Windows apps) |
+| `--check` | change nothing: list what differs from the repo (missing or replaced links, packages a run would install or uninstall, COSMIC settings changed in Settings, the repo's commit hook). Also compares this checkout, the two agent repos and the selected wiki with their live tracking branches. Uses `git ls-remote` without fetching or prompting. Exits 1 on drift, uncommitted edits or an unknown upstream. If a new commit is missing locally, run `git fetch` in that repo for exact counts. Linux and WSL (from WSL it also checks the Windows apps) |
 
 Output: themed section headers, and a spinner with elapsed time on each step (`✓`/`✗` when done; a failed step shows its last 20 lines). When it installs packages, sudo asks once at the start and stays fresh for the run.
+
+Linux and WSL install the Happier CLI. Run `happier setup` to pair this machine and start its daemon.
+If dotfiles previously installed Happier Desktop, the next package run offers to remove it under the normal removal policy. Independently installed copies stay.
 
 Under WSL it also:
 - merges the SynthWave '84 scheme and defaults into Windows Terminal's `settings.json` (backup first), and makes this distro the default profile, unless the default is a WSL profile already. Windows Terminal lists a new distro only once it has started after the distro was installed: on a first install, re-run `./install.cmd --no-packages` after opening it
 - installs the Herdr app on Windows, and copies its keys and a layout named "dotfiles" into it, with its theme and Projects card, and shows that layout (see [herdr](herdr.md#the-app))
-- installs the Happier desktop app on Windows, beside the `happier` command in WSL. Each signs in by itself
 - sets `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`: WSL shares Windows' network interfaces, so nmap/tcpdump see the real LAN. Also `hostAddressLoopback=true`, so Windows reaches servers in WSL by the PC's own LAN address or name, not just `localhost`. Apply with `wsl --shutdown`
 - installs the `windows:` apps with winget, and starts PowerToys if it isn't running
 - on a network that re-signs HTTPS (TLS inspection, common on work laptops), where WSL can't verify github.com: shows the root certificate Windows trusts for it and offers to add it to WSL's trusted certificates (`--yes` adds it without asking). Then tools with their own certificate list (uv, Node, the AWS CLI, pip) are pointed at the system's, by `linux/tls-env.sh` from zsh
@@ -47,7 +49,6 @@ On a Linux desktop (not WSL) it also:
 - installs kitty with this repo's config (`linux/kitty`: SynthWave '84, Terminess Nerd Font, byobu's keys), the JetBrainsMono, FantasqueSansM, Departure Mono and Terminess Nerd Fonts, VS Code, Spotify, and slurp for screen recording
 - where Terminator is already installed, links this repo's config for it (`linux/terminator`); your own config is moved to the backup folder and comes back with `--uninstall`
 - installs the Herdr app with the same keys and layout as on Windows (see [herdr](herdr.md#the-app))
-- installs the Happier desktop app (x86_64), beside the `happier` command every machine gets. `happier setup` signs in and starts its daemon
 - installs Beeper, unless software that could read its chats is found: then it asks first (see [packages](packages.md))
 - sets up Japanese input with `Ctrl-Space`: ibus + Mozc on GNOME (the input-source switch moves there from `Super-Space`), fcitx5 + Mozc under Hyprland and COSMIC
 - adds this repo's layer to Hyprland wherever Hyprland is installed (below), however it got there
@@ -60,7 +61,7 @@ On every system it adds three lines at the end of `~/.ssh/config` that include t
 
 1. asks you to sign in to GitHub with `gh`, only when git can't read the repo yet. git then uses that sign-in for https; a credential helper you set up yourself is left alone
 2. clones the repo to its ghq path, `~/Software/<host>/<owner>/<repo>`, or fast-forwards a clean clone that's already there
-3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki's `agents/` folder: rules, skills and MCP servers added to the shared ones)
+3. writes `~/.config/project-wiki/wikis` (this wiki only, for the repos below) and `~/.config/agents-dotfiles/layer` (the wiki checkout root, from which agents-dotfiles reads the `agents/` folder)
 4. links `~/.config/dotfiles/private-patterns` to the wiki's `dotfiles/private-patterns`, when it has that file: one list for the [privacy check before commits](development.md#privacy-check-before-commits) on all your machines. A different list already on the machine stays, with a warning
 
 Files you wrote there yourself are backed up first. The choice is kept in `~/.config/dotfiles/env`, so later runs need no flag. If the sign-in or the clone fails, the rest of the machine is still set up, and the next run tries again.
@@ -197,7 +198,7 @@ Left for you: `chsh -s /bin/bash` if you want another shell, and deleting the cl
 | `~/.suzieq/inventory.yml` | devices for SuzieQ to poll (`sq-poller -I ~/.suzieq/inventory.yml`) |
 | `~/.config/GeoIP.conf` | MaxMind account ID and license key for trippy's GeoIP data; written by the installer when you enter them |
 | `~/.config/byobu/disable-autolaunch` | touch it to stop byobu auto-starting |
-| `~/.config/byobu/sidebar-hosts` | ssh hosts whose Claude and Codex sessions the [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) lists too, one a line |
+| `~/.config/byobu/sidebar-hosts` | one SSH host per line for remote repositories and sessions in the [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) |
 | `~/.config/byobu/no-sidebar` | touch it to start byobu without its [sidebar](hotkeys.md#byobu-linuxbyobuprofiletmux) |
 | `~/.config/herdr/autolaunch` | touch it to start Herdr instead (see [herdr](herdr.md)) |
 | `~/.ssh/config` | your SSH hosts (`Tag mux` turns on connection reuse for one); the installer only adds its three include lines at the end |

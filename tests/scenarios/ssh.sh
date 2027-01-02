@@ -12,6 +12,7 @@ linux:
   - git
   - curl
 EOF
+track_fixture
 ./install.cmd --no-fx </dev/null
 opt() { ssh -G "$1" | awk -v k="$2" '$1 == k {print $2}'; }
 

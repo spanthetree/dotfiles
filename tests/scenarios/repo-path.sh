@@ -7,7 +7,9 @@ S=~/Software/github.com/spanthetree
 apt-get install -y -qq zsh >/dev/null 2>&1
 git config --global ghq.user tester
 pick ghq project-wiki agents-dotfiles
-git -C /d remote set-url origin git@github.com:tester/dotfiles.git
+track_fixture
+git remote rename origin fixture
+git remote add origin git@github.com:tester/dotfiles.git
 at() { zsh -f -c "source $P/linux/zsh/projects.zsh; workon $1 >/dev/null 2>&1; pwd -P"; }   # where workon lands
 clean() { "$1/install.cmd" --check --no-fx; }
 run() { "$1/install.cmd" --no-fx </dev/null >/tmp/out 2>&1 || { cat /tmp/out; return 1; }; }

@@ -38,6 +38,7 @@ routes() { [[ $(grep -v '^#' "$ROUTES") == "$1" ]] || { cat "$ROUTES"; return 1;
 
 step "a machine with a wiki, set up by hand"
 pick project-wiki agents-dotfiles
+track_fixture
 mkdir -p "$(dirname $OLD)" $CONF/project-wiki
 git clone -q https://github.com/tester/home-wiki.git $OLD
 # shellcheck disable=SC2088  # the file has the ~ itself
@@ -68,6 +69,10 @@ step "again, without the flag: fast-forwarded, routes from the wiki's own file"
 w=$(mktemp -d); git clone -q /srv/tester/home-wiki.git "$w"
 printf '# repos\ngithub.com/tester/*  # mine\ngit/other\n' >"$w/routes"
 git -C "$w" add routes; git -C "$w" commit -qm routes; git -C "$w" push -q
+before=$(git -C "$OLD" rev-parse origin/main)
+no "new wiki commit upstream" check
+ok "names the wiki" grep -q "wiki: upstream differs" /tmp/check.log
+ok "tracking ref unchanged" test "$(git -C "$OLD" rev-parse origin/main)" = "$before"
 run
 ok "routes from the wiki" routes "$OLD github.com/tester/* git/other"
 no "  not asked about wikis" grep -q 'another wiki' <<<"$out"

@@ -14,7 +14,8 @@ printf '{"pid":%s,"sessionId":"%s","cwd":"%s","procStart":"%s","entrypoint":"cli
   $$ "$id" "$PWD" "$(sed 's/.*) //' /proc/$$/stat | cut -d' ' -f20)" > ~/.claude/sessions/$$.json
 echo "claude $*"; sleep 1000
 SH
-chmod +x ~/.local/bin/claude
+printf '%s\n' '#!/bin/sh' 'echo "happier $*"; sleep 1000' > ~/.local/bin/happier
+chmod +x ~/.local/bin/{claude,happier}
 old=11111111-1111-4111-8111-111111111111
 printf '%s\n' '{"type":"user","cwd":"/root/Software/app","entrypoint":"cli","message":{"content":"hi"}}' \
   '{"type":"custom-title","customTitle":"Fix the login page"}' > ~/.claude/projects/-root-Software-app/$old.jsonl
@@ -96,15 +97,17 @@ keys Down Enter Enter; want "Enter resumes it in a new tab" shows "claude --resu
 ok "  in its folder" is '#{pane_current_path}' /root/Software/app
 ok "  keys go to byobu" in_byobu
 keys M-Left Escape
-want "it is listed as open, in this tab" eval 'screen | grep -q "● Started here  *tab "'
+want "it is listed as open, in this tab" eval 'screen | grep -q "● Claude · Started here  *tab "'
 for _ in 1 2 3; do tty_ capture-pane -pe | grep -a "Started here"; sleep 0.35; done | sort -u > /tmp/pulse
 ok "its mark pulses" test "$(wc -l < /tmp/pulse)" -gt 1
 tabs=$(tmux list-windows | wc -l)
 tmux select-window -t ":$first"
 keys g j Enter; want "Enter on an open session goes to its tab" is '#{pane_current_path}' /root/Software/app
 ok "  without a second copy" test "$(tmux list-windows | wc -l)" = "$tabs"
-keys M-Left; raw $'\e[<0;5;2M'; raw $'\e[<0;5;2m'; want "a click folds a project" eval '! shows "● Started here"'
+keys M-Left; raw $'\e[<0;5;2M'; raw $'\e[<0;5;2m'; want "a click folds a project" eval '! shows "● Claude · Started here"'
 keys Enter; want "Enter on a project: a new session there" test "$(tmux list-windows | wc -l)" != "$tabs"
+
+want "project defaults to Happier Claude" shows "happier claude"
 
 step "another machine's sessions (sidebar-hosts): a user of its own behind an sshd"
 useradd -m -s /bin/bash far
@@ -112,7 +115,8 @@ mkdir -p /run/sshd ~/.ssh ~far/.ssh ~far/.local/bin ~far/Software/{app,far-only}
 chmod 700 ~/.ssh ~far/.ssh
 ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~far/.ssh/authorized_keys
 /usr/sbin/sshd
-ssh-keyscan localhost > ~/.ssh/known_hosts 2>/dev/null
+# The container owns the server key. Don't race sshd's first listen with ssh-keyscan.
+awk '{print "localhost", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub > ~/.ssh/known_hosts
 cp ~/.local/bin/claude ~far/.local/bin/
 printf '%s\n' '{"type":"user","cwd":"/home/far/Software/far-only","entrypoint":"cli","message":{"content":"hi"}}' \
   '{"type":"custom-title","customTitle":"Far and closed"}' > ~far/.claude/projects/x/33333333-3333-4333-8333-333333333333.jsonl
@@ -128,7 +132,7 @@ printf '#!/bin/sh\necho "$1" > /tmp/opened\n' > ~/.local/bin/xdg-open; chmod +x 
 printf '# a comment\nfar@localhost\nnobody@localhost\n' > ~/.config/byobu/sidebar-hosts
 side() { local s; for s in /tmp/tmux-0/byobu-sidebar-*; do tmux -S "$s" "$@"; done; }
 side kill-pane -t :.0; keys M-s; want "the sidebar again" shows PROJECTS
-want "its session, in the same project here" eval 'screen | grep -q "From the phone  *localhost"'
+want "its session, in the same project here" eval 'screen | grep -q "Claude · From the .*localhost"'
 want "a project only it has" shows far-only
 want "one that refuses: offline" eval 'screen | grep -q "localhost  *offline"'
 keys / ; raw phone; keys Down Down Enter Enter

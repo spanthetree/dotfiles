@@ -16,6 +16,8 @@ apt-get install -y -qq sudo python3 python3-yaml curl ca-certificates git procps
 git config --global --add safe.directory '*'
 cp -a /repo /d
 cd /d
+# A linked worktree points outside the container.
+if [[ -f .git ]]; then mv .git /tmp/worktree-pointer; git init -q; fi
 STATE=$HOME/.local/state/dotfiles
 
 step() { printf '\n== %s\n' "$*"; }
@@ -35,6 +37,17 @@ if missing:
 yaml.safe_dump({'settings': {'autoremove': True, 'upgrade': False}, 'linux': [found[n] for n in want]},
                open('packages.yaml', 'w'), sort_keys=False)
 PY
+}
+# Give --check a real, offline upstream for the scenario's reduced packages.yaml.
+track_fixture() {
+  if [[ -e /d/.git ]]; then mv /d/.git /tmp/original-git; fi
+  git init -q -b main
+  git add -A
+  git -c user.name=test -c user.email=test@example.invalid commit -qm fixture
+  git clone -q --bare . /tmp/dotfiles.git
+  git remote add origin /tmp/dotfiles.git
+  git fetch -q origin
+  git branch -qu origin/main
 }
 recorded() {
   /usr/bin/python3 -I -c 'import json, sys; sys.exit(0 if sys.argv[1] in json.load(open(sys.argv[2])) else 1)' \

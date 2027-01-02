@@ -3,6 +3,7 @@
 # The whole installer with a small package list: links, plugins, the repo's pre-commit hook, --check, --uninstall.
 step "install"
 pick git curl herdr
+track_fixture
 echo '# mine' >| ~/.zshrc   # a file of the user's: backed up, then restored by --uninstall
 ./install.cmd --no-fx </dev/null
 ok "~/.zshrc linked" test "$(readlink ~/.zshrc)" = ~/dotfiles/linux/zsh/zshrc

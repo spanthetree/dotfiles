@@ -34,7 +34,7 @@ A failed step prints its last 20 lines. For everything, run it with `--no-fx`.
 Edit [`packages.yaml`](../packages.yaml) and re-run `install.cmd`. See [packages](packages.md).
 
 **Does this machine still match the repo?**
-`install.cmd --check` lists what differs (links, packages a run would install or uninstall, settings) and changes nothing. A re-run of `install.cmd` fixes most of it.
+`install.cmd --check` lists what differs (links, packages a run would install or uninstall, settings) and changes nothing. In a Git clone it also checks the current tracking branch of dotfiles, project-wiki, agents-dotfiles and the selected private wiki. A mismatch can mean local commits, remote commits or both. Run `git status -sb` in the named checkout. If the report says `upstream differs`, run `git fetch` there and check again for exact counts. For `upstream unknown`, check connectivity, credentials and the branch name. The installer leaves local work in place.
 
 **How do I use another Python, Ruby or Go version?**
 They come from mise. `mise use -g python@3.13` changes the global one; in a project, `mise use python@3.11` (writes `mise.toml`), or a `.python-version` / `.ruby-version` file. `mise ls` shows what's installed. pyenv and rbenv are no longer used.
@@ -77,7 +77,7 @@ and the artifacts server ([wikis](https://github.com/spanthetree/project-wiki/bl
 Claude Code, Codex and OpenCode ([agents](https://github.com/spanthetree/agents-dotfiles/blob/main/docs/agents.md)).
 `mkproject`, `getproject`, `addproject` and `rmproject` call `wiki` when it's installed.
 
-**Where did the wiki, artifacts and agent setup go (9.0.0)?**
+### Where did the wiki, artifacts and agent setup go (9.0.0)?
 To [project-wiki](https://github.com/spanthetree/project-wiki) and [agents-dotfiles](https://github.com/spanthetree/agents-dotfiles), two entries in `packages.yaml`. Each is installed by its own `install.sh` and also installs on its own, without dotfiles.
 - **The checkout** is a git clone you can work in: `~/Software/github.com/spanthetree/<repo>` (ghq's layout) when ghq is installed, else `~/.local/share/<repo>/repo` (linked from the ghq path once ghq is installed). So `workon project-wiki` and `workon agents-dotfiles` open them. A run pulls it only when it's on its branch, clean and behind; otherwise it says why and leaves it alone (`linux/repo-setup`). `--uninstall` keeps a ghq checkout, as a project of yours.
 - **Machines from 8.x move over on the next run, with nothing to do by hand:** the old links go, per-machine files move from `~/.config/dotfiles/` to `~/.config/project-wiki/` and `~/.config/agents-dotfiles/` (rollback history and fetched skills too, so `--uninstall` still undoes 8.x's changes), and each wiki's `CLAUDE.md` is pointed at the schema's new place (left uncommitted in the wiki).

@@ -11,6 +11,8 @@ SynthWave '84 dotfiles for WSL, Linux and Windows, from one installer: zsh, byob
 
 New machine, options, and how to uninstall: see [install](docs/install.md).
 
+For agent sessions, run `happier setup` once on each Linux or WSL host. Open [Byobu’s sidebar](docs/hotkeys.md#byobu-linuxbyobuprofiletmux) with `Alt-S` or use [Herdr Projects](docs/herdr.md#the-projects-card). Both can launch Claude and Codex directly if you skip pairing.
+
 ## Tour
 
 <p align="center">

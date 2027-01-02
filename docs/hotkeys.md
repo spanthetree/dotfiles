@@ -41,7 +41,7 @@ In the `Alt-D` popup:
 | `Ctrl-W` `Ctrl-W` | close the selected tab |
 | `Esc` / `Alt-D` | close the popup |
 
-In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Codex sessions and subagents, then byobu's sessions and tabs). Every new terminal has it, and it opens by itself in those at least 110 columns wide. To start byobu without it on one machine: `touch ~/.config/byobu/no-sidebar`. Keys:
+In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude, Codex and Happier sessions and subagents, then byobu's sessions and tabs). Every new terminal has it, and it opens by itself in those at least 110 columns wide. To start byobu without it on one machine: `touch ~/.config/byobu/no-sidebar`. Keys:
 
 | Key | Does |
 |---|---|
@@ -49,8 +49,9 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 | `Alt-Up` / `Alt-Down` | to Projects / to Spaces |
 | `Alt-Right` / `Esc` | back to the terminal |
 | `Space`, `Left` / `Right` | fold / unfold |
-| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; on the web: open it in the browser; open somewhere else (Herdr, Happier): say where; project: new session there; tab: go to it |
-| `n` / `c` / `F8` | new Claude session / new Codex session / plain new tab in the selected project |
+| `Enter` | session open in byobu: go to it; closed: resume it in a new tab in its folder; on the web: open it in the browser; open in Herdr: say where; project: start `happier claude`; tab: go to it |
+| `n` / `c` / `F8` | start `happier claude` / `happier codex` / a plain tab in the selected project |
+| `N` / `C` | start native `claude` / `codex` in the selected project |
 | `F2` | rename the selected tab or byobu session |
 | `Ctrl-W` `Ctrl-W` | close the selected tab, or the pane of the selected session |
 | `/` | search projects and sessions |
@@ -59,7 +60,13 @@ In the sidebar (`linux/byobu/bin/sidebar.py`; projects with their Claude and Cod
 
 A green dot that pulses is working, a yellow half needs you, a dotted ring is idle, an empty ring is closed. Images from `icat` don't show in a terminal started with the sidebar, even when it is hidden: they would have to pass through two tmuxes.
 
-**Sessions on other machines:** put their ssh hosts in `~/.config/byobu/sidebar-hosts`, one a line, and open a new terminal. Their open sessions, and those closed in the last 7 days, are listed with the machine's name, under the same project when this machine has it in the same folder under home. `Enter` on one: in a byobu tab there, show that same tab here over ssh; with Remote Control and no tab, its page on claude.ai; closed, resume it there. Each needs an ssh login by key that asks nothing (run `ssh <host>` once first) and `/usr/bin/python3`; nothing has to be installed on it. One that doesn't answer shows as offline, with the reason when you select it, and is tried again every 30 seconds.
+**Agent labels:** `Claude ·` and `Codex ·` identify native sessions. `H · Claude ·` and `H · Codex ·` identify Happier sessions. Search for `happier` with `/`. On an `H ·` row, `Enter` focuses its Byobu tab if present. Otherwise it runs `happier attach` for a live session or `happier resume` for a stopped, resumable one on the original host. Each host needs a paired CLI. Search includes older resumable Happier sessions. Archived sessions are hidden.
+
+**Other machines.** Put one SSH host per line in `~/.config/byobu/sidebar-hosts` and open a new terminal. Each host needs `/usr/bin/python3` and a noninteractive SSH login. Test with `ssh -o BatchMode=yes <host> true`. The sidebar sends its scanner over SSH and retries disconnected hosts every 30 seconds.
+
+- Install `ghq` on the host to list idle repositories under **quiet projects**. Search by repository name with `/`. Matching paths under each home directory share a project row. New launches on a shared row run locally. A remote-only project launches there.
+- Remote rows include live sessions, native sessions closed in the last seven days and older Happier sessions that the relay still marks resumable. Pair Happier on each host for those rows and the default launch keys.
+- On a session, `Enter` uses its original host. It can show a remote Byobu tab over SSH, attach or resume through Happier, open a native Claude web link or resume a closed native thread.
 
 ### kitty (`linux/kitty/dotfiles.conf`)
 

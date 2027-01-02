@@ -389,6 +389,7 @@ configure_herdr_app() {
   # What a file needs goes before it: the layout names the theme and the mod, and without mod.json the app docks main.js
   for f in $mod/{mod.json,sessions.py,external.svg,main.js} theme.json layout.json keys.json; do
     src=$DOT/linux/herdr-app/$f dest=$dir/$f
+    [[ $f != "$mod/sessions.py" ]] || src=$DOT/linux/agents/sessions.py
     [[ $f == */* || $f == keys.json ]] || dest=$dir/${f%.json}s/dotfiles.json
     cmp -s "$src" "$dest" && continue
     if [[ -f $dest ]]; then mkdir -p "$BACKUP"; cp "$dest" "$BACKUP/herdr-app-${f##*/}"; fi  # the app can edit it
@@ -1527,7 +1528,12 @@ check_git() {
   have git && git -C "$DOT" rev-parse --git-dir >/dev/null 2>&1 || return 0  # as configure_git_hooks: a clone only
   [[ $(git -C "$DOT" config --local core.hooksPath) == .githooks ]] || drift "git: this repo's pre-commit hook is off (a re-run turns it on)"
   local r
+  "$DOT/linux/repo-setup" upstream dotfiles "$REPO" || DRIFT=1
+  if [[ -n $ENV_REPO ]]; then
+    "$DOT/linux/repo-setup" upstream wiki "$(env_dir)" || DRIFT=1
+  fi
   while IFS= read -r r; do
+    "$DOT/linux/repo-setup" upstream "$r" || DRIFT=1
     "$DOT/linux/repo-setup" hooked "$r" || drift "git: the privacy check is off in $r (a re-run turns it on)"
   done < <(sed -n 's/^ *script:.*repo-setup" install \([^ '"'"']*\).*/\1/p' "$DOT/packages.yaml")
   if have delta && ! git config --global --get-all include.path 2>/dev/null | grep -qxF "$DOT/linux/git/delta.gitconfig"; then
